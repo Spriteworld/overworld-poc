@@ -111,10 +111,14 @@ export default class extends Character {
    * Override: also checks for the confirm button to trigger interaction with facing objects.
    */
   idleOnUpdate() {
-    Character.prototype.idleOnUpdate.call(this);
+    // Check input first: the base idleOnUpdate reads the direction keys and
+    // turns the player / enters MOVE, so running it while a menu or dialogue
+    // has input (menu navigation uses the same keys) moved the player.
     if (this.config.scene.registry.get('player_input') === false) {
+      this.updateCharacterRect();
       return;
     }
+    Character.prototype.idleOnUpdate.call(this);
     const im = getInputManager();
     // Edge-triggered: fire exactly once on the frame CONFIRM is first pressed.
     // Previously this fired every frame for ~5 frames (getDuration < 80ms),
@@ -450,7 +454,14 @@ export default class extends Character {
       }
 
       const now = Date.now();
-      if (this._lastMoveAttemptDir !== dirLower) {
+      // A gap in handleMove calls means the direction was released and
+      // pressed again: that is a new attempt. Without this, tapping the same
+      // direction a second time reused the old attempt/success timestamps
+      // (both already older than a tile) and played the blocked sound on the
+      // first frame, before positionChangeStarted could mark the step.
+      const freshPress = now - (this._lastMoveCallAt ?? 0) > 100;
+      this._lastMoveCallAt = now;
+      if (this._lastMoveAttemptDir !== dirLower || freshPress) {
         this._lastMoveAttemptDir = dirLower;
         this._moveAttemptStartAt = now;
         this._moveBlockedSoundPlayed = false;
@@ -472,6 +483,7 @@ export default class extends Character {
       this._lastMoveAttemptDir = null;
       this._moveAttemptStartAt = null;
       this._moveBlockedSoundPlayed = false;
+      this._lastMoveCallAt = Date.now();
     }
 
     if (blockedByWater) {

@@ -1,12 +1,16 @@
 import Phaser from 'phaser';
 import { SHADER_KEYS } from '@Worlds/_base/shaders/keys.js';
+import { attachPostPipeline } from '@Objects/fxFade.js';
 import debug from '@Data/debug.js';
+import { buildTileMask } from '@Objects/tileMask.js';
+
+/** Gives each instance's puddle mask its own texture key. */
+let puddleMaskSeq = 0;
 
 /**
  * Preset RainFx configs keyed by Tiled `weather_type` enum value. Drop a
- * variant in here to wire it up — both GameMap.loadMap (top-level
- * weather_type) and KantoWorld._checkForWeather (per-zone weather_type)
- * resolve through this table.
+ * variant in here to wire it up — GameMap.setWeather (map-level and per-zone
+ * weather_type, via weatherFx.js) resolves through this table.
  */
 export const RAIN_VARIANTS = {
   light_rain: { intensity: 0.22, tint: [0.55, 0.62, 0.74], windScale: 0.6, speed: 1.0, desaturation: 0.0  },
@@ -31,9 +35,9 @@ export default class RainFx {
 
     if (!this.camera) { this._dead = true; return; }
 
-    this.camera.setPostPipeline(this._shaderKey);
-    this.pipeline = this.camera.getPostPipeline(this._shaderKey);
+    this.pipeline = attachPostPipeline(this.camera, this._shaderKey);
     if (!this.pipeline) { this._dead = true; return; }
+    this.setFade(opts.fade ?? 1);
 
     this.pipeline.setCamera?.(this.camera);
     this.setIntensity(opts.intensity ?? 0.45);
@@ -88,28 +92,18 @@ export default class RainFx {
       });
     });
 
-    const gfx = scene.make.graphics({ add: false });
-    gfx.fillStyle(0xffffff, 1);
-    let count = 0;
-
-    surface.forEachTile(t => {
-      const key = `${t.x},${t.y}`;
-      if (t?.index >= 0 && !waterTiles.has(key) && !blocked.has(key)) {
-        gfx.fillRect(t.pixelX, t.pixelY, t.width, t.height);
-        count++;
-      }
+    // One mask pixel per tile (see tileMask.js); the shaders still take the
+    // map size in world pixels.
+    // Numbered per instance: during a weather fade two RainFx of the same
+    // kind exist at once, and each removes its own mask on destroy.
+    const key = `_puddle_mask_${scene.sys.settings.key}_${this._shaderKey}_${++puddleMaskSeq}`;
+    const rt = buildTileMask(scene, key, tilemap, mark => {
+      surface.forEachTile(t => {
+        const k = `${t.x},${t.y}`;
+        if (t?.index >= 0 && !waterTiles.has(k) && !blocked.has(k)) mark(t.x, t.y);
+      });
     });
-
-    if (count === 0) { gfx.destroy(); return; }
-
-    const key = `_puddle_mask_${scene.sys.settings.key}_${this._shaderKey}`;
-    if (scene.textures.exists(key)) scene.textures.remove(key);
-
-    const rt = scene.add.renderTexture(0, 0, mapW, mapH);
-    rt.setVisible(false);
-    rt.draw(gfx, 0, 0);
-    rt.saveTexture(key);
-    gfx.destroy();
+    if (!rt) return;
 
     this._puddleMaskKey = key;
     this._puddleMaskRT = rt;
@@ -118,10 +112,9 @@ export default class RainFx {
     // Apply puddle post-FX to the surface layer (subground or floor).
     // Game-object post-FX renders under characters naturally.
     this._puddleTarget = surface;
-    surface.setPostPipeline(SHADER_KEYS.PUDDLE);
-    const pp = surface.getPostPipeline(SHADER_KEYS.PUDDLE);
-    this._puddlePipeline = Array.isArray(pp) ? pp[0] : pp;
+    this._puddlePipeline = attachPostPipeline(surface, SHADER_KEYS.PUDDLE);
     if (this._puddlePipeline) {
+      this._puddlePipeline.setFade?.(this.fade);
       this._puddlePipeline.setCamera?.(this.camera);
       this._puddlePipeline.setPuddleMask?.(key, mapW, mapH);
       this._puddlePipeline.setIntensity?.(opts.intensity ?? 0.45);
@@ -129,6 +122,7 @@ export default class RainFx {
     }
 
     if (debug.puddleFxMask) {
+      rt.setScale(tilemap.tileWidth, tilemap.tileHeight);
       rt.setVisible(true);
       rt.setAlpha(0.4);
       rt.setTint(0x00ff88);
@@ -137,6 +131,13 @@ export default class RainFx {
   }
 
   setIntensity(v) { this.pipeline?.setIntensity?.(v); }
+
+  /** 0..1 — how much of the effect shows; tweened by fadeWeatherFx when weather changes. */
+  setFade(v) {
+    this.fade = v;
+    this.pipeline?.setFade?.(v);
+    this._puddlePipeline?.setFade?.(v);
+  }
 
   /**
    * Per-frame uniform refresh. Time drives the drop fall + splash cycle;
@@ -186,9 +187,9 @@ export default class RainFx {
     const sceneDown = typeof status === 'number' && status >= 8;
     if (!sceneDown) {
       this.pipeline?.setCamera?.(null);
-      try { this.camera?.removePostPipeline(this._shaderKey); } catch (_) {}
+      try { if (this.pipeline) this.camera?.removePostPipeline(this.pipeline); } catch (_) {}
       if (this._puddleTarget) {
-        try { this._puddleTarget.removePostPipeline(SHADER_KEYS.PUDDLE); } catch (_) {}
+        try { if (this._puddlePipeline) this._puddleTarget.removePostPipeline(this._puddlePipeline); } catch (_) {}
       }
     }
 

@@ -48,7 +48,7 @@ export default class {
 
   addToScene(name, texture, coords, config) {
     let npcDef = {
-      id: 'npc_'+name,
+      id: name, // spawned NPCs use their name as-is, like Tiled NPCs
       name: name,
       type: 'npc',
       texture: texture,
@@ -220,7 +220,7 @@ export default class {
 
       store.commit('game/PATCH_FLAGS', { [scriptDoneFlag]: true });
       if (_dbg) console.log(`[NPC] interact "${npcName}" running script (${npcScript.length} cmd(s))`);
-      new ScriptRunner(this.scene, [...npcScript]).run(() => {
+      new ScriptRunner(this.scene, [...npcScript], { owner: npcName }).run(() => {
         if (!originalDir || !char) return;
         if (!this.scene.gridEngine?.hasCharacter(char.config.id)) return;
         char.look(originalDir);
@@ -250,7 +250,7 @@ export default class {
             if (_dbg) console.log(`[NPC] enter "${cfg.id}" at (${enterTile.x},${enterTile.y}) only_if →`, onlyIfPass, onlyIf ?? 'none');
             if (!onlyIfPass) return;
             if (_dbg) console.log(`[NPC] enter "${cfg.id}" running script (${npcScript.length} cmd(s))`);
-            new ScriptRunner(this.scene, [...npcScript]).run();
+            new ScriptRunner(this.scene, [...npcScript], { owner: cfg.name ?? cfg.id }).run();
           });
         });
     }

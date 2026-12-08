@@ -122,37 +122,27 @@ jest.mock('@spriteworld/pokemon-data', () => {
     STATS,
     STAT_KEYS,
     FRLG_LEARNSETS,
-    Pokedex: class {
-      constructor() { this.pokedex = DEX; }
-    },
+    // The world's dex (src/data/dex.js getDex): only `pokedex` is read here.
+    createDex: () => ({ pokedex: DEX }),
     Moves: {
       getMovesByGameId: () => MOVE_POOL,
       MOVE_CATEGORIES: { STATUS: 'STATUS' },
     },
     buildMon,
+    buildStoredMon: buildMon,
     buildMovePool,
     buildMovesFromLearnset,
     resolveSpecies,
   };
 });
 
+// The battle-start payload is toBattleConfig's (its own tests); here it only carries the wild Pokémon and zone.
+jest.mock('../../battle/toBattleConfig.js', () => ({
+  wildBattle: jest.fn((scene, mon, { zone } = {}) => ({ battle: { type: 'wild', enemy: { party: [mon] } }, meta: { kind: 'wild', zone } })),
+}));
+
 import Encounter from './encounter.js';
 import store from '../../store/index.js';
-import { rng } from '../../utilities/rng.js';
-import { setGameDef } from '@Data/gameDef.js';
-
-// ─── Test party fixture (used in place of a real defaultParty) ────────────────
-
-const TEST_PARTY = [
-  {
-    game: 'firered', pid: 1, species: 1, level: 15,
-    nature: 'hardy', gender: 'male',
-    ability: { name: 'Overgrow' },
-    moves: [{ name: 'tackle', pp: { max: 35, current: 35 } }],
-    ivs:  { hp: 31, attack: 31, defense: 31, special_attack: 31, special_defense: 31, speed: 31 },
-    evs:  { hp: 0,  attack: 0,  defense: 0,  special_attack: 0,  special_defense: 0,  speed: 0  },
-  },
-];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -297,145 +287,18 @@ describe('encounter rate from map properties', () => {
   });
 });
 
-// ─── Deep-clone guard ─────────────────────────────────────────────────────────
+// ─── The battle-start payload ────────────────────────────────────────────────
 
-describe('encounter _buildWildBattle party isolation', () => {
-  beforeEach(() => {
-    store.state.party.list = TEST_PARTY.map(p => ({
-      ...p,
-      moves: p.moves.map(m => ({ ...m, pp: { ...m.pp } })),
-      ivs: { ...p.ivs },
-      evs: { ...p.evs },
-    }));
-  });
-
-  test('returned player.team is a different array from the store party', () => {
+describe('_buildWildBattle payload', () => {
+  test('the wild Pokémon goes to wildBattle with its zone', () => {
     const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(battle.player.team).not.toBe(store.state.party.list);
+    expect(battle.battle.enemy.party[0]).toMatchObject({ species: 1, level: 5 });
+    expect(battle.meta.zone).toBe(ZONE_TILE);
   });
 
-  test('returned pokemon config objects are copies, not the originals', () => {
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(battle.player.team[0]).not.toBe(store.state.party.list[0]);
-  });
-
-  test('returned pp objects are copies — mutating them does not affect the store party', () => {
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    const originalCurrent = store.state.party.list[0].moves[0].pp.current;
-
-    battle.player.team[0].moves[0].pp.current = 0;
-
-    expect(store.state.party.list[0].moves[0].pp.current).toBe(originalCurrent);
-  });
-
-  test('returned ivs are copies — mutating them does not affect the store party', () => {
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    const originalHP = store.state.party.list[0].ivs.hp;
-
-    battle.player.team[0].ivs.hp = 0;
-
-    expect(store.state.party.list[0].ivs.hp).toBe(originalHP);
-  });
-
-  test('returned evs are copies — mutating them does not affect the store party', () => {
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    const originalHP = store.state.party.list[0].evs.hp;
-
-    battle.player.team[0].evs.hp = 99;
-
-    expect(store.state.party.list[0].evs.hp).toBe(originalHP);
-  });
-
-  test('multiple battles each get independent copies', () => {
-    const enc = makeEncounter();
-    const battle1 = enc._buildWildBattle(ZONE_TILE);
-    const battle2 = enc._buildWildBattle(ZONE_TILE);
-
-    battle1.player.team[0].moves[0].pp.current = 0;
-
-    expect(battle2.player.team[0].moves[0].pp.current).toBe(
-      store.state.party.list[0].moves[0].pp.current
-    );
-  });
-});
-
-// ─── Wild Pokémon shiny / Pokérus ─────────────────────────────────────────────
-
-describe('_buildWildBattle wild pokemon fields — isShiny and pokerus', () => {
-  test('enemy pokemon has isShiny field of type boolean', () => {
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(typeof battle.enemy.team[0].isShiny).toBe('boolean');
-  });
-
-  test('isShiny is true when rng returns below the 1/8192 threshold', () => {
-    rng.mockReturnValue(0);
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(battle.enemy.team[0].isShiny).toBe(true);
-  });
-
-  test('isShiny is false when rng returns above the 1/8192 threshold', () => {
-    rng.mockReturnValue(0.5);
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(battle.enemy.team[0].isShiny).toBe(false);
-  });
-
-  test('enemy pokemon has pokerus field of type boolean', () => {
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(typeof battle.enemy.team[0].pokerus).toBe('boolean');
-  });
-
-  test('pokerus is true when rng returns below the 3/65536 threshold', () => {
-    rng.mockReturnValue(0);
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(battle.enemy.team[0].pokerus).toBe(true);
-  });
-
-  test('pokerus is false when rng returns above the 3/65536 threshold', () => {
-    rng.mockReturnValue(0.5);
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(battle.enemy.team[0].pokerus).toBe(false);
-  });
-});
-
-// ─── Battle config fields ─────────────────────────────────────────────────────
-
-describe('_buildWildBattle battle config', () => {
-  test('textSpeed is present in the returned config', () => {
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(battle.textSpeed).toBeDefined();
-  });
-
-  test('textSpeed matches the store default of "normal"', () => {
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(battle.textSpeed).toBe('normal');
-  });
-});
-
-// ─── catchingGivesExp passthrough ─────────────────────────────────────────────
-
-describe('_buildWildBattle catchingGivesExp passthrough', () => {
-  afterEach(() => { setGameDef({}); });  // reset to kanto defaults
-
-  test('defaults to false (Gen 1–5 behavior) from the kanto gameDef', () => {
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(battle.catchingGivesExp).toBe(false);
-  });
-
-  test('forwards true when the active gameDef sets catchingGivesExp: true', () => {
-    setGameDef({ catchingGivesExp: true });
-    const battle = makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(battle.catchingGivesExp).toBe(true);
-  });
-
-  test('is always a boolean regardless of truthy/falsy gameDef value', () => {
-    setGameDef({ catchingGivesExp: 1 });
-    expect(makeEncounter()._buildWildBattle(ZONE_TILE).catchingGivesExp).toBe(true);
-
-    setGameDef({ catchingGivesExp: 0 });
-    expect(makeEncounter()._buildWildBattle(ZONE_TILE).catchingGivesExp).toBe(false);
-
-    setGameDef({ catchingGivesExp: undefined });
-    expect(makeEncounter()._buildWildBattle(ZONE_TILE).catchingGivesExp).toBe(false);
+  test('the species is marked seen', () => {
+    makeEncounter()._buildWildBattle(ZONE_TILE);
+    expect(store.state.pokedex.entries[1]?.seen).toBe(true);
   });
 });
 
@@ -447,7 +310,7 @@ describe('encounter table level ranges', () => {
       zone: [{ species: 'bulbasaur', rarity: 1, 'level-range-min': 5, 'level-range-max': 5 }],
     });
     for (let i = 0; i < 20; i++) {
-      expect(enc._buildWildBattle({ tableId: 'zone' }).enemy.team[0].level).toBe(5);
+      expect(enc._buildWildBattle({ tableId: 'zone' }).battle.enemy.party[0].level).toBe(5);
     }
   });
 
@@ -456,7 +319,7 @@ describe('encounter table level ranges', () => {
       zone: [{ species: 'bulbasaur', rarity: 1, 'level-range-min': 3, 'level-range-max': 8 }],
     });
     for (let i = 0; i < 30; i++) {
-      const level = enc._buildWildBattle({ tableId: 'zone' }).enemy.team[0].level;
+      const level = enc._buildWildBattle({ tableId: 'zone' }).battle.enemy.party[0].level;
       expect(level).toBeGreaterThanOrEqual(3);
       expect(level).toBeLessThanOrEqual(8);
     }
@@ -472,7 +335,7 @@ describe('buildMovesFromLearnset', () => {
     const enc = makeEncounterWithTable({
       zone: [{ species: 'bulbasaur', rarity: 1, 'level-range-min': 10, 'level-range-max': 10 }],
     });
-    const moves = enc._buildWildBattle({ tableId: 'zone' }).enemy.team[0].moves.map(m => m.name);
+    const moves = enc._buildWildBattle({ tableId: 'zone' }).battle.enemy.party[0].moves.map(m => m.name);
     expect(moves).toContain('vine whip');
     expect(moves).not.toContain('synthesis');
   });
@@ -483,7 +346,7 @@ describe('buildMovesFromLearnset', () => {
     const enc = makeEncounterWithTable({
       zone: [{ species: 'bulbasaur', rarity: 1, 'level-range-min': 15, 'level-range-max': 15 }],
     });
-    const moves = enc._buildWildBattle({ tableId: 'zone' }).enemy.team[0].moves.map(m => m.name);
+    const moves = enc._buildWildBattle({ tableId: 'zone' }).battle.enemy.party[0].moves.map(m => m.name);
     expect(moves).toContain('synthesis');
   });
 
@@ -492,7 +355,7 @@ describe('buildMovesFromLearnset', () => {
     const enc = makeEncounterWithTable({
       zone: [{ species: 'bulbasaur', rarity: 1, 'level-range-min': 10, 'level-range-max': 10 }],
     });
-    const moves = enc._buildWildBattle({ tableId: 'zone' }).enemy.team[0].moves;
+    const moves = enc._buildWildBattle({ tableId: 'zone' }).battle.enemy.party[0].moves;
     const vineWhip = moves.find(m => m.name === 'vine whip');
     expect(vineWhip).toBeDefined();
     expect(vineWhip.pp).toEqual({ max: 10, current: 10 });
@@ -503,7 +366,7 @@ describe('buildMovesFromLearnset', () => {
     const enc = makeEncounterWithTable({
       zone: [{ species: 'charmander', rarity: 1, 'level-range-min': 5, 'level-range-max': 5 }],
     });
-    const moves = enc._buildWildBattle({ tableId: 'zone' }).enemy.team[0].moves;
+    const moves = enc._buildWildBattle({ tableId: 'zone' }).battle.enemy.party[0].moves;
     expect(moves.length).toBeLessThanOrEqual(2);
   });
 
@@ -512,7 +375,7 @@ describe('buildMovesFromLearnset', () => {
     const enc = makeEncounterWithTable({
       zone: [{ species: 'squirtle', rarity: 1, 'level-range-min': 10, 'level-range-max': 10 }],
     });
-    const moves = enc._buildWildBattle({ tableId: 'zone' }).enemy.team[0].moves;
+    const moves = enc._buildWildBattle({ tableId: 'zone' }).battle.enemy.party[0].moves;
     expect(moves).toHaveLength(4);
     moves.forEach(m => {
       expect(m.pp).toHaveProperty('max');

@@ -1,4 +1,5 @@
-import { BasePokemon, EXPERIENCE_TABLES, GROWTH } from '@spriteworld/pokemon-data';
+import { EXPERIENCE_TABLES, GROWTH } from '@spriteworld/pokemon-data';
+import { monHp, monIsShiny, pokerusState } from '@Utilities/monInfo.js';
 import TypeBadge from '../common/TypeBadge.js';
 import { makeStatusIcon, STATUS_ICON_W, STATUS_ICON_H } from '../common/iconSheets.js';
 import { TEXT_STYLE_SM } from './layout.js';
@@ -28,15 +29,15 @@ export function slotColors(state) {
   }
 }
 
-/** Resolve species entry, maxHp, and types from a party mon config. */
+/** Resolve species entry, current and max HP, and types from a stored party Pokémon. */
 export function resolveMonData(dex, mon) {
   let entry = null;
   try { entry = dex.getPokemonById(mon.species); } catch { /* unknown species id */ }
 
-  let maxHp = mon.level * 3 + 10;
-  try { maxHp = new BasePokemon({ ...mon }).getMaxHp(); } catch { /* invalid mon — fall back */ }
+  let hp = { current: 0, max: mon.level * 3 + 10 };
+  try { hp = monHp(mon); } catch { /* invalid mon — fall back */ }
 
-  return { entry, maxHp, types: entry?.types ?? [] };
+  return { entry, maxHp: hp.max, currentHp: hp.current, types: entry?.types ?? [] };
 }
 
 /** Draw an HP bar row into the menu container. */
@@ -101,10 +102,11 @@ export function drawExpRow(menu, x, y, width, mon, entry) {
   reg(track);
 }
 
-/** Return the first active status key on a mon, or null. */
+/** The mon's status (a data STATUS value such as 'PARALYZED'), or null. An old counter map gives its first key. */
 export function getActiveStatus(mon) {
   const s = mon?.status;
   if (!s) return null;
+  if (typeof s === 'string') return s;
   for (const [k, v] of Object.entries(s)) if (v > 0) return k;
   return null;
 }
@@ -119,6 +121,22 @@ export function drawStatusBadge(menu, x, cy, statusKey) {
   if (!icon) return 0;
   reg(icon);
   return STATUS_ICON_W;
+}
+
+/** The cured-Pokérus mark: a small smiley face centred at (cx, cy), as the Gen 3 summary shows. */
+function _drawCuredMark(scene, cx, cy, r) {
+  const g = scene.add.graphics();
+  g.fillStyle(0xf8d030, 1);
+  g.fillCircle(cx, cy, r);
+  g.lineStyle(1, 0x806000, 1);
+  g.strokeCircle(cx, cy, r);
+  g.fillStyle(0x403000, 1);
+  g.fillRect(cx - 2, cy - 2, 1, 2);
+  g.fillRect(cx + 1, cy - 2, 1, 2);
+  g.beginPath();
+  g.arc(cx, cy, r * 0.55, 0.2 * Math.PI, 0.8 * Math.PI, false);
+  g.strokePath();
+  return g;
 }
 
 /** Draw a 5-point star graphic centred at (cx, cy). */
@@ -139,25 +157,29 @@ function _drawStar(scene, cx, cy, rOuter, color) {
 }
 
 /**
- * Draw inline shiny (gold star) + pokerus (PKRS sheet icon) centred vertically at `cy`.
- * Left edge starts at `x`. Returns total width consumed.
+ * Draw inline shiny (gold star) + Pokérus centred vertically at `cy`: the PKRS sheet icon while infected, a small
+ * smiley once cured (as the Gen 3 summary marks it). Left edge starts at `x`. Returns total width consumed.
  */
 export function drawMonIndicators(menu, x, cy, mon) {
   const { scene, reg } = menu;
   let dx = x;
 
-  if (mon?.shiny) {
+  if (monIsShiny(mon)) {
     const R = 6;
     reg(_drawStar(scene, dx + R, cy, R, 0xf0c020));
     dx += R * 2 + 4;
   }
 
-  if (mon?.pokerus) {
+  const pokerus = pokerusState(mon);
+  if (pokerus === 'infected') {
     const icon = makeStatusIcon(scene, dx, Math.round(cy - STATUS_ICON_H / 2), 'PKRS');
     if (icon) {
       reg(icon);
       dx += STATUS_ICON_W + 4;
     }
+  } else if (pokerus === 'cured') {
+    reg(_drawCuredMark(scene, dx + 5, cy, 5));
+    dx += 14;
   }
 
   return dx - x;

@@ -9,6 +9,11 @@ export const MAP_REGISTRY = {
 };
 export const TILESET_REGISTRY = {};
 export const TILESET_JSON_REGISTRY = {};
+// Interactables tileset name → { gen3 GID: interactables GID } for the item
+// tiles (cut tree, bush, boulder, poké ball). Each world registers its own
+// tileset (`<world>_interactables`); BaseItem draws from the one the
+// current map uses (see GameMap.preloadMap / interactablesKeyFor).
+export const INTERACTABLES_REGISTRY = {};
 export const WORLD_MAP_KEYS = {};
 export const WORLD_FILES = [];
 export const INSIDE_MAP_SCENE_KEYS = [];
@@ -25,6 +30,13 @@ export function registerWorld(config) {
   for (const [name, ts] of Object.entries(config.tilesets ?? {})) {
     TILESET_REGISTRY[name] = { url: ts.url, frameWidth: Tile.WIDTH, frameHeight: Tile.HEIGHT };
     TILESET_JSON_REGISTRY[name] = ts.json;
+  }
+
+  if (config.interactables) {
+    const { name, url, json, gen3Map } = config.interactables;
+    TILESET_REGISTRY[name] = { url, frameWidth: Tile.WIDTH, frameHeight: Tile.HEIGHT };
+    TILESET_JSON_REGISTRY[name] = json;
+    INTERACTABLES_REGISTRY[name] = gen3Map ?? {};
   }
 
   Object.assign(WORLD_MAP_KEYS, config.worldMapKeys ?? {});
@@ -54,10 +66,21 @@ const SHARED = {
   'animated_grass':    { url: Tileset.animated_grass,    json: Tileset.animated_grass_json },
   'caves':             { url: Tileset.caves,             json: Tileset.caves_json },
   'gen3_gyms_inside':  { url: Tileset.gen3_gyms_inside,  json: Tileset.gen3_gyms_inside_json },
-  'interactables':     { url: Tileset.interactables,     json: Tileset.interactables_json },
 };
 
 for (const [name, ts] of Object.entries(SHARED)) {
   TILESET_REGISTRY[name] = { url: ts.url, frameWidth: Tile.WIDTH, frameHeight: Tile.HEIGHT };
   TILESET_JSON_REGISTRY[name] = ts.json;
+}
+
+/**
+ * The interactables tileset a map should use for its item sprites: the one
+ * in the map's own tileset list (`<world>_interactables`, always firstgid 1
+ * in pipeline-built maps), else the first one any loaded world registered.
+ * @param {string[]} tilesetNames names of the map's tilesets
+ * @returns {string|null}
+ */
+export function interactablesKeyFor(tilesetNames = []) {
+  const own = tilesetNames.find(n => n in INTERACTABLES_REGISTRY);
+  return own ?? Object.keys(INTERACTABLES_REGISTRY)[0] ?? null;
 }

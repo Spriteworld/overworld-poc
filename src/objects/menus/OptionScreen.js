@@ -1,18 +1,26 @@
 import store from '../../store/index.js';
 import { stopSfx, resumeBgm } from '@Utilities/AudioManager.js';
+import { addText } from '@spriteworld/battle';
 import {
   SX, SY, SW, SH,
-  TEXT_STYLE_BOLD, TEXT_STYLE_BODY, TEXT_STYLE_HINT,
+  TEXT_STYLE_BOLD, TEXT_STYLE_HINT,
 } from './layout.js';
-import { WINDOW_STYLES, WINDOW_STYLE_KEYS } from '../common/windowStyles.js';
-
-const SPRITES = ['red', 'leaf', 'brendan', 'may'];
-const SPRITE_LABELS = { red: 'Male (Red)', leaf: 'Female (Leaf)', brendan: 'Male (Brendan)', may: 'Female (May)' };
+import { kitMenu, KIT_SCALE, KIT_TEXT_SIZE } from './kit.js';
+import { windowThemeChoices, windowThemeKey, windowThemeLabel } from '@Utilities/windowTheme.js';
+import { playerSprites } from '../../data/gameDef.js';
+import { FOV_MIN, FOV_MAX, FOV_DEFAULT } from '@Utilities/fovZoom.js';
+import { UI_SCALES } from '@Utilities/uiScale.js';
 
 const TEXT_SPEEDS = ['normal', 'fast', 'instant'];
 const TEXT_SPEED_LABELS = { normal: 'Normal', fast: 'Fast', instant: 'Instant' };
 
-const UI_SCALES = [0.50, 0.60, 0.70, 0.80, 0.90, 1.00, 1.10, 1.20, 1.30, 1.40, 1.50];
+/** FOV step label: 'GBA' at the narrow end, 'Max' at the widest. */
+export function formatFov(v) {
+  if (v === FOV_MIN) return 'GBA';
+  if (v === FOV_MAX) return 'Max';
+  return String(v);
+}
+
 
 const GROUPS = [
   {
@@ -31,15 +39,17 @@ const GROUPS = [
       { key: 'bgmVolume',    label: 'BGM Vol'  },
       { key: 'sfxVolume',    label: 'SFX Vol'  },
       { key: 'uiScale',     label: 'UI Scale' },
+      { key: 'windowTheme', label: 'Window Theme' },
+      { key: 'fov',         label: 'FOV'      },
     ],
   },
 ];
 
-const ROW_H   = 28;
-const LIST_Y  = SY + 36;
-const VAL_X   = SX + SW - 16;
-const GROUP_HEADER_H = 24;
-const GROUP_GAP      = 10;
+const ROW_H   = 26;
+const LIST_X  = SX + 12;
+const LIST_Y  = SY + 34;
+const LIST_W  = SW - 24;
+const LIST_PAD = 12; // authored px between the list window's edge and its rows
 
 export default class OptionScreen {
   constructor(menu) {
@@ -63,24 +73,23 @@ export default class OptionScreen {
     return flat;
   }
 
-  _layout() {
+  /**
+   * The list rows: a dim, unselectable header per group, then its options.
+   * `optionRow[i]` is the list row of visible option i.
+   */
+  _rows() {
     const flags = store.state.game.gameFlags ?? {};
-    const rows = [];
-    let y = LIST_Y;
-    GROUPS.forEach((group, gi) => {
-      if (gi > 0) {
-        rows.push({ type: 'sep', y: y + GROUP_GAP / 2 });
-        y += GROUP_GAP;
-      }
-      rows.push({ type: 'header', label: group.label, y });
-      y += GROUP_HEADER_H;
+    const items = [];
+    const optionRow = [];
+    for (const group of GROUPS) {
+      items.push({ label: group.label, disabled: true });
       for (const o of group.options) {
         if (o.requires && !flags[o.requires]) continue;
-        rows.push({ type: 'option', ...o, y });
-        y += ROW_H;
+        optionRow.push(items.length);
+        items.push({ label: o.label, value: o.key, detail: '◀ ' + this._getValue(o.key) + ' ▶' });
       }
-    });
-    return rows;
+    }
+    return { items, optionRow };
   }
 
   build() {
@@ -88,45 +97,33 @@ export default class OptionScreen {
 
     reg(scene.add.text(SX + 16, SY + 4, 'OPTIONS', TEXT_STYLE_BOLD));
 
-    const layout  = this._layout();
-    let optionIdx = 0;
+    const { items, optionRow } = this._rows();
+    this._cursor = Math.min(this._cursor, optionRow.length - 1);
+    const list = reg(kitMenu(scene, LIST_X, LIST_Y, LIST_W, items.length * ROW_H + LIST_PAD * 2, {
+      theme: this.menu.theme,
+      items,
+      index: optionRow[this._cursor],
+      rowHeight: ROW_H,
+    }));
 
-    for (const row of layout) {
-      if (row.type === 'sep') {
-        const g = scene.add.graphics();
-        g.lineStyle(1, 0xaaaaaa);
-        g.lineBetween(SX + 8, row.y, SX + SW - 8, row.y);
-        reg(g);
-      } else if (row.type === 'header') {
-        reg(scene.add.text(SX + 16, row.y, row.label, { ...TEXT_STYLE_BODY, color: '#888888' }));
-      } else {
-        const isCursor = optionIdx === this._cursor;
-        const prefix   = isCursor ? '▶ ' : '  ';
-        const labelText = scene.add.text(SX + 16, row.y, prefix + row.label, TEXT_STYLE_BODY);
-        reg(labelText);
-
-        if (row.key === 'character') {
-          const spriteKey = store.state.game.playerSprite;
-          if (scene.textures.exists(spriteKey)) {
-            const spriteScale = 0.5;
-            const cropH       = 32;
-            const spriteH     = cropH * spriteScale;
-            const head = scene.add.sprite(
-              SX + 16 + labelText.width + 4,
-              row.y + (ROW_H - spriteH) / 2 - 5,
-              spriteKey, 0
-            );
-            head.setCrop(0, 0, 32, cropH);
-            head.setScale(spriteScale);
-            head.setOrigin(0, 0);
-            reg(head);
-          }
-        }
-
-        const value = this._getValue(row.key);
-        reg(scene.add.text(VAL_X, row.y, '◀ ' + value + ' ▶', TEXT_STYLE_BODY)).setOrigin(1, 0);
-        optionIdx++;
-      }
+    // Character row: the player's head after the label.
+    const charIdx = items.findIndex(it => it.value === 'character');
+    const spriteKey = store.state.game.playerSprite;
+    if (charIdx >= 0 && scene.textures.exists(spriteKey)) {
+      const theme = this.menu.theme;
+      const probe = addText(scene, 0, 0, items[charIdx].label, theme, 'window', { size: KIT_TEXT_SIZE, add: false });
+      const labelW = probe.displayWidth * KIT_SCALE;
+      probe.destroy();
+      const inner = list.getAt(0).inner; // the list's Window
+      const head = scene.add.sprite(
+        LIST_X + (inner.x + 8) * KIT_SCALE + labelW + 6,
+        LIST_Y + inner.y * KIT_SCALE + charIdx * ROW_H - 4,
+        spriteKey, 0,
+      );
+      head.setCrop(0, 0, 32, 32);
+      head.setScale(0.5);
+      head.setOrigin(0, 0);
+      reg(head);
     }
 
     reg(scene.add.text(SX + SW - 16, SY + SH - 32,
@@ -135,7 +132,7 @@ export default class OptionScreen {
 
   _getValue(key) {
     if (key === 'character') {
-      return SPRITE_LABELS[store.state.game.playerSprite] ?? store.state.game.playerSprite;
+      return playerSprites()[store.state.game.playerSprite]?.label ?? store.state.game.playerSprite;
     }
     if (key === 'textSpeed') {
       return TEXT_SPEED_LABELS[store.state.game.textSpeed] ?? store.state.game.textSpeed;
@@ -151,8 +148,11 @@ export default class OptionScreen {
     if (key === 'uiScale') {
       return Math.round(store.state.game.uiScale * 100) + '%';
     }
-    if (key === 'windowStyle') {
-      return WINDOW_STYLES[store.state.game.windowStyle]?.label ?? 'Default';
+    if (key === 'fov') {
+      return formatFov(store.state.game.fov);
+    }
+    if (key === 'windowTheme') {
+      return windowThemeLabel(windowThemeKey());
     }
     if (key === 'followerPokemon') {
       return store.state.game.gameFlags.follower_pokemon ? 'On' : 'Off';
@@ -177,10 +177,13 @@ export default class OptionScreen {
     const visible = this._visibleOptions();
     const { key } = visible[this._cursor];
     if (key === 'character') {
-      const idx  = SPRITES.indexOf(store.state.game.playerSprite);
-      const next = SPRITES[(idx + delta + SPRITES.length) % SPRITES.length];
-      store.commit('game/SET_PLAYER_SPRITE', next);
-      this.menu.scene.game.events.emit('player-sprite-change', next);
+      const sprites = Object.keys(playerSprites());
+      if (sprites.length) {
+        const idx  = sprites.indexOf(store.state.game.playerSprite);
+        const next = sprites[(idx + delta + sprites.length) % sprites.length];
+        store.commit('game/SET_PLAYER_SPRITE', next);
+        this.menu.scene.game.events.emit('player-sprite-change', next);
+      }
     } else if (key === 'textSpeed') {
       const idx  = TEXT_SPEEDS.indexOf(store.state.game.textSpeed);
       const next = TEXT_SPEEDS[(idx + delta + TEXT_SPEEDS.length) % TEXT_SPEEDS.length];
@@ -204,12 +207,17 @@ export default class OptionScreen {
       const next = UI_SCALES[Math.min(UI_SCALES.length - 1, Math.max(0, idx + delta))];
       store.commit('game/SET_UI_SCALE', next);
       this.menu.scene.game.events.emit('ui-scale-change', next);
-    } else if (key === 'windowStyle') {
-      const cur = store.state.game.windowStyle;
-      const idx = WINDOW_STYLE_KEYS.indexOf(cur);
-      const next = WINDOW_STYLE_KEYS[(idx + delta + WINDOW_STYLE_KEYS.length) % WINDOW_STYLE_KEYS.length];
-      store.commit('game/SET_WINDOW_STYLE', next);
-      this.menu.scene.game.events.emit('window-style-change', next);
+    } else if (key === 'fov') {
+      const next = Math.min(FOV_MAX, Math.max(FOV_MIN, (store.state.game.fov ?? FOV_DEFAULT) + delta));
+      store.commit('game/SET_FOV', next);
+    } else if (key === 'windowTheme') {
+      const keys = windowThemeChoices();
+      const idx  = keys.indexOf(windowThemeKey());
+      const next = keys[(idx + delta + keys.length) % keys.length];
+      store.commit('game/SET_WINDOW_THEME', next);
+      // OverworldUI re-skins the menu (rebuilding this screen) and the textbox.
+      this.menu.scene.game.events.emit('window-theme-change', next);
+      return;
     } else if (key === 'followerPokemon') {
       const next = !store.state.game.gameFlags.follower_pokemon;
       store.commit('game/PATCH_FLAGS', { follower_pokemon: next });

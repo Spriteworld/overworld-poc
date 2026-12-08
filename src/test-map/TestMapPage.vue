@@ -16,7 +16,12 @@
         >{{ tag }}</span>
       </div>
     </div>
-    <PhaserGame class="flex-1 min-h-0" />
+    <PhaserGame
+      class="flex-1 min-h-0"
+      @current-active-scene="s => { mapScene.current = s; }"
+      @player-move-disable="mapScene.current?.characters?.get('player')?.disableMovement()"
+      @player-move-enable="mapScene.current?.characters?.get('player')?.enableMovement()"
+    />
     <MobileControls class="lg:hidden shrink-0" />
     <div class="hidden lg:block shrink-0 px-4 py-1 bg-gray-900 text-xs text-gray-500 text-center">
       Arrow keys to move · Z to confirm · X to cancel · Esc closes
@@ -108,12 +113,16 @@ function formatKey(key) {
 
 const active = ref(null);
 
+// The running map scene (from PhaserGame), so a textbox or menu can stop the player as in App.vue.
+const mapScene = { current: null };
+
 /**
  * Hash format:
  *   - "id"               when the scenario sets an explicit `id` (preferred
  *                        whenever multiple scenarios share the same scene).
  *   - "Scene"            for plain map entries.
  *   - "Scene/pauseScreen" for menu-screen entries.
+ *   - "scene:Key"        any registered scene, unlisted (see findMap).
  */
 function hashFor(map) {
   if (map.id) return map.id;
@@ -121,6 +130,12 @@ function hashFor(map) {
 }
 
 function findMap(hash) {
+  // "scene:<Key>" launches any registered scene with no listed scenario
+  // (used by the Playwright tests, e2e/): the map's own spawn, no flags.
+  if (hash.startsWith('scene:')) {
+    const scene = hash.slice('scene:'.length);
+    return { id: hash, scene, title: scene, state: { flags: {} } };
+  }
   // Prefer explicit id match — allows multiple scenarios to share a scene.
   const byId = allMaps.find(m => m.id === hash);
   if (byId) return byId;

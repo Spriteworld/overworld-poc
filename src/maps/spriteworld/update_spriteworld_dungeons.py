@@ -29,8 +29,11 @@ NAME_TO_SCENE_KEY = {}
 # names unique across worlds in src/maps/index.js + src/scenes/index.js.
 WORLD_PREFIX = 'Spriteworld'
 
+# `water` must sit directly above `floor`: lib.sort_layers puts any layer not
+# listed here last, which draws water over the player and surf mount.
 LAYER_TEMPLATE = [
     ('floor',        None,     False),
+    ('water',        None,     False),
     ('subground',    None,     False),
     ('ground',       'ground', False),
     ('middle',       None,     False),

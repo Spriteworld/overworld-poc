@@ -7,15 +7,14 @@ import * as Tile from '@Objects/Tile.js';
 import { getValue, EventBus, getPropertyValue } from '@Utilities';
 import { gameState } from '@Data/gameState.js';
 import store from '../store/index.js';
-import { MAP_REGISTRY, TILESET_REGISTRY, TILESET_JSON_REGISTRY } from '@/worlds/registry.js';
+import { monIsShiny } from '@Utilities/monInfo.js';
+import { MAP_REGISTRY, TILESET_REGISTRY, TILESET_JSON_REGISTRY, interactablesKeyFor } from '@/worlds/registry.js';
 import RoomSync from '@/multiplayer/RoomSync.js';
 import Darkness from '@Objects/Darkness.js';
 import WaterFx from '@Objects/WaterFx.js';
-import RainFx, { RAIN_VARIANTS } from '@Objects/RainFx.js';
-import FogFx, { FOG_VARIANTS } from '@Objects/FogFx.js';
-import SandstormFx, { SANDSTORM_VARIANTS } from '@Objects/SandstormFx.js';
-import SnowFx, { SNOW_VARIANTS } from '@Objects/SnowFx.js';
-import SunlightFx, { SUNLIGHT_VARIANTS } from '@Objects/SunlightFx.js';
+import { RAIN_VARIANTS } from '@Objects/RainFx.js';
+import { spawnWeather, WEATHER_SLOTS } from '@Objects/weatherFx.js';
+import { fadeWeatherFx, WEATHER_FADE_MS } from '@Objects/fxFade.js';
 import TimeOverlayFx from '@Objects/TimeOverlayFx.js';
 
 
@@ -154,10 +153,12 @@ export default class extends Phaser.Scene {
     preloadSe(this);
 
     const tilesets = this.config.map?.tilesets ?? [];
-    tilesets.forEach(ts => {
+    // Derive name from source path (external tileset) or ts.name (embedded tileset).
+    const tilesetNames = tilesets.map(ts => {
       const source = ts.source ?? '';
-      // Derive name from source path (external tileset) or ts.name (embedded tileset).
-      const name = source ? source.split('/').pop().replace('.json', '') : (ts.name ?? '');
+      return source ? source.split('/').pop().replace('.json', '') : (ts.name ?? '');
+    });
+    tilesetNames.forEach(name => {
       if (!name || this.textures.exists(name)) return;
       const entry = TILESET_REGISTRY[name];
       if (entry) {
@@ -170,11 +171,13 @@ export default class extends Phaser.Scene {
       }
     });
 
-    // Interactables (cut tree, bush, boulder, pokeball) are used programmatically
-    // by BaseItem and may not appear in every map's tileset list.
-    if (!this.textures.exists('interactables')) {
-      const ia = TILESET_REGISTRY['interactables'];
-      if (ia) this.load.spritesheet('interactables', ia.url, { frameWidth: ia.frameWidth, frameHeight: ia.frameHeight });
+    // Interactables (cut tree, bush, boulder, pokeball) are drawn by BaseItem
+    // from this world's `<world>_interactables` tileset. Pipeline-built maps
+    // list it; other maps fall back to a loaded world's.
+    this.interactablesKey = interactablesKeyFor(tilesetNames);
+    const ia = this.interactablesKey && TILESET_REGISTRY[this.interactablesKey];
+    if (ia && !this.textures.exists(this.interactablesKey)) {
+      this.load.spritesheet(this.interactablesKey, ia.url, { frameWidth: ia.frameWidth, frameHeight: ia.frameHeight });
     }
   }
 
@@ -248,33 +251,16 @@ export default class extends Phaser.Scene {
     // Optional weather: per-map `weather_type` from Tiled map-settings, or
     // forced via debug overrides — `debug.forceWeatherType` (string, takes
     // priority over the authored map setting; used by test scenarios) or
-    // legacy `debug.rain` (heavy_rain preset). Variants resolve through
-    // RAIN_VARIANTS / FOG_VARIANTS / SUNLIGHT_VARIANTS — the tables are
-    // disjoint so at most one fires per map.
-    const weatherType = this.game.config.debug.forceWeatherType
+    // legacy `debug.rain` (heavy_rain preset). Variants resolve through the
+    // *_VARIANTS tables (weatherFx.js) — they're disjoint so at most one
+    // fires per map. Starts at full strength: a warp arrival already fades
+    // in from black. Zone changes later go through setWeather() with a fade.
+    this._retiringWeather = new Set();
+    this.currentWeatherType = this.game.config.debug.forceWeatherType
       ?? this.getMapSetting('weather_type', 'none');
-    const rainCfg = this.game.config.debug.rain
-      ? RAIN_VARIANTS.heavy_rain
-      : RAIN_VARIANTS[weatherType];
-    if (rainCfg) {
-      this.rainFx = new RainFx(this, rainCfg);
-    }
-    const fogCfg = FOG_VARIANTS[weatherType];
-    if (fogCfg) {
-      this.fogFx = new FogFx(this, fogCfg);
-    }
-    const sandCfg = SANDSTORM_VARIANTS[weatherType];
-    if (sandCfg) {
-      this.sandstormFx = new SandstormFx(this, sandCfg);
-    }
-    const snowCfg = SNOW_VARIANTS[weatherType];
-    if (snowCfg) {
-      this.snowFx = new SnowFx(this, snowCfg);
-    }
-    const sunCfg = SUNLIGHT_VARIANTS[weatherType];
-    if (sunCfg) {
-      this.sunlightFx = new SunlightFx(this, sunCfg);
-    }
+    spawnWeather(this, this.currentWeatherType, {
+      rainCfg: this.game.config.debug.rain ? RAIN_VARIANTS.heavy_rain : undefined,
+    });
 
     // Time-of-day tint via post-FX (replaces the old full-screen overlay
     // scene). Outdoor maps only — indoors stays unmuted. Skip when the
@@ -340,11 +326,51 @@ export default class extends Phaser.Scene {
       this.heavySnowFx = null;
       this.sunlightFx?.destroy();
       this.sunlightFx = null;
+      this._retiringWeather?.forEach(fx => fx.destroy());
+      this._retiringWeather?.clear();
       this.timeOverlayFx?.destroy();
       this.timeOverlayFx = null;
       this.timeOverlayDebug?.destroy();
       this.timeOverlayDebug = null;
     });
+  }
+
+  /**
+   * Change the map-level weather to `type` (a `weather_type` value), fading
+   * the old weather out while the new one fades in. Calling it again with
+   * the type that's already showing does nothing. Effect-zone weather
+   * (`heavyRainFx` / `heavySnowFx`, effectzone.js) isn't touched.
+   *
+   * A controller that's fading out comes off its scene slot straight away
+   * (so `scene.sunlightFx` etc. only ever name the current weather) and sits
+   * in `_retiringWeather`, still updated each frame, until its fade ends.
+   * @param {string} type
+   * @param {object} [opts]
+   * @param {number} [opts.duration=WEATHER_FADE_MS] - 0 swaps instantly.
+   */
+  setWeather(type, { duration = WEATHER_FADE_MS } = {}) {
+    if (type === this.currentWeatherType) return;
+    this.currentWeatherType = type;
+    this._retiringWeather ??= new Set();
+
+    for (const slot of WEATHER_SLOTS) {
+      const fx = this[slot];
+      if (!fx) continue;
+      this[slot] = null;
+      this._retiringWeather.add(fx);
+      fadeWeatherFx(this, fx, 0, {
+        duration,
+        onComplete: () => {
+          this._retiringWeather?.delete(fx);
+          fx.destroy();
+        },
+      });
+    }
+
+    const startFade = duration > 0 ? 0 : 1;
+    for (const fx of spawnWeather(this, type, { fade: startFade })) {
+      fadeWeatherFx(this, fx, 1, { duration });
+    }
   }
 
   /**
@@ -748,7 +774,8 @@ export default class extends Phaser.Scene {
     this.snowFx?.update(time, scaledDelta);
     this.heavySnowFx?.update(time, scaledDelta);
     this.sunlightFx?.update(time, scaledDelta);
-    this.timeOverlayFx?.update();
+    this._retiringWeather?.forEach(fx => fx.update(time, scaledDelta));
+    this.timeOverlayFx?.update(delta);
     this.timeOverlayDebug?.update();
 
     if (this.ge_init && !this.ge_events_init) {
@@ -957,13 +984,13 @@ export default class extends Phaser.Scene {
 
     if (owPending.length > 0) {
       const rows = owPending.map(p => {
-        const mon = p.battleConfig?.enemy?.team?.[0];
+        const mon = p.wild?.mon;
         return {
           tileX:   p.x,
           tileY:   p.y,
           species: mon?.species ?? '?',
           level:   mon?.level ?? '?',
-          shiny:   !!mon?.isShiny,
+          shiny:   monIsShiny(mon),
           texture: p.texture ?? '',
         };
       });

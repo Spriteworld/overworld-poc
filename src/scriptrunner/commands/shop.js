@@ -8,7 +8,7 @@ export default {
       ? rawItems.map(i => resolveItemId(i)).filter(id => id != null)
       : getDefaultMartItems();
 
-    runner._scene.game.events.emit('textbox-changedata', 'How may I help you?');
+    // Listen before emitting: at instant text speed textbox-ready fires inside the emit.
     runner._scene.game.events.once('textbox-ready', () => {
       runner._scene.game.events.emit('textbox-intercept');
       const uiScene = runner._scene.scene.get('OverworldUI');
@@ -27,5 +27,6 @@ export default {
         }
       });
     });
+    runner._scene.game.events.emit('textbox-changedata', 'How may I help you?');
   },
 };

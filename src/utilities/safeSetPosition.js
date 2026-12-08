@@ -42,8 +42,12 @@ function sweepTileIndex(scene, charId, dest) {
  * Purge a character from grid-engine's internal charBlockCache at every
  * tile except the destination. Works around the library bug where
  * stopMovement mid-step leaves a zombie entry that no public API clears.
+ * @param {object} ge - GridEngine instance
+ * @param {string} charId
+ * @param {{x:number, y:number}} [dest] - Tile to keep
+ * @param {string} [layer] - Layer to keep at `dest`; omitted keeps every layer there
  */
-export function purgeGEBlockerCache(ge, charId, dest) {
+export function purgeGEBlockerCache(ge, charId, dest, layer) {
   const tilemap = ge?.geHeadless?.gridTilemap;
   const cache = tilemap?.charBlockCache;
   if (!cache) return;
@@ -54,8 +58,10 @@ export function purgeGEBlockerCache(ge, charId, dest) {
   if (!gridChar) return;
   for (const [x, yMap] of memo) {
     for (const [y, layerMap] of yMap) {
-      if (dest && x === dest.x && y === dest.y) continue;
+      const atDest = dest && x === dest.x && y === dest.y;
       for (const [lyr, charSet] of layerMap) {
+        // Keep the destination entry; on other layers of that tile it's stale.
+        if (atDest && (layer == null || lyr === layer)) continue;
         if (charSet.has(gridChar)) {
           charSet.delete(gridChar);
         }
@@ -98,7 +104,7 @@ export async function safeSetPosition(scene, charId, dest, layer, opts = {}) {
   if (!scene?.gridEngine?.hasCharacter?.(charId)) return;
 
   ge.setPosition(charId, dest, layer);
-  purgeGEBlockerCache(ge, charId, dest);
+  purgeGEBlockerCache(ge, charId, dest, layer ?? ge.getCharLayer?.(charId));
 
   if (opts.sweepIndex !== false) {
     sweepTileIndex(scene, charId, dest);

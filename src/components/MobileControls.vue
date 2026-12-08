@@ -41,6 +41,7 @@
 
 <script>
 import { getInputManager } from '@Utilities';
+import { UI_ACTION_EVENT } from '@spriteworld/battle';
 
 export default {
   name: 'MobileControls',
@@ -55,7 +56,10 @@ export default {
       const action = e.currentTarget.dataset.action;
       if (!action) return;
       e.currentTarget.classList.add('pressed');
-      getInputManager()?.press(action);
+      const im = getInputManager();
+      im?.press(action);
+      // The battle and evolution scenes (@spriteworld/battle) take their own input: send them the action too.
+      im?.game?.events.emit(UI_ACTION_EVENT, action);
     };
 
     const onEnd = (e) => {

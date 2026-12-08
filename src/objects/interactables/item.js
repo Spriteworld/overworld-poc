@@ -1,6 +1,7 @@
 import { Items, Tile } from '@Objects';
 import { getPropertyValue, checkOnlyIf } from '@Utilities';
 import store from '../../store/index.js';
+import { resolveItemId, getItemLabel } from '@Data/itemDefs.js';
 
 export default class {
   constructor(scene) {
@@ -57,7 +58,10 @@ export default class {
         store.commit('overworld/COLLECT_ITEM', tile.obj.overworldKey);
       }
 
-      this.scene.game.events.emit('textbox-changedata', `You found a ${item}!`, tile.obj);
+      // Maps name items by id ('super_potion'): show the registered label when there is one.
+      const id = resolveItemId(item);
+      const label = id ? getItemLabel(id).toUpperCase() : item;
+      this.scene.game.events.emit('textbox-changedata', `You found a ${label}!`, tile.obj);
       this.scene.game.events.once('textbox-disable', () => {
         this.scene.game.events.emit('item-pickup', item);
         let char = this.scene.characters.get(tile.obj.id);

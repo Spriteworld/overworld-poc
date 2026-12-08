@@ -1,4 +1,8 @@
 import Phaser from 'phaser';
+import { tickClockDays } from '@Utilities/clockDays.js';
+
+/** How often (ms) the clock is checked for a new day (Pokérus countdown). */
+const DAY_CHECK_MS = 60 * 1000;
 
 /**
  * Canonical source of time-of-day state. Used to render a full-screen tinted
@@ -40,7 +44,13 @@ export default class extends Phaser.Scene {
     });
   }
 
-  update() {
+  update(now) {
+    // Days passing on the clock (Pokérus countdown), checked about once a minute.
+    if (!(now < this._nextDayCheck)) {
+      this._nextDayCheck = now + DAY_CHECK_MS;
+      tickClockDays();
+    }
+
     // Resolution order, highest priority first:
     //   1. `debug.forceTimeOfDay` (test-harness pin) — explicit override.
     //   2. Harsh-sunlight weather on any active map scene — implicitly day,

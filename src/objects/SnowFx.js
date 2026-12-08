@@ -1,4 +1,5 @@
 import { SHADER_KEYS } from '@Worlds/_base/shaders/keys.js';
+import { attachPostPipeline } from '@Objects/fxFade.js';
 import { SHADER_ASSET_KEYS } from '@/asset-key.js';
 
 /**
@@ -47,9 +48,9 @@ export default class SnowFx {
 
     if (!this.camera) { this._dead = true; return; }
 
-    this.camera.setPostPipeline(this._shaderKey);
-    this.pipeline = this.camera.getPostPipeline(this._shaderKey);
+    this.pipeline = attachPostPipeline(this.camera, this._shaderKey);
     if (!this.pipeline) { this._dead = true; return; }
+    this.setFade(opts.fade ?? 1);
     this.pipeline.setCamera?.(this.camera);
 
     if (opts.density != null)   this.pipeline.setDensity?.(opts.density);
@@ -66,6 +67,13 @@ export default class SnowFx {
     this.pipeline.setSnow1Texture?.(opts.snow1Texture ?? SHADER_ASSET_KEYS.SNOW_1);
 
     this._timeSec = 0;
+  }
+
+
+  /** 0..1 — how much of the effect shows; tweened by fadeWeatherFx when weather changes. */
+  setFade(v) {
+    this.fade = v;
+    this.pipeline?.setFade?.(v);
   }
 
   update(time /*, delta */) {
@@ -85,7 +93,7 @@ export default class SnowFx {
     const status = this.scene?.sys?.settings?.status;
     const sceneDown = typeof status === 'number' && status >= 8;
     if (!sceneDown) {
-      try { this.camera?.removePostPipeline(this._shaderKey); } catch (_) {}
+      try { if (this.pipeline) this.camera?.removePostPipeline(this.pipeline); } catch (_) {}
     }
 
     this.scene    = null;

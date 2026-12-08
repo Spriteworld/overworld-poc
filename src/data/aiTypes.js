@@ -1,6 +1,7 @@
 /**
- * Valid trainer-class / AI-type strings accepted by the battle engine.
- * Mirrors `@spriteworld/battle/src/objects/enums/TrainerClass.js`.
+ * Valid trainer-class / AI-type strings accepted by the battle engine: the trainer presets of battle-pr's
+ * `AI_PRESETS` (`src/engine/ai/presets.js`, docs/AI.md). The value is passed as `enemy.ai` and as
+ * `enemy.trainerClass` (which picks the battle music).
  */
 export const AI_TYPES = [
   'wild',

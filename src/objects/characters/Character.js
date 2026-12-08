@@ -19,6 +19,7 @@ export default class extends MovableSprite {
    * @param {number} config.y - Starting tile y position.
    * @param {boolean} [config.spin=false] - Whether this character auto-spins.
    * @param {number} [config.spin-rate=600] - Interval in ms between auto-spin direction changes.
+   * @param {string} [config.spin-directions] - Comma-separated directions auto-spin picks from ("down,up"); all four when empty.
    * @param {boolean} [config.move=false] - Whether this character wanders randomly.
    * @param {boolean} [config.collides=true] - Whether GridEngine treats this character as solid.
    * @param {string} [config.facing-direction='down'] - Initial facing direction.
@@ -104,7 +105,7 @@ export default class extends MovableSprite {
     this.trackingCoords = [];
     this._trackingCoordsMap  = null;      // "x,y" → dir, set by generateTrackingCoords
     this._trackingCoordsStale = true;     // rebuild on first canTrackPlayer
-    this._lastSightSeq = -1;              // GameMap._tileSeq at last canSeeCharacter
+    this._lastSightSeq = -1;              // GameMap._tileSeq (+ target rect) at last canSeeCharacter
     this._lastTrackSeq = -1;              // GameMap._playerTileSeq at last canTrackPlayer
     this._refreshHasUpdateWork();
   }
@@ -835,7 +836,13 @@ export default class extends MovableSprite {
     if (this.spinRate <= 0) {
       this.spinRate = parseInt(this.config['spin-rate']);
 
-      let directions = [Direction.UP, Direction.DOWN, Direction.LEFT, Direction.RIGHT];
+      // `spin-directions` ("down,up") limits the turns, like FRLG's
+      // MOVEMENT_TYPE_FACE_DOWN_AND_UP; empty means all four.
+      const allowed = String(this.config['spin-directions'] ?? '')
+        .split(',').map(d => d.trim().toUpperCase())
+        .filter(d => Object.values(Direction).includes(d));
+      let directions = allowed.length ? allowed
+        : [Direction.UP, Direction.DOWN, Direction.LEFT, Direction.RIGHT];
       let dir = Phaser.Math.RND.pick(directions);
 
       if (this.scene.game.config.debug.console.character) {
@@ -1017,11 +1024,17 @@ export default class extends MovableSprite {
     // disable every trainer / NPC line-of-sight cast on this map (e.g.
     // a stealth section the player is meant to sneak through).
     if (this.config.scene.getMapFlag && !this.config.scene.getMapFlag('can_see')) { return; }
-    // Skip the sight cast when no character has moved on the map since our
-    // last evaluation — the prior `isInside` result is still correct.
+    // Skip the sight cast when no character has changed tiles since our last
+    // evaluation and the target hasn't moved on screen — the prior `isInside`
+    // result is still correct. The seq alone is not enough: it bumps when a
+    // step starts, while the target's rect (what the sight rect is tested
+    // against) is still on the old tile, so a player walking into sight would
+    // never be re-checked.
     const seq = this.config.scene._tileSeq ?? 0;
-    if (this._lastSightSeq === seq) return;
-    this._lastSightSeq = seq;
+    const targetRect = this.config.scene.characters?.get(this.config['seen-character'])?.characterRect;
+    const sightKey = targetRect ? `${seq}:${targetRect.x},${targetRect.y}` : seq;
+    if (this._lastSightSeq === sightKey) return;
+    this._lastSightSeq = sightKey;
 
     if (!this.gridengine.hasCharacter(this.config['seen-character'])) {
       if (this.scene.game.config.debug.tests.rectOutlines) {
@@ -1145,9 +1158,7 @@ export default class extends MovableSprite {
       break;
       case 'follow': {
         const ge = this.gridengine;
-        const targetId = ge?.hasCharacter(target)
-          ? target
-          : (ge?.hasCharacter('npc_' + target) ? 'npc_' + target : null);
+        const targetId = ge?.hasCharacter(target) ? target : null;
         if (!ge || !targetId || !ge.hasCharacter(this.config.id)) {
           console.warn('[Character.setMovementBehavior] follow: target not found:', target);
           break;

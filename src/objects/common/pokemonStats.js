@@ -1,13 +1,15 @@
 import { NATURES, STATS } from '@spriteworld/pokemon-data';
 import { TEXT_STYLE_SM } from './constants.js';
+import { monStats } from '@Utilities/monInfo.js';
 
+// `key` reads the dex entry's base_stats and the nature; `stored` reads the stored Pokémon's stats.
 const STAT_ROWS = [
-  { label: 'HP',  key: STATS.HP,              isHp: true  },
-  { label: 'ATK', key: STATS.ATTACK,          isHp: false },
-  { label: 'DEF', key: STATS.DEFENSE,         isHp: false },
-  { label: 'SPA', key: STATS.SPECIAL_ATTACK,  isHp: false },
-  { label: 'SPD', key: STATS.SPECIAL_DEFENSE, isHp: false },
-  { label: 'SPE', key: STATS.SPEED,           isHp: false },
+  { label: 'HP',  key: STATS.HP,              stored: 'hp',        isHp: true  },
+  { label: 'ATK', key: STATS.ATTACK,          stored: 'attack',    isHp: false },
+  { label: 'DEF', key: STATS.DEFENSE,         stored: 'defense',   isHp: false },
+  { label: 'SPA', key: STATS.SPECIAL_ATTACK,  stored: 'spAttack',  isHp: false },
+  { label: 'SPD', key: STATS.SPECIAL_DEFENSE, stored: 'spDefense', isHp: false },
+  { label: 'SPE', key: STATS.SPEED,           stored: 'speed',     isHp: false },
 ];
 
 /**
@@ -15,8 +17,7 @@ const STAT_ROWS = [
  *
  * @param {object}      menu        - container with { scene, reg }
  * @param {object}      opts
- * @param {object|null} opts.mon    - Pokémon with nature (string), ivs, evs, level;
- *                                    null for dex base-stat mode
+ * @param {object|null} opts.mon    - a stored Pokémon; null for dex base-stat mode
  * @param {object}      [opts.entry] - Pokédex entry with base_stats
  * @param {number}      opts.x
  * @param {number}      opts.y
@@ -24,9 +25,7 @@ const STAT_ROWS = [
  */
 export function drawStatsPanel(menu, { mon, entry, x, y, w }) {
   const { scene, reg } = menu;
-  const ivs = mon?.ivs ?? {};
-  const evs = mon?.evs ?? {};
-  const lvl = mon?.level ?? 1;
+  const stats = mon ? monStats(mon) : null;
 
   const natureData = mon?.nature
     ? Object.values(NATURES).find(n => n.name === mon.nature.toUpperCase())
@@ -52,19 +51,15 @@ export function drawStatsPanel(menu, { mon, entry, x, y, w }) {
   const barX    = x + LABEL_W;
   const barW    = w - LABEL_W - VAL_W - 8;
 
-  STAT_ROWS.forEach(({ label, key, isHp }, i) => {
+  STAT_ROWS.forEach(({ label, key, stored, isHp }, i) => {
     const rowY = y + i * 26;
     const base = entry?.base_stats?.[key] ?? 0;
 
     let stat, labelCol;
     if (mon) {
-      const iv   = ivs[key] ?? 0;
-      const ev   = evs[key] ?? 0;
-      const term = Math.floor((2 * base + iv + Math.floor(ev / 4)) * lvl / 100);
-      const raw  = isHp ? term + lvl + 10 : term + 5;
       const mult = (!isHp && natInc === key && natInc !== natDec) ? 1.1
                  : (!isHp && natDec === key && natInc !== natDec) ? 0.9 : 1;
-      stat     = Math.floor(raw * mult);
+      stat     = stats?.[stored] ?? 0;
       labelCol = mult > 1 ? '#e03030' : mult < 1 ? '#3060e0' : '#555555';
     } else {
       stat     = base;

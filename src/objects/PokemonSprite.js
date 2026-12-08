@@ -22,7 +22,7 @@ const HAS_FEMALE_ICON = new Set([521, 592, 593]);
  * Props:
  *   species {number}  - National Dex ID
  *   shiny   {boolean} - Show shiny variant (default false)
- *   gender  {string}  - 'male' | 'female' — uses -female suffix when available
+ *   gender  {string}  - 'MALE' | 'FEMALE' (any case) — uses -female suffix when available
  *   forme   {string}  - Forme name, e.g. 'plant' — uses -<forme> suffix when available
  *   size    {number}  - Display size in pixels (square, default 64)
  *   variant {'icon'|'front'} - 'icon' = 32×32 menu icon (default),
@@ -37,7 +37,7 @@ export default class PokemonSprite extends Phaser.GameObjects.Container {
     // Build the variant-aware filename stem — icons use plain dex number ('1', '4')
     const base   = String(species);
     const suffix = forme ? `-${forme}`
-                 : (gender === 'female' && HAS_FEMALE_ICON.has(Number(species))) ? '-female'
+                 : (String(gender).toLowerCase() === 'female' && HAS_FEMALE_ICON.has(Number(species))) ? '-female'
                  : '';
     const dir = variant === 'front' ? 'front' : 'icons';
     this._key  = `pkmn-${dir}-${base}${suffix}${shiny ? '-shiny' : ''}`;

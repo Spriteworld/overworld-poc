@@ -1,4 +1,5 @@
 import { SHADER_KEYS } from '@Worlds/_base/shaders/keys.js';
+import { attachPostPipeline } from '@Objects/fxFade.js';
 import { SHADER_ASSET_KEYS } from '@/asset-key.js';
 
 /**
@@ -25,9 +26,9 @@ export default class SandstormFx {
 
     if (!this.camera) { this._dead = true; return; }
 
-    this.camera.setPostPipeline(SHADER_KEYS.SANDSTORM);
-    this.pipeline = this.camera.getPostPipeline(SHADER_KEYS.SANDSTORM);
+    this.pipeline = attachPostPipeline(this.camera, SHADER_KEYS.SANDSTORM);
     if (!this.pipeline) { this._dead = true; return; }
+    this.setFade(opts.fade ?? 1);
 
     this.pipeline.setCamera?.(this.camera);
     if (opts.tint)             this.pipeline.setTint?.(opts.tint[0], opts.tint[1], opts.tint[2]);
@@ -39,6 +40,13 @@ export default class SandstormFx {
     this.pipeline.setTexture?.(opts.texture ?? SHADER_ASSET_KEYS.SANDSTORM);
 
     this._timeSec = 0;
+  }
+
+
+  /** 0..1 — how much of the effect shows; tweened by fadeWeatherFx when weather changes. */
+  setFade(v) {
+    this.fade = v;
+    this.pipeline?.setFade?.(v);
   }
 
   update(time /*, delta */) {
@@ -59,7 +67,7 @@ export default class SandstormFx {
     const sceneDown = typeof status === 'number' && status >= 8;
     if (!sceneDown) {
       this.pipeline?.setCamera?.(null);
-      try { this.camera?.removePostPipeline(SHADER_KEYS.SANDSTORM); } catch (_) {}
+      try { if (this.pipeline) this.camera?.removePostPipeline(this.pipeline); } catch (_) {}
     }
 
     this.scene    = null;

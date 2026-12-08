@@ -5,8 +5,7 @@ import store from '../../store/index.js';
 import { rng as gameRng } from '@Utilities/rng.js';
 import Tileset from '@Tileset';
 import ScriptRunner from '../../utilities/ScriptRunner.js';
-import { Pokedex } from '@spriteworld/pokemon-data';
-import { getGameDef } from '@Data/gameDef.js';
+import { getDex } from '@Data/dex.js';
 
 export default class {
   constructor(scene) {
@@ -66,7 +65,7 @@ export default class {
       monId = monId.toString();
     }
     if (monId !== 'RNG' && isNaN(Number(monId))) {
-      const dex   = new Pokedex(getGameDef().game);
+      const dex   = getDex();
       const entry = Object.values(dex.pokedex).find(
         p => p.species?.toLowerCase() === monId.toLowerCase()
       );
@@ -203,7 +202,7 @@ export default class {
         let commands = Array.isArray(raw) ? raw : null;
         if (!commands) {
           try { commands = JSON.parse(raw); } catch (e) {
-            console.warn(`[Interactables::pokemon] Invalid script JSON for "${tile.obj.name}":`, e.message);
+            console.warn(`[Interactables::pokemon] Invalid script JSON for "${tile.obj.id}":`, e.message);
             restore();
             return;
           }

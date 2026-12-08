@@ -8,18 +8,24 @@ import { isTestMode } from '@Data/testMode.js';
 import { getGameDef, setGameDef } from '@Data/gameDef.js';
 
 export const SLOT_COUNT = 3;
-const SLOT_KEYS = ['sw_game', 'sw_party', 'sw_bag', 'sw_pokedex', 'sw_overworld'];
+
+/**
+ * The save layout version, written into `sw_game`. A slot saved with another (or no) version is not loaded and
+ * shows as empty: the game isn't released, so old saves are dropped rather than migrated. Bump it when a saved
+ * shape changes. 2: the stored Pokémon shape (data `StoredMon`, docs/BattleWiring.md).
+ */
+export const SAVE_FORMAT = 2;
+const SLOT_KEYS = ['sw_game', 'sw_party', 'sw_box', 'sw_bag', 'sw_pokedex', 'sw_overworld'];
 const OPTIONS_KEY = 'sw_options';
-const OPTION_FIELDS = ['textSpeed', 'bgmVolume', 'sfxVolume', 'alwaysRun', 'autoSurf', 'uiScale', 'windowStyle'];
+const OPTION_FIELDS = ['textSpeed', 'bgmVolume', 'sfxVolume', 'alwaysRun', 'autoSurf', 'uiScale', 'fov', 'windowTheme'];
 
 const keyFor = (base, slot) => `${base}_slot${slot}`;
 
 /**
  * One-shot migration from the single-save, unsuffixed key layout
  * (sw_game / sw_party / sw_bag / sw_pokedex / sw_overworld) into the
- * slot-1 key layout. Runs at module import. Leaves the legacy
- * `spriteworld_save` single-JSON blob alone — loadGame()'s fallback
- * still reads it when slot 1 is otherwise empty.
+ * slot-1 key layout. Runs at module import. Only the global options
+ * survive it now: the moved slot has no `saveFormat`, so it shows as empty.
  */
 (function migrateLegacySaves() {
   if (typeof localStorage === 'undefined') return;
@@ -64,6 +70,7 @@ export function listSaves() {
     if (raw == null) { out.push({ slot, empty: true }); continue; }
     try {
       const g = JSON.parse(raw);
+      if (g?.saveFormat !== SAVE_FORMAT) { out.push({ slot, empty: true, outdated: true }); continue; }
       out.push({
         slot,
         empty:       false,
@@ -124,8 +131,10 @@ const store = createStore({
       const slot    = state.game.activeSlot;
       const savedAt = Date.now();
       localStorage.setItem(keyFor('sw_game', slot), JSON.stringify({
+        saveFormat:   SAVE_FORMAT,
         seed:         state.game.seed,
         trainerId:    state.game.trainerId,
+        secretId:     state.game.secretId,
         playerName:   state.game.playerName,
         playerSprite: state.game.playerSprite,
         onBike:        state.game.onBike,
@@ -140,6 +149,7 @@ const store = createStore({
         money:        state.game.money,
         healLocation: state.game.healLocation,
         lastOutdoorLocation: state.game.lastOutdoorLocation,
+        clockDay:     state.game.clockDay,
         // gameDef is per-slot (which ruleset the slot is playing). Options
         // (textSpeed, bgmVolume, sfxVolume, alwaysRun, autoSurf) are global
         // and live in sw_options — they're intentionally omitted here.
@@ -147,6 +157,7 @@ const store = createStore({
         savedAt,
       }));
       localStorage.setItem(keyFor('sw_party',    slot), JSON.stringify(state.party.list));
+      localStorage.setItem(keyFor('sw_box',      slot), JSON.stringify(state.party.box));
       localStorage.setItem(keyFor('sw_bag',      slot), JSON.stringify(state.bag));
       localStorage.setItem(keyFor('sw_pokedex',  slot), JSON.stringify(state.pokedex.entries));
       localStorage.setItem(keyFor('sw_overworld',slot), JSON.stringify({ collectedItems: state.overworld.collectedItems }));
@@ -177,10 +188,8 @@ const store = createStore({
     },
 
     /**
-     * Load save data from `slot` (defaults to whatever sw_active_slot
-     * points at, which the migration sets to 1 on first boot). Falls back
-     * to the legacy `spriteworld_save` blob when loading slot 1 and slot 1
-     * is empty — preserves older installs that pre-date the split-key format.
+     * Load save data from `slot` (defaults to whatever sw_active_slot points at, which the migration sets to 1 on
+     * first boot). A slot without the current `SAVE_FORMAT` isn't loaded.
      *
      * @returns {boolean} true if any save data was loaded into the store.
      */
@@ -188,36 +197,27 @@ const store = createStore({
       const targetSlot = slot ?? getActiveSlot();
 
       const gameRaw = localStorage.getItem(keyFor('sw_game', targetSlot));
-      if (!gameRaw) {
-        // Legacy fallback: only for slot 1, and only when nothing else lives there.
-        if (targetSlot === 1) {
-          const legacy = localStorage.getItem('spriteworld_save');
-          if (!legacy) return false;
-          try {
-            const saved = JSON.parse(legacy);
-            if (saved.gameDef) setGameDef(saved.gameDef);
-            commit('game/LOAD', saved);
-            commit('party/LOAD', saved);
-            commit('bag/LOAD', saved);
-            commit('pokedex/LOAD', saved);
-            commit('overworld/LOAD', saved);
-            commit('game/SET_ACTIVE_SLOT', 1);
-            localStorage.setItem('sw_active_slot', '1');
-            return true;
-          } catch { return false; }
-        }
-        return false;
-      }
+      if (!gameRaw) return false;
 
       try {
         const parsedGame = JSON.parse(gameRaw);
+        if (parsedGame?.saveFormat !== SAVE_FORMAT) return false;
         if (parsedGame.gameDef) setGameDef(parsedGame.gameDef);
+        // Start from a clean slate so nothing from the previously loaded slot
+        // (heal location, Pokédex, party, bag…) survives into this one.
+        commit('game/RESET');
+        commit('party/RESET');
+        commit('bag/RESET');
+        commit('pokedex/RESET');
+        commit('overworld/RESET');
         commit('game/LOAD', parsedGame);
         const partyRaw     = localStorage.getItem(keyFor('sw_party',     targetSlot));
+        const boxRaw       = localStorage.getItem(keyFor('sw_box',       targetSlot));
         const bagRaw       = localStorage.getItem(keyFor('sw_bag',       targetSlot));
         const pokedexRaw   = localStorage.getItem(keyFor('sw_pokedex',   targetSlot));
         const overworldRaw = localStorage.getItem(keyFor('sw_overworld', targetSlot));
         if (partyRaw)     commit('party/LOAD',     { party:   JSON.parse(partyRaw) });
+        if (boxRaw)       commit('party/LOAD',     { box:     JSON.parse(boxRaw) });
         if (bagRaw)       commit('bag/LOAD',       { bag:     JSON.parse(bagRaw) });
         if (pokedexRaw)   commit('pokedex/LOAD',   { pokedex: JSON.parse(pokedexRaw) });
         if (overworldRaw) commit('overworld/LOAD', JSON.parse(overworldRaw));
@@ -241,7 +241,8 @@ const PERSISTING_MUTATIONS = new Set([
   'game/SET_ALWAYS_RUN',
   'game/SET_AUTO_SURF',
   'game/SET_UI_SCALE',
-  'game/SET_WINDOW_STYLE',
+  'game/SET_FOV',
+  'game/SET_WINDOW_THEME',
   'game/APPLY_OPTIONS',
 ]);
 store.subscribe((mutation) => {

@@ -1,5 +1,6 @@
 import store from '../../store/index.js';
 import { rng } from '../../utilities/rng.js';
+import { NUMERIC_OPS, numericCompare } from '../compare.js';
 
 export default {
   random_var(runner, cmd) {
@@ -31,8 +32,9 @@ export default {
     }
     const targets = Array.isArray(rawValue) ? rawValue : (rawValue != null ? [rawValue] : []);
     let varMatch;
+    if (NUMERIC_OPS.has(varCmp)) varMatch = numericCompare(varVal, varCmp, targets[0]);
     // eslint-disable-next-line eqeqeq
-    if (varCmp === 'in')       varMatch = targets.some(t  => varVal == t);
+    else if (varCmp === 'in')  varMatch = targets.some(t  => varVal == t);
     // eslint-disable-next-line eqeqeq
     else if (varCmp === 'nin') varMatch = targets.every(t => varVal != t);
     else {
@@ -75,9 +77,7 @@ export default {
 
   if_npc_at(runner, cmd) {
     const ge     = runner._scene.gridEngine;
-    const geId   = ge?.hasCharacter(cmd.name)
-      ? cmd.name
-      : (ge?.hasCharacter('npc_' + cmd.name) ? 'npc_' + cmd.name : null);
+    const geId   = ge?.hasCharacter(cmd.name) ? cmd.name : null;
     if (!geId) { runner._branch(cmd.else ?? []); return; }
     const anchor = cmd.anchor ? runner._resolveAnchor(cmd.anchor) : null;
     const target = anchor ?? { x: cmd.x, y: cmd.y };

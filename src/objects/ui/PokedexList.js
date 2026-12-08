@@ -1,7 +1,8 @@
-import { Pokedex, getSpeciesDisplayName } from '@spriteworld/pokemon-data';
+import { getSpeciesDisplayName } from '@spriteworld/pokemon-data';
+import { getDex } from '@Data/dex.js';
 import { gameState } from '@Data/gameState.js';
 import { drawMiniBall } from '@Objects/menus/helpers.js';
-import { DEX_LIST_W, DEX_ITEM_H, DEX_VISIBLE, TEXT_STYLE_HINT } from '@Objects/common/constants.js';
+import { DEX_LIST_W, DEX_ITEM_H, DEX_VISIBLE, TEXT_STYLE_HINT, UI_COLORS } from '@Objects/common/constants.js';
 import PokemonSprite from '@Objects/PokemonSprite.js';
 
 export default class PokedexList {
@@ -10,7 +11,7 @@ export default class PokedexList {
     this.itemH   = itemH;
     this.visible = visible;
     this.entries = null;   // built lazily
-    this.cursor  = 1;      // nat_dex_id (1-based)
+    this.cursor  = 1;      // row (1-based)
     this.scroll  = 0;      // index of first visible row
   }
 
@@ -32,15 +33,17 @@ export default class PokedexList {
   }
 
   /**
-   * Build or rebuild the entry list based on the current national_dex flag.
-   * Returns true if the list was (re)built.
+   * Build or rebuild the entry list from the world's dex (gameDef `dex`): its regional Pokédex, or every
+   * species it has once the national_dex flag is set. Returns true if the list was (re)built.
    */
   _buildEntries() {
     const hasNational = !!gameState.gameFlags?.national_dex;
-    if (this.entries && this._wasNational === hasNational) return false;
-    const all = new Pokedex(null).getNationalDex(3);
-    this.entries      = hasNational ? all : all.filter(e => e.nat_dex_id <= 151);
+    const dex = getDex();
+    if (this.entries && this._wasNational === hasNational && this._dex === dex) return false;
+    const ids = hasNational ? dex.ids().sort((a, b) => a - b) : dex.regionalIds();
+    this.entries      = ids.map(id => dex.getEntry(id));
     this._wasNational = hasNational;
+    this._dex         = dex;
     return true;
   }
 
@@ -58,7 +61,8 @@ export default class PokedexList {
     rows.forEach((entry, i) => {
       const rowY       = y + i * itemH;
       const dexId      = entry.nat_dex_id;
-      const isSelected = dexId === cursor;
+      const row        = scroll + i + 1;
+      const isSelected = row === cursor;
       const record     = gameState.pokedex[dexId];
       const caught     = record?.caught;
 
@@ -69,9 +73,10 @@ export default class PokedexList {
         reg(sel);
       }
 
-      const color  = isSelected ? '#ffffff' : record ? '#181818' : '#888888';
+      const color  = isSelected ? '#ffffff' : record ? UI_COLORS.text : UI_COLORS.dim;
       const style  = { fontFamily: 'Gen3', fontSize: '12px', color };
-      const numStr = `#${String(dexId).padStart(3, '0')}`;
+      // The regional Pokédex numbers its own order; the National Dex shows national ids.
+      const numStr = `#${String(this._wasNational ? dexId : row).padStart(3, '0')}`;
       const nameStr = record ? getSpeciesDisplayName(entry).toUpperCase() : '???';
 
       const ICON_SZ = 30;

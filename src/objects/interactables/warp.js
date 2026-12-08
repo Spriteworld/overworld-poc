@@ -158,12 +158,11 @@ export default class {
    * @param {{x:number,y:number}} enterTile - The tile the character entered.
    */
   handleWarps(char, exitTile, enterTile) {
-    // console.log('[Warp] positionChange', char.name, 'exit', exitTile, 'enter', enterTile);
+    if (char.config?.type === 'player') console.log('[Warp] positionChange', char.name, 'exit', exitTile, 'enter', enterTile);
     if (this.warps.length === 0) { return; }
 
     const tileWarps = this.warps.filter(p => p.x === enterTile.x && p.y === enterTile.y);
     if (tileWarps.length === 0) {
-      // console.log('[Warp] no warp at', enterTile, '— registered warps:', this.warps.map(w => `(${w.x},${w.y})`));
       return;
     }
 

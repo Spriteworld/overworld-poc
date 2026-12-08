@@ -14,3 +14,16 @@ dist/
 /npm-debug.log
 
 *__pycache__*
+coverage/
+
+# Playwright
+test-results/
+playwright-report/
+
+# Local-only
+*.local
+.env.live
+*.tiled-session
+.claude/worktrees/
+# Windows Python fetched by worldeditor/scripts/fetch-python.mjs
+python/

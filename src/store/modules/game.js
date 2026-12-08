@@ -1,6 +1,13 @@
 import defaultFlags from '@Data/gameFlags.js';
 import { generateTid } from '@Utilities/tid.js';
 import { getGameDef } from '@Data/gameDef.js';
+import { FOV_MIN, FOV_MAX, FOV_DEFAULT } from '@Utilities/fovZoom.js';
+import { clampUiScale } from '@Utilities/uiScale.js';
+
+const clampFov = (v) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(FOV_MAX, Math.max(FOV_MIN, n)) : FOV_DEFAULT;
+};
 
 export default {
   namespaced: true,
@@ -8,6 +15,7 @@ export default {
   state: () => ({
     seed:         Math.floor(Math.random() * 0x100000000) >>> 0,
     trainerId:    generateTid(),
+    secretId:     generateTid(), // Gen 3 secret ID: never shown; with trainerId it decides shininess
     playerName:   'Red',
     rivalName:    'Blue',
     playerSprite: 'red',
@@ -24,13 +32,15 @@ export default {
     money:        3000,
     healLocation:        null,  // { map, x, y, charLayer } — set when player heals at a Pokémon Center
     lastOutdoorLocation: null, // { map, x, y, charLayer } — updated on every step on outdoor maps
+    clockDay:     null,        // the clock's day number when days were last counted (utilities/clockDays.js)
     textSpeed:    'normal',    // 'normal' | 'fast' | 'instant'
     bgmVolume:    2,           // 0–20 (each step = 5%)
     sfxVolume:    2,           // 0–20 (each step = 5%)
     alwaysRun:    false,       // move at run speed without holding B (requires Running Shoes)
     autoSurf:     false,       // walking into water auto-mounts surf (requires has_surf)
     uiScale:      1.0,         // multiplier on HUD/menu sizes — bigger value = larger UI
-    windowStyle:  'default',   // 'default' | 'hgss' | 'platinum'
+    fov:          FOV_DEFAULT, // overworld field of view, 0 (GBA 15x10 tiles, default) – 10 (widest)
+    windowTheme:  'auto',      // battle-pr UI theme for menus, textbox and battles: 'auto' | 'light' | 'dark' (docs/MenuThemes.md)
     activeSlot:   1,           // transient — which save slot is currently loaded; not persisted
   }),
 
@@ -72,10 +82,13 @@ export default {
       state.autoSurf = !!v;
     },
     SET_UI_SCALE(state, v) {
-      state.uiScale = Number(v) || 1.0;
+      state.uiScale = clampUiScale(v);
     },
-    SET_WINDOW_STYLE(state, v) {
-      state.windowStyle = v || 'default';
+    SET_FOV(state, v) {
+      state.fov = clampFov(v);
+    },
+    SET_WINDOW_THEME(state, v) {
+      state.windowTheme = v || 'auto';
     },
 
     SET_ON_BIKE(state, value) {
@@ -103,8 +116,9 @@ export default {
       if (opts.sfxVolume != null) state.sfxVolume = opts.sfxVolume;
       if (opts.alwaysRun != null) state.alwaysRun = !!opts.alwaysRun;
       if (opts.autoSurf  != null) state.autoSurf  = !!opts.autoSurf;
-      if (opts.uiScale   != null) state.uiScale   = Number(opts.uiScale) || 1.0;
-      if (opts.windowStyle != null) state.windowStyle = opts.windowStyle || 'default';
+      if (opts.uiScale   != null) state.uiScale   = clampUiScale(opts.uiScale);
+      if (opts.fov       != null) state.fov       = clampFov(opts.fov);
+      if (opts.windowTheme != null) state.windowTheme = opts.windowTheme || 'auto';
     },
 
     SET_PLAYER_FACING(state, direction) {
@@ -137,11 +151,17 @@ export default {
       state.lastOutdoorLocation = location; // { map, x, y, charLayer }
     },
 
+    /** The clock's day number days were last counted to (utilities/clockDays.js). */
+    SET_CLOCK_DAY(state, day) {
+      state.clockDay = day;
+    },
+
     LOAD(state, saved) {
       if (saved.seed        != null) state.seed        = saved.seed;
       // Pre-TID saves won't carry a trainerId — generate one on first load
       // and it'll get persisted on the next saveGame().
       state.trainerId = saved.trainerId ?? generateTid();
+      state.secretId  = saved.secretId ?? generateTid();
       if (saved.playerName   != null) state.playerName   = saved.playerName;
       if (saved.playerSprite != null) state.playerSprite = saved.playerSprite;
       if (saved.onBike        != null) state.onBike        = saved.onBike;
@@ -154,8 +174,9 @@ export default {
       if (saved.mapVariant  !== undefined) state.mapVariant = saved.mapVariant ?? null;
       if (saved.playtime     != null) state.playtime     = saved.playtime;
       if (saved.money        != null) state.money        = saved.money;
-      if (saved.healLocation != null) state.healLocation = saved.healLocation;
-      if (saved.lastOutdoorLocation != null) state.lastOutdoorLocation = saved.lastOutdoorLocation;
+      state.healLocation        = saved.healLocation ?? null;
+      state.lastOutdoorLocation = saved.lastOutdoorLocation ?? null;
+      state.clockDay = saved.clockDay ?? null;
       // textSpeed / bgmVolume / sfxVolume / alwaysRun / autoSurf are global
       // options, not per-slot — loaded from sw_options at store init and
       // preserved across per-slot LOAD / RESET.
@@ -165,6 +186,7 @@ export default {
     RESET(state) {
       state.seed                = Math.floor(Math.random() * 0x100000000) >>> 0;
       state.trainerId           = generateTid();
+      state.secretId            = generateTid();
       state.playerName          = 'Red';
       state.rivalName           = 'Blue';
       state.playerSprite        = 'red';
@@ -181,6 +203,7 @@ export default {
       state.money               = 3000;
       state.healLocation        = null;
       state.lastOutdoorLocation = null;
+      state.clockDay            = null;
       // textSpeed / bgmVolume / sfxVolume / alwaysRun / autoSurf are global
       // options and intentionally NOT reset here. They persist across
       // new-game and slot switches.

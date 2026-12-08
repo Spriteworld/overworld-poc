@@ -100,18 +100,6 @@ const MAPS = [
                     },
                 },
             },
-            {
-                scene: "GavWorld",
-                title: "GavWorld",
-                description: "GavWorld map for testing purposes.",
-                color: "#3f6212",
-                tags: [],
-                state: {
-                    flags: {
-                        has_pokemon: true,
-                    },
-                },
-            },
         ],
     },
     {
@@ -517,7 +505,8 @@ const MAPS = [
                         has_surf: true,
                     },
                 },
-                debug: { waterFx: true },
+                // No wild battles: they cut the side-by-side comparison short.
+                debug: { waterFx: true, noEncounters: true },
                 playerLocation: { x: 26, y: 42, charLayer: "ground" },
             },
             {

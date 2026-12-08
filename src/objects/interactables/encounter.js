@@ -1,11 +1,13 @@
 import { Tile } from '@Objects';
-import { Pokedex, buildMon } from '@spriteworld/pokemon-data';
+import { buildStoredMon } from '@spriteworld/pokemon-data';
 import { gameState } from '@Data/gameState.js';
-import { getPropertyValue, getBattleTheme } from '@Utilities';
+import { getPropertyValue } from '@Utilities';
 import { getGameDef, filterByAvailablePokemon, seededRng } from '@Data/gameDef.js';
-import { buildBattleInventory } from '@Data/itemDefs.js';
+import { wildBattle } from '../../battle/toBattleConfig.js';
 import store from '../../store/index.js';
 import { rng } from '@Utilities/rng.js';
+import { playerOt } from '@Utilities/tid.js';
+import { getDex, dexSpec } from '@Data/dex.js';
 
 /** Ray-casting point-in-polygon test (pixel space). */
 function pointInPolygon(px, py, polygon) {
@@ -195,19 +197,10 @@ export default class {
       if (tile.section === 'surf' && !store.state.game.onSurf) { return; }
       if (rng() > this._encounterRate) { return; }
 
-      const battleConfig = this._buildWildBattle(tile);
-      if (!battleConfig) { return; }
-      this.scene.game.events.emit('battle-start', battleConfig);
-
-      // Nuzlocke: record the first catch in this zone.
-      if (getGameDef().gameMode === 'nuzlocke' && tile.tableId) {
-        const flagKey = `nuzlocke_caught_${tile.tableId}_${tile.section ?? 'grass'}`;
-        this.scene.game.events.once('battle-complete', ({ result }) => {
-          if (result === 'caught') {
-            store.commit('game/PATCH_FLAGS', { [flagKey]: true });
-          }
-        });
-      }
+      const battle = this._buildWildBattle(tile);
+      if (!battle) { return; }
+      // Nuzlocke zones: the payload's meta carries the zone flag; OverworldUI sets it on a catch.
+      this.scene.game.events.emit('battle-start', battle);
     });
   }
 
@@ -282,16 +275,16 @@ export default class {
    *   - learnsets 'random'  → random moves (level-appropriate count, at least 1 damaging)
    *   - learnsets '4random' → 4 random moves (at least 1 damaging)
    *
-   * Rolls for shiny (1 / 8192) and Pokérus (3 / 65536) independently.
+   * Shininess comes from the personality and the player's OT (data isShiny).
    *
    * @param {{ tableId: string|null }} tile - Encounter tile object.
-   * @returns {object} Battle config accepted by BattleScene2 init data.
+   * @returns {object|null} The `battle-start` payload (toBattleConfig.js wildBattle).
    */
   _buildWildBattle(tile) {
     const tableId = tile?.tableId ?? null;
 
     const def      = getGameDef();
-    const dex      = new Pokedex(def.game);
+    const dex      = getDex(def);
     const allSpec  = Object.values(dex.pokedex);
     const pool     = filterByAvailablePokemon(allSpec);
 
@@ -329,41 +322,16 @@ export default class {
     store.commit('pokedex/SEE', entry.nat_dex_id);
 
     const level = levelMin + Math.floor(rng() * (levelMax - levelMin + 1));
-    const wildMon = buildMon(entry.nat_dex_id, level, {
+    const wildMon = buildStoredMon(entry.nat_dex_id, level, {
       rng,
       game:      def.game,
+      dex:       dexSpec(def),
       movesMode: def.learnsets,
       maxIvs:    !!def.maxIvs,
+      // A wild Pokémon takes the player's OT, as in the games: caught, it is theirs.
+      ot:        playerOt(store.state.game),
     });
 
-    return {
-      tilesetBaseUrl:  '/',
-      textSpeed:       store.state.game.textSpeed ?? 'normal',
-      expRate:          def.expRateMultiplier,
-      catchingGivesExp: !!def.catchingGivesExp,
-      deferEvolution:   def.deferEvolution,
-      nuzlocke: def.gameMode === 'nuzlocke' ? {
-        zone:       tableId ?? null,
-        zoneCaught: tableId
-          ? !!store.state.game.gameFlags[`nuzlocke_caught_${tableId}_${tile?.section ?? 'grass'}`]
-          : false,
-      } : null,
-      field:  { weather: null, terrain: 'normal', scene: getBattleTheme(this.scene) },
-      player: {
-        name: 'Red',
-        team: gameState.party.map(p => ({
-          ...p,
-          moves: p.moves.map(m => ({ ...m, pp: { ...m.pp } })),
-          ivs:   { ...p.ivs },
-          evs:   { ...p.evs },
-        })),
-        inventory: buildBattleInventory(store.state.bag),
-      },
-      enemy: {
-        isTrainer: false,
-        name:      'Wild',
-        team:      [wildMon],
-      },
-    };
+    return wildBattle(this.scene, wildMon, { zone: tile });
   }
 }

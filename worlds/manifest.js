@@ -1,10 +1,19 @@
 const WORLD_MANIFEST = {
-  kanto:    () => import('@Worlds/kanto/index.js'),
-  gavworld: () => import('@Worlds/gavworld/index.js'),
+  kanto:     () => import('@Worlds/kanto/index.js'),
+};
+
+// Scenes outside every world whose maps still need a world loaded: the
+// test maps in src/maps/random/ are compiled against kanto's tilesets by
+// kanto's `extras` map-build stage (see docs/map_building.md).
+const SCENE_WORLDS = {
+  Test: 'kanto', Skyland: 'kanto', Base: 'kanto', Forest: 'kanto',
+  DarknessTest: 'kanto', TurffieldGym: 'kanto', SpriteViewer: 'kanto',
+  WaterFxCompare: 'kanto', WeatherMap: 'kanto', VermillionGym: 'kanto',
 };
 
 export function worldFromSceneKey(sceneKey) {
   if (!sceneKey) return null;
+  if (sceneKey in SCENE_WORLDS) return SCENE_WORLDS[sceneKey];
   const lower = sceneKey.toLowerCase();
   for (const id of Object.keys(WORLD_MANIFEST)) {
     if (lower.startsWith(id)) return id;

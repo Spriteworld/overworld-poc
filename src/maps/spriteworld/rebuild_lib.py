@@ -107,7 +107,14 @@ def make_skeleton(w, h, layer_template, tilesets, *, scene_inside=False):
 
 def sort_layers(layers, layer_order):
     """Re-order a layer list to match `layer_order` (list of names).
-    Unknown layers go last."""
+    Unknown layers go last — for a tile layer that means it renders above
+    every character, so warn: it almost always means the script's
+    LAYER_TEMPLATE is missing an entry (as `water` once was in the
+    dungeon/inside scripts, hiding the surfing player under the water)."""
+    for l in layers:
+        if l['type'] == 'tilelayer' and l['name'] not in layer_order:
+            print(f'  WARNING: tile layer "{l["name"]}" is not in LAYER_TEMPLATE; '
+                  f'it will be drawn above everything — add it to the template')
     def key(l):
         try:
             return layer_order.index(l['name'])
@@ -136,6 +143,7 @@ def load_master(path):
     """Read a Tiled master JSON and return (data, tilelayers_dict, interactions_objects, maps_layer)."""
     with open(path) as f:
         master = json.load(f)
+    animate_water_layer(master, path)
     tilelayers = {l['name']: l for l in master['layers'] if l['type'] == 'tilelayer'}
     inter = next((l for l in master['layers']
                   if l['type'] == 'objectgroup' and l['name'] == 'interactions'), None)
@@ -143,6 +151,67 @@ def load_master(path):
     maps_layer = next((l for l in master['layers']
                        if l['name'] == 'maps' and l['type'] == 'objectgroup'), None)
     return master, tilelayers, inter_objs, maps_layer
+
+
+# ── Animated water ──────────────────────────────────────────────────────────
+
+_GID_FLAGS = 0xE0000000   # Tiled flip/rotate bits on a gid
+
+
+def _tileset_tiles(ts_entry, master_path):
+    """Return the per-tile list of a master tileset entry (embedded or external)."""
+    if 'source' not in ts_entry:
+        return ts_entry.get('tiles', [])
+    src = (pathlib.Path(master_path).parent / ts_entry['source']).resolve()
+    if not src.exists():
+        return []
+    with open(src) as f:
+        return json.load(f).get('tiles', [])
+
+
+def animate_water_layer(master, master_path):
+    """Replace still animation frames in the master's `water` layer with the
+    animated tile that plays them, in place. Returns the number replaced.
+
+    Water painted with one frame of an animation (e.g. gen3_outside 4130, a
+    frame of the animated 4129) looks right in Tiled but never animates in
+    game. Only the `water` layer is touched: floor/edge tiles that reuse a
+    frame on purpose are left alone. A frame shared by several animations is
+    ambiguous and also left alone."""
+    water = next((l for l in master['layers']
+                  if l['type'] == 'tilelayer' and l['name'] == 'water'), None)
+    if water is None:
+        return 0
+    frame_to_anim = {}
+    ambiguous = set()
+    for ts in master.get('tilesets', []):
+        fg = ts['firstgid']
+        tiles = _tileset_tiles(ts, master_path)
+        animated = {t['id'] for t in tiles if t.get('animation')}
+        for t in tiles:
+            for fr in t.get('animation') or []:
+                fid = fr['tileid']
+                if fid == t['id'] or fid in animated:
+                    continue
+                gid = fg + fid
+                if frame_to_anim.get(gid, fg + t['id']) != fg + t['id']:
+                    ambiguous.add(gid)
+                frame_to_anim[gid] = fg + t['id']
+    for gid in ambiguous:
+        frame_to_anim.pop(gid, None)
+    if not frame_to_anim:
+        return 0
+    replaced = 0
+    data = water['data']
+    for i, raw in enumerate(data):
+        anim = frame_to_anim.get(raw & ~_GID_FLAGS)
+        if anim is not None:
+            data[i] = anim | (raw & _GID_FLAGS)
+            replaced += 1
+    if replaced:
+        print(f'  water layer: {replaced} still animation frame(s) swapped for their '
+              f'animated tile — repaint them in the master to silence this')
+    return replaced
 
 
 def discover_firstgids(master, source_substrings):

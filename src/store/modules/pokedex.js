@@ -35,10 +35,11 @@ export default {
     },
 
     LOAD(state, saved) {
+      // Replace, never merge: entries from another slot must not leak in.
       if (defaultFlags.debug_fill_pokedex) {
-        Object.assign(state.entries, ALL_CAUGHT);
+        state.entries = { ...ALL_CAUGHT };
       } else if (saved.pokedex) {
-        Object.assign(state.entries, saved.pokedex);
+        state.entries = { ...saved.pokedex };
       }
     },
 

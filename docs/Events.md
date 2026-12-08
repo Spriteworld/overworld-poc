@@ -3,104 +3,112 @@
 Two event channels are used in this project:
 
 - **`EventBus`** (`src/utilities/EventBus.js`) — cross-boundary Vue↔Phaser communication
-- **`game.events`** — cross-scene Phaser communication (global Phaser EventEmitter)
+- **`game.events`** — cross-scene Phaser communication (global Phaser EventEmitter); almost every game event uses it
+
+battle-pr's own scene events (`battle:start`, `move:pp-change`, …) are in
+[battle-pr docs/Events.md](../../battle-pr/docs/Events.md); the game only sees its `battle-complete`.
 
 ## EventBus Events
 
-### General
-
 | Event | Direction | Description |
 |-------|-----------|-------------|
-| `current-scene-ready` | Phaser → Vue | Fired by a scene when it finishes `create()`. Passes the scene instance. |
-| `toast` | any → Phaser | Display a toast notification. Payload: `string`. |
-
-### Player
-
-| Event | Direction | Description |
-|-------|-----------|-------------|
-| `player-move-complete` | Phaser → Vue | Player finished a grid step. Payload: `{ x, y }`. |
-| `player-move-enable` | any → Phaser | Re-enable player movement (e.g. after textbox closes). |
-| `player-move-disable` | any → Phaser | Disable player movement (e.g. when textbox opens). |
-| `interact-with-obj` | Phaser → any | Player pressed interact (Z) on an object. Payload: object data. |
-| `item-pickup` | Phaser → any | Item picked up after dialog closes. Payload: `string` (item name) or `{ name, qty }` (NPC gift). `OverworldUI` commits the bag mutation on receipt. |
-
-### Textbox
-
-| Event | Direction | Description |
-|-------|-----------|-------------|
-| `textbox-changedata` | any → OverworldUI | Display textbox with text. Payload: BBCode string. Also disables player movement. |
-| `textbox-complete` | OverworldUI → any | Textbox reached the last page. |
-| `textbox-disable` | OverworldUI → any | Textbox was dismissed. Also re-enables player movement. |
-
-### Menus
-
-| Event | Pattern | Description |
-|-------|---------|-------------|
-| Menu selection | `{menu-name}-select-option-{idx}` | Fired when a menu option is confirmed. |
-
-### HMs
-
-| Event | Direction | Description |
-|-------|-----------|-------------|
-| `use-flash` | any → Phaser | Trigger HM05 Flash. Listened to by `Darkness` on the active scene; expands the visible radius for the rest of that scene. Idempotent. No payload. |
+| `current-scene-ready` | Phaser → Vue | Fired by `GameMap` when a map finishes loading. Passes the scene instance. |
+| `player-move-complete` | Phaser → Vue | Player finished a grid step. Payload: the player sprite; `PhaserGame.vue` turns it into tile coords. |
+| `player-move-enable` / `player-move-disable` | OverworldUI → Vue | Player movement turned on / off (textbox, scripts). `PhaserGame.vue` re-emits them to `App.vue`. |
+| `debug` | any → Vue | `PhaserGame.vue` passes the payload on to `App.vue` (no emitter in `src/` now). |
+| `use-flash` | `Darkness` → `Darkness` | HM05 Flash. Expands the visible radius for the rest of that scene. Idempotent. No payload. |
 
 ## game.events (Cross-Scene)
 
 These are emitted on `this.game.events` / `scene.game.events` so all running scenes can hear them.
 
+### Player and interaction
+
 | Event | Emitter | Listener | Description |
 |-------|---------|----------|-------------|
-| `battle-start` | `encounter.js` | `OverworldUI` | Trigger a wild encounter. Payload: full battle data object (see Architecture.md). |
-| `battle-complete` | `BattleScene2` state machine | `OverworldUI` | Battle ended. Payload varies by result — see below. |
+| `interact-with-obj` | `Player` | interactable plugins (`npc`, `sign`, `item`, `trainer`, `script`, `computer`, …) | Player pressed interact (Z) on an object. Payload: the interaction tile (`{ obj, … }`). |
+| `item-pickup` | `item.js` | `OverworldUI` | Item picked up after the dialog closes. Payload: item id/name, or `{ name, qty }`. `OverworldUI` commits the bag mutation. |
+| `player-blocked-tile` | `Player` / `Character` | `warp.js` | The player bumped into a blocked tile (door / edge warps). Payload: the target tile. |
+| `player-bike-change` / `player-surf-change` | `OverworldUI` / `Character` | `player.js` | Bike or surf turned on / off. |
+| `player-sprite-change` | `OptionScreen` | `OverworldUI` | The Character option changed. Payload: sprite key. |
+| `follower-pokemon-change` | `OptionScreen`, scripts `give_pokemon` / `give_starter` (first Pokémon, with `follower_pokemon` set) | `player.js` | Follower Pokémon on / off. |
+| `use-key-item` | `BagScreen`, `OverworldUI` (registered item) | `OverworldUI` | Use a key item (bike, rod…) in the overworld. Payload: item id or name. |
 | `map-enter` | `GameMap.loadMap()` | `OverworldUI` | A map scene finished loading. Payload: `mapName` string. `OverworldUI` shows it as a toast. |
+| `toast` | menus, `InputManager` (pad connected) | `OverworldUI` | Display a toast notification. Payload: `string`. |
+
+### Textbox and scripts
+
+| Event | Emitter | Listener | Description |
+|-------|---------|----------|-------------|
+| `textbox-changedata` | plugins, script commands, PC, shop, OverworldUI | `OverworldUI` | Show the textbox. Payload: text (and optionally the object). Also disables player movement. |
+| `textbox-ready` | `textbox.js` | `dialogue.js` (`yes_no`), `PcMenu`, `ShopMenu`, `shop.js` | The textbox reached its last page. A listener that wants to keep it open (a yes/no prompt) emits `textbox-intercept` synchronously. |
+| `textbox-intercept` | the `textbox-ready` listeners | `textbox.js` | Suppress the auto-close of the last page. |
+| `textbox-disable` | `textbox.js`, `PcMenu`, shop | many | Textbox was dismissed. Also re-enables player movement. |
+| `script-runner-start` / `script-runner-end` | `ScriptRunner` (`src/scriptrunner/index.js`), movement commands | `OverworldUI` | A script started / ended; input is off while any script runs. |
+| `overworld-teach-move` | script `teach_move` | `OverworldUI` | Teach a move outside battle. Payload: `{ pid, move }`. |
+| `overworld-teach-move-complete` | `OverworldUI` | `teach_move`, `pokemon.js` | The teach-move dialog finished. |
+| `shop-open` / `shop-close` | script `shop` / `OverworldUI` | `OverworldUI` / `shop.js` | Open the shop menu (`src/utilities/ShopMenu.js`). Payload of `shop-open`: `{ items }`. |
+
+### Menus, options, battles
+
+| Event | Emitter | Listener | Description |
+|-------|---------|----------|-------------|
+| `battle-start` | `encounter.js`, `overworld_encounter.js`, `trainer.js`, script `start_battle` | `OverworldUI` | Start a battle. Payload: built by `src/battle/toBattleConfig.js` — see below. |
+| `battle-complete` | battle-pr `BattleScene` | `OverworldUI`, and the emitter (outcome only) | Battle ended. Payload: battle-pr's `BattleResult` — see below. |
+| `post-battle-overworld-ready` | `OverworldUI` | `trainer.js` | The map is back after a battle (the fade out starts). |
+| `computer-open` | `computer.js` (`personalComputer` / `pokecenterComputer` object) | `OverworldUI` | Open the PC menus (`src/utilities/PcMenu.js`) with player input blocked: `personalComputer` is item storage only, `pokecenterComputer` is Pokémon storage plus {PLAYER}'s PC. Payload: `{ type }`. |
+| `computer-close` | `OverworldUI` | — | The player logged off the PC and input is back. Payload: `{ type }`. |
 | `overworld-item-result` | `BagTeamPickScreen` | `OverworldUI` | An overworld item use triggered an evolution. Payload: `{ pid: string, readyToEvolve: number }` where `readyToEvolve` is the target species `nat_dex_id`. |
+| `bgm-volume-change` | `OptionScreen` | `AudioManager` | BGM volume option changed. |
+| `ui-scale-change` | `OptionScreen` | `OverworldUI`, `ChoicePrompt` | UI scale option changed. |
+| `window-theme-change` | `OptionScreen` | `OverworldUI` | Window Theme option changed ([MenuThemes.md](MenuThemes.md)). |
 
 ### battle-start payload
 
+The BattleScene launch data (`../battle-pr/docs/Scene.md`) plus character's `meta`. Built by `wildBattle`,
+`trainerBattle` or `scriptBattle` in `src/battle/toBattleConfig.js` (see `docs/BattleWiring.md`).
+
 ```js
 {
-  tilesetBaseUrl: string,           // base URL of the pokemon tileset directory (trailing slash)
-  textSpeed: string,                // 'normal' | 'fast' | 'instant' — mirrors store.state.game.textSpeed
-  field:  { weather: string | null, terrain: string },
-  player: {
-    name: string,
-    team: PokemonConfig[],          // deep-cloned from store.state.party.list
-    inventory: { items: [], pokeballs: [], tms: [] },
-  },
-  enemy: {
-    isTrainer: boolean,
-    name: string,
-    team: PokemonConfig[],
+  battle: BattleConfig,   // type, generation, features, dex, seed, player {name, party, bag, badges, caughtSpecies},
+                          // enemy {name?, party, ai?, trainerClass?, prizeMoney?, sprite?, text?},
+                          // field {timeOfDay}, options {canCatch?, alwaysCatch?, exp?, pokerus?}
+                          // — or a ScriptedBattle for a tutorial
+  assets: { basePath, background },
+  theme, speed, volume: { music, sfx }, fov,
+  meta: {
+    kind: 'wild' | 'trainer' | 'script',
+    isTrainer: boolean,    // the trainer transition
+    writeBack: boolean,    // false: a stand-in player; nothing is saved
+    nuzlockeFlag: string | null,  // set on the first catch
   },
 }
 ```
 
-The player team is a deep clone of the current party — changes inside the battle do not affect the store until `battle-complete` fires and `OverworldUI` commits `party/SYNC_AFTER_BATTLE`.
+`battle.player.party` is the live `store.state.party.list` (stored Pokémon); the engine copies it. The bag is an
+adapter over the Vuex bag: items are removed (`bag/USE_ITEM`) as they're used.
 
 ### battle-complete payload
 
-Result varies by how the battle ended:
+battle-pr's `BattleResult` (`../battle-pr/docs/Integration.md`):
 
-**Won / Lost / Run:**
-```js
-{ result: 'won' | 'lost' | 'run' }
-```
-Emitted by `BattleWon`, `BattleLost`, and `BattleEnd` states.
-
-**Caught:**
 ```js
 {
-  result: 'caught',
-  caughtPokemon: {
-    pid, species, level, nature, gender, ability,
-    ivs, evs, moves, currentHp, exp, status, pokerus, isShiny,
-  },
-  team: PokemonConfig[],   // serialised snapshot of the full player team post-battle
+  outcome: 'win' | 'lose' | 'draw' | 'run' | 'fled' | 'caught',
+  party: StoredMon[],                       // the player's party after the battle, by pid
+  catches: [{ spec, ball, metLevel }],
+  money: number,                            // prize money (+ Amulet Coin, Pay Day)
+  pendingEvolutions: [{ partyIndex, species, into, method }],
+  scripted?: true,                          // a ScriptedBattle (tutorial): nothing is applied
 }
 ```
-Emitted by the `PokemonCaught` state after the battle logger flushes.
 
-On receipt, `OverworldUI` reads `BattleScene2.config.player.team.pokemon` directly from the live scene to obtain updated HP and PP, then commits `party/SYNC_AFTER_BATTLE` before starting the fade-out transition. For `result: 'caught'` it additionally commits `pokedex/CATCH` for the captured species.
+`OverworldUI` applies it with `applyBattleResult(result, meta)` (`src/battle/applyBattleResult.js`):
+`party/SYNC_AFTER_BATTLE`; each catch to `party/ADD_CAUGHT` (party, else box) with `pokedex/CATCH` and the nuzlocke
+flag; `game/ADD_MONEY`; on `lose` / `draw` the blackout money and `party/RESTORE_ALL`. It then runs `EvolutionScene`
+for each pending evolution (`party/EVOLVE`), stops the battle scene and wakes the map — or, after a white-out, starts
+the heal location's map. Emitters that need the outcome read it with `legacyOutcome(result)` (`'won' | 'lost' |
+'run' | 'caught'`).
 
 ### overworld-item-result payload
 

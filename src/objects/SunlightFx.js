@@ -1,4 +1,5 @@
 import { SHADER_KEYS } from '@Worlds/_base/shaders/keys.js';
+import { attachPostPipeline } from '@Objects/fxFade.js';
 
 /**
  * Harsh-sunlight weather. Static colour grade — contrast boost, brightness
@@ -26,9 +27,9 @@ export default class SunlightFx {
 
     if (!this.camera) { this._dead = true; return; }
 
-    this.camera.setPostPipeline(SHADER_KEYS.SUNLIGHT);
-    this.pipeline = this.camera.getPostPipeline(SHADER_KEYS.SUNLIGHT);
+    this.pipeline = attachPostPipeline(this.camera, SHADER_KEYS.SUNLIGHT);
     if (!this.pipeline) { this._dead = true; return; }
+    this.setFade(opts.fade ?? 1);
 
     this.pipeline.setCamera?.(this.camera);
     if (opts.intensity       != null) this.pipeline.setIntensity?.(opts.intensity);
@@ -36,6 +37,13 @@ export default class SunlightFx {
     if (opts.contrast        != null) this.pipeline.setContrast?.(opts.contrast);
     if (opts.brightness      != null) this.pipeline.setBrightness?.(opts.brightness);
     if (opts.highlightWarmth != null) this.pipeline.setHighlightWarmth?.(opts.highlightWarmth);
+  }
+
+
+  /** 0..1 — how much of the effect shows; tweened by fadeWeatherFx when weather changes. */
+  setFade(v) {
+    this.fade = v;
+    this.pipeline?.setFade?.(v);
   }
 
   update() {
@@ -51,7 +59,7 @@ export default class SunlightFx {
     const status = this.scene?.sys?.settings?.status;
     const sceneDown = typeof status === 'number' && status >= 8;
     if (!sceneDown) {
-      try { this.camera?.removePostPipeline(SHADER_KEYS.SUNLIGHT); } catch (_) {}
+      try { if (this.pipeline) this.camera?.removePostPipeline(this.pipeline); } catch (_) {}
     }
 
     this.scene    = null;

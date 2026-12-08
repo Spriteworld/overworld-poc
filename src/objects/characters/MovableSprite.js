@@ -191,15 +191,19 @@ export default class MovableSprite extends Phaser.GameObjects.Sprite {
   }
 
   /**
-   * Returns true if the tile one step in `dir` is not blocked on this sprite's layer.
+   * Returns true if the tile one step in `dir` is not blocked, checked the way GridEngine checks a step: on the
+   * sprite's current character layer, or on the layer a transition on the target tile leads to.
+   * (`config['char-layer']` is only the spawn layer, so after a layer transition it was the wrong layer.)
    * @param {string} dir - Direction constant (UP | DOWN | LEFT | RIGHT).
    * @returns {boolean}
    */
   canMove(dir) {
-    // return true;
-    let pos = this.getPosInDirection(dir);
-    let layer = this.config['char-layer'] || 'ground';
-    return this.gridengine.isBlocked(pos, layer) === false;
+    const ge = this.gridengine;
+    const pos = this.getPosInDirection(dir);
+    const current = (ge.hasCharacter?.(this.config.id) && ge.getCharLayer?.(this.config.id))
+      || this.config['char-layer'] || 'ground';
+    const layer = ge.getTransition?.(pos, current) ?? current;
+    return ge.isBlocked(pos, layer) === false;
   }
 
   /**

@@ -64,6 +64,8 @@ export default class ScriptRunner {
     this._onDone        = null;
     this._inspectorText = null;
     this._isChild       = !!options.child;
+    // Who runs the script (an NPC's name), for commands that need it: give_pokemon's gifter.
+    this._owner         = options.owner ?? null;
     if (!this._scene.mapVars) this._scene.mapVars = {};
   }
 
@@ -127,7 +129,8 @@ export default class ScriptRunner {
     }
     if (this._debug()) console.log('[ScriptRunner] exec:', cmd.cmd, cmd);
 
-    const handler = HANDLERS[cmd.cmd];
+    // Own keys only: a command named "toString" must not find Object.prototype's.
+    const handler = Object.hasOwn(HANDLERS, cmd.cmd) ? HANDLERS[cmd.cmd] : null;
     if (!handler) {
       console.warn(`[ScriptRunner] Unknown command "${cmd.cmd}" — skipping.`, cmd);
       this._step();

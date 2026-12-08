@@ -104,3 +104,28 @@ describe('Character.stopSpin listener behaviour', () => {
     expect(spy).toHaveBeenCalledTimes(2);
   });
 });
+
+// ─── addAutoSpin: spin-directions ─────────────────────────────────────────────
+
+describe('Character.addAutoSpin spin-directions', () => {
+  // Capture the list addAutoSpin picks from (the Phaser mock's pick is fixed).
+  function pickedFrom(overrides) {
+    const char = makeCharacter(makeScene(), overrides);
+    char.initalCreation = false;
+    char.look = jest.fn();
+    const spy = jest.spyOn(Phaser.Math.RND, 'pick');
+    char.addAutoSpin(1000);
+    const arr = spy.mock.calls[0][0];
+    spy.mockRestore();
+    return arr;
+  }
+
+  test('only turns to the listed directions', () => {
+    expect(pickedFrom({ 'spin-directions': 'down, up' })).toEqual(['DOWN', 'UP']);
+  });
+
+  test('turns all four ways when spin-directions is empty or unknown', () => {
+    expect(pickedFrom({ 'spin-directions': '' })).toHaveLength(4);
+    expect(pickedFrom({ 'spin-directions': 'sideways' })).toHaveLength(4);
+  });
+});

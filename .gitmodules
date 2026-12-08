@@ -1,0 +1,9 @@
+[submodule "worlds/_base"]
+	path = worlds/_base
+	url = git@github.com:Spriteworld/world-base.git
+[submodule "worlds/kanto"]
+	path = worlds/kanto
+	url = git@github.com:Spriteworld/world-kanto.git
+[submodule "worlds/_mapbuild"]
+	path = worlds/_mapbuild
+	url = git@github.com:Spriteworld/_mapbuild.git

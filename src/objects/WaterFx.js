@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SHADER_KEYS } from '@Worlds/_base/shaders/keys.js';
+import { buildTileMask } from '@Objects/tileMask.js';
 
 const WATER_LAYER = 'water';
 
@@ -15,6 +16,10 @@ const TRAIL_STAMP_MIN_PX  = 14;   // larger gap so concentric rings stay visible
 const TRAIL_LIFE_MS       = 1800; // longer life so the expansion reads
 const TRAIL_MAX_POINTS    = 48;
 const TRAIL_BEHIND_PX     = 18;   // shift stamp back from the mount, opposite facing
+// The trail texture covers the camera view plus this margin on every side,
+// so rings stay whole near the screen edge and a frame of camera lag can't
+// expose its border.
+const TRAIL_MARGIN_PX     = 64;
 
 // Unit vectors pointing OPPOSITE the player's facing direction. Same
 // convention as `_behindPlayerTile` in interactables/player.js.
@@ -30,9 +35,10 @@ export default class WaterFx {
    * Animated water surface + surf wake. Built once per scene; bails out and
    * does nothing if no "water" tile layer exists or it has no tiles.
    *
-   *   - Builds a map-sized mask RT (red = water) once at construction.
-   *   - Owns a map-sized trail RT that's redrawn each frame from a small
-   *     ring buffer of fading "stamp" points.
+   *   - Builds a water mask once at construction, one pixel per tile
+   *     (see tileMask.js), so it stays small on the stitched overworld.
+   *   - Owns a camera-sized trail RT that's redrawn each frame, relative to
+   *     the camera, from a small ring buffer of fading "stamp" points.
    *   - Applies the water post-FX pipeline to the water layer and pushes
    *     scroll / resolution / time uniforms each tick.
    *
@@ -49,6 +55,7 @@ export default class WaterFx {
     const map   = scene.config?.tilemap;
     if (!waterLayer || !map) { this._noWater = true; return; }
 
+    this._map  = map;
     this._mapW = map.widthInPixels;
     this._mapH = map.heightInPixels;
     this._sceneKey = scene.sys.settings.key;
@@ -80,39 +87,32 @@ export default class WaterFx {
   }
 
   _buildMask(waterLayer) {
-    const gfx = this.scene.make.graphics({ add: false });
-    gfx.fillStyle(0xffffff, 1);
-    let count = 0;
-    waterLayer.forEachTile(t => {
-      if (t?.index >= 0) {
-        gfx.fillRect(t.pixelX, t.pixelY, t.width, t.height);
-        count++;
-      }
+    this._maskRT = buildTileMask(this.scene, this._maskKey, this._map, mark => {
+      waterLayer.forEachTile(t => { if (t?.index >= 0) mark(t.x, t.y); });
     });
-    if (count === 0) {
-      gfx.destroy();
-      return false;
-    }
+    return !!this._maskRT;
+  }
 
-    // Remove any stale entry from a prior visit to this scene — destroy()
-    // skips this on scene shutdown, so re-entering the same map would
-    // otherwise hit "Texture key already in use".
-    if (this.scene.textures.exists(this._maskKey)) this.scene.textures.remove(this._maskKey);
-
-    const rt = this.scene.add.renderTexture(0, 0, this._mapW, this._mapH);
-    rt.setVisible(false);
-    rt.draw(gfx, 0, 0);
-    rt.saveTexture(this._maskKey);
-    gfx.destroy();
-
-    this._maskRT = rt;
-    return true;
+  /**
+   * World-pixel size the trail RT needs: the camera view plus the margin,
+   * rounded up to even numbers because Phaser's DynamicTexture forces even
+   * sizes (an odd size would never match and resize every frame).
+   */
+  _trailSize() {
+    const zoom = this.camera.zoom || 1;
+    const even = n => Math.ceil(n / 2) * 2;
+    return [
+      even(this.camera.width  / zoom + TRAIL_MARGIN_PX * 2),
+      even(this.camera.height / zoom + TRAIL_MARGIN_PX * 2),
+    ];
   }
 
   _buildTrail() {
     if (this.scene.textures.exists(this._trailKey)) this.scene.textures.remove(this._trailKey);
 
-    const rt = this.scene.add.renderTexture(0, 0, this._mapW, this._mapH);
+    const [w, h] = this._trailSize();
+    const rt = this.scene.add.renderTexture(0, 0, w, h);
+    rt.setOrigin(0, 0);
     rt.setVisible(false);
     rt.saveTexture(this._trailKey);
     this._trailRT = rt;
@@ -200,6 +200,18 @@ export default class WaterFx {
     const gfx = this._trailGfx;
     if (!rt || !gfx) return;
 
+    // Follow the camera: the RT covers its view plus a margin, and the shader
+    // is told where that rectangle sits in the world. A zoom change resizes
+    // the RT, which gives it a new GL texture, so the pipeline rebinds it.
+    const [w, h] = this._trailSize();
+    if (rt.width !== w || rt.height !== h) {
+      rt.resize(w, h);
+      this.pipeline?.setTrailTexture?.(this._trailKey);
+    }
+    const ox = Math.floor(this.camera.worldView.x) - TRAIL_MARGIN_PX;
+    const oy = Math.floor(this.camera.worldView.y) - TRAIL_MARGIN_PX;
+    this.pipeline?.setTrailRect?.(ox, oy, w, h);
+
     rt.clear();
     if (next.length === 0) return;
 
@@ -213,7 +225,7 @@ export default class WaterFx {
       gfx.lineStyle(w, 0xffffff, alpha);
       gfx.strokeCircle(p.x, p.y, r);
     }
-    rt.draw(gfx, 0, 0);
+    rt.draw(gfx, -ox, -oy);
   }
 
   /**
@@ -258,6 +270,7 @@ export default class WaterFx {
     this.camera   = null;
     this.pipeline = null;
     this._target  = null;
+    this._map     = null;
     this._maskRT  = null;
     this._trailRT = null;
     this._trailGfx = null;

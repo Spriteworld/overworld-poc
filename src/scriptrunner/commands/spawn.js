@@ -1,8 +1,7 @@
 import { normalize } from '../normalize.js';
 import { assertNotReservedId, Vector2 } from '@Utilities';
-import { Pokedex } from '@spriteworld/pokemon-data';
-import { getGameDef } from '@Data/gameDef.js';
 import { Flock, Direction } from '@Objects';
+import { getDex } from '@Data/dex.js';
 
 const DIRECTION_BY_NAME = {
   up:    Direction.UP,
@@ -67,7 +66,13 @@ export default {
     const anchor   = cmd.anchor ? runner._resolveAnchor(cmd.anchor) : null;
     const coords   = anchor ?? { x: cmd.x ?? 0, y: cmd.y ?? 0 };
     const spawnTex = cmd.texture ?? '';
-    const npcConfig = { 'facing-direction': anchor?.facingDir ?? cmd.facing ?? 'down' };
+    // The spawned NPC's id is exactly cmd.name (same namespace as Tiled NPCs).
+    if (runner._scene.characters?.has?.(cmd.name)) {
+      console.warn(`[ScriptRunner] spawn_npc: a character with id "${cmd.name}" already exists — skipping`);
+      runner._step();
+      return;
+    }
+    const npcConfig = { id: cmd.name, 'facing-direction': anchor?.facingDir ?? cmd.facing ?? 'down' };
     if (cmd.trigger && Array.isArray(cmd.trigger.script) && cmd.trigger.script.length) {
       npcConfig.properties = [
         { name: 'script',         value: normalize(cmd.trigger.script) },
@@ -98,8 +103,7 @@ export default {
   },
 
   remove_npc(runner, cmd) {
-    const npc = runner._scene.characters?.get(cmd.name)
-             ?? runner._scene.characters?.get('npc_' + cmd.name);
+    const npc = runner._scene.characters?.get(cmd.name);
     if (!npc) {
       console.warn(`[ScriptRunner] remove_npc: character "${cmd.name}" not found`);
       runner._step();
@@ -238,7 +242,7 @@ export default {
     }
 
     const species = (cmd.species ?? 'pidgey').toLowerCase();
-    const dex     = new Pokedex(getGameDef().game);
+    const dex     = getDex();
     const entry   = Object.values(dex.pokedex).find(p => p.species?.toLowerCase() === species);
     if (!entry) {
       console.warn(`[ScriptRunner] flock: species "${species}" not found in pokedex`);

@@ -1,5 +1,5 @@
 /**
- * InputManager — centralised keyboard / mobile input for the overworld.
+ * InputManager — centralised keyboard / gamepad / mobile input for the overworld.
  *
  * Provides two complementary APIs:
  *   • Poll:  isDown(action), getDuration(action)   — for per-frame movement checks
@@ -37,15 +37,17 @@ export const Action = Object.freeze({
 });
 
 /**
- * Standard gamepad button index → action(s).
+ * Standard gamepad button index → action(s), GBA style (any connected pad).
  * Follows the standard mapping (Xbox / PS layout):
  *   0=A/Cross  1=B/Circle  2=X/Square  3=Y/Triangle
  *   8=Select   9=Start
  *   12=D-Up  13=D-Down  14=D-Left  15=D-Right
+ * The left stick moves too (AXIS_THRESHOLD).
  */
-const GAMEPAD_BUTTON_BINDINGS = {
+export const GAMEPAD_BUTTON_BINDINGS = {
   0:  [Action.CONFIRM],
   1:  [Action.CANCEL, Action.RUN],
+  8:  [Action.USE_ITEM],
   9:  [Action.MENU],
   12: [Action.UP],
   13: [Action.DOWN],
@@ -89,7 +91,8 @@ class InputManager {
     scene.input.keyboard.on('keyup',   this._onKeyUp);
 
     // Gamepad support
-    this._axisActions = new Set(); // actions currently held via analog stick
+    /** action → the pad sources holding it ('b<pad>:<button>' or 's<pad>'). @type {Map<string, Set<string>>} */
+    this._padSources = new Map();
     if (scene.input.gamepad) {
       this._onPadDown      = this._onPadDown.bind(this);
       this._onPadUp        = this._onPadUp.bind(this);
@@ -106,6 +109,11 @@ class InputManager {
   }
 
   // ─── Mobile / programmatic ─────────────────────────────────────────────────
+
+  /** The Phaser game this manager's scene belongs to (MobileControls sends battle actions on its bus). */
+  get game() {
+    return this._scene?.game ?? null;
+  }
 
   /**
    * Simulate an action press (called by MobileControls on touchstart/mousedown).
@@ -199,7 +207,7 @@ class InputManager {
     this._once.clear();
     this._held.clear();
     this._pressedAt.clear();
-    this._axisActions?.clear();
+    this._padSources.clear();
   }
 
   // ─── Internal ──────────────────────────────────────────────────────────────
@@ -241,51 +249,72 @@ class InputManager {
     this._scene.game.events.emit('toast', `${name} connected`);
   }
 
-  _onPadDisconnected() {
-    this._padConnected = false;
+  _onPadDisconnected(pad) {
+    this._padConnected = (this._scene.input.gamepad?.total ?? 0) > 0;
+    // A pad unplugged mid-press never sends its button-up: let go of what it held.
+    const index = pad?.index ?? 0;
+    for (const [action, sources] of this._padSources) {
+      for (const src of [...sources]) {
+        if (src === `s${index}` || src.startsWith(`b${index}:`)) this._padRelease(action, src);
+      }
+    }
   }
 
   _onPadDown(pad, button) {
     this._inputMode = 'controller';
     const actions = GAMEPAD_BUTTON_BINDINGS[button.index] ?? [];
     for (const action of actions) {
-      this.press(action);
+      this._padPress(action, `b${pad?.index ?? 0}:${button.index}`);
     }
   }
 
   _onPadUp(pad, button) {
     const actions = GAMEPAD_BUTTON_BINDINGS[button.index] ?? [];
     for (const action of actions) {
-      this.release(action);
+      this._padRelease(action, `b${pad?.index ?? 0}:${button.index}`);
     }
   }
 
-  /**
-   * Polls the left analog stick each frame and synthesises press/release
-   * events when axes cross the dead-zone threshold.
-   */
-  _onSceneUpdate() {
-    const gp = this._scene.input.gamepad?.getPad(0);
-    if (!gp) return;
-
-    const axisX = gp.axes[0]?.getValue() ?? 0;
-    const axisY = gp.axes[1]?.getValue() ?? 0;
-
-    this._pollAxis(axisX < -AXIS_THRESHOLD, Action.LEFT);
-    this._pollAxis(axisX >  AXIS_THRESHOLD, Action.RIGHT);
-    this._pollAxis(axisY < -AXIS_THRESHOLD, Action.UP);
-    this._pollAxis(axisY >  AXIS_THRESHOLD, Action.DOWN);
+  /** A pad source starts holding an action; the first one presses it. */
+  _padPress(action, source) {
+    let sources = this._padSources.get(action);
+    if (!sources) this._padSources.set(action, sources = new Set());
+    const first = sources.size === 0;
+    sources.add(source);
+    if (first) this.press(action);
   }
 
-  _pollAxis(active, action) {
-    const wasActive = this._axisActions.has(action);
+  /** A pad source lets go; the action is released when no pad source holds it any more. */
+  _padRelease(action, source) {
+    const sources = this._padSources.get(action);
+    if (!sources?.delete(source)) return;
+    if (sources.size === 0) this.release(action);
+  }
+
+  /**
+   * Polls the left analog stick of every connected pad each frame and
+   * synthesises press/release when an axis crosses the dead-zone threshold.
+   */
+  _onSceneUpdate() {
+    const pads = this._scene.input.gamepad?.getAll?.() ?? [];
+    for (const gp of pads) {
+      const axisX = gp.axes[0]?.getValue() ?? 0;
+      const axisY = gp.axes[1]?.getValue() ?? 0;
+      const src = `s${gp.index ?? 0}`;
+      this._pollAxis(axisX < -AXIS_THRESHOLD, Action.LEFT,  src);
+      this._pollAxis(axisX >  AXIS_THRESHOLD, Action.RIGHT, src);
+      this._pollAxis(axisY < -AXIS_THRESHOLD, Action.UP,    src);
+      this._pollAxis(axisY >  AXIS_THRESHOLD, Action.DOWN,  src);
+    }
+  }
+
+  _pollAxis(active, action, source) {
+    const wasActive = this._padSources.get(action)?.has(source) ?? false;
     if (active && !wasActive) {
       this._inputMode = 'controller';
-      this._axisActions.add(action);
-      this.press(action);
+      this._padPress(action, source);
     } else if (!active && wasActive) {
-      this._axisActions.delete(action);
-      this.release(action);
+      this._padRelease(action, source);
     }
   }
 }
@@ -329,6 +358,7 @@ const GAMEPAD_ACTION_LABELS = {
   [Action.CANCEL]:   'B',
   [Action.RUN]:      'B',
   [Action.MENU]:     'Start',
+  [Action.USE_ITEM]: 'Select',
   [Action.UP]:       '↑',
   [Action.DOWN]:     '↓',
   [Action.LEFT]:     '←',

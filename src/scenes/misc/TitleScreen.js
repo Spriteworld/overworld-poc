@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import store, { listSaves, saveOptions } from '../../store/index.js';
-import { getGameDef, setGameDef } from '@Data/gameDef.js';
+import { getGameDef, setGameDef, startPcItems } from '@Data/gameDef.js';
 import { WORLD_GAME_DEFS as gameDefPresets, WORLD_SCENES } from '@/worlds/registry.js';
 import { loadWorld, worldFromSceneKey } from '@Worlds/manifest.js';
 import { initRng } from '@Utilities/rng.js';
-import { getInputManager } from '@Utilities';
+import { createInputManager } from '@Utilities';
+import { savedStartParams } from '@Data/gameState.js';
 
 const BALL_R = 110;
 
@@ -44,8 +45,18 @@ const WIZARD_FIELDS = [
   { key: 'maxIvs',          label: 'Max IVs',        values: [false, true], format: (v) => v ? 'On' : 'Off' },
   { key: 'infiniteTMs',     label: 'Infinite TMs',   values: [false, true], format: (v) => v ? 'On' : 'Off' },
   { key: 'owEncounters',    label: 'OW encounters',  values: [false, true], format: (v) => v ? 'On' : 'Off' },
-  { key: 'catchingGivesExp',label: 'EXP on catch',   values: [false, true], format: (v) => v ? 'On' : 'Off' },
+  { key: 'battleFeatures.catchExp', label: 'EXP on catch', values: [false, true], format: (v) => v ? 'On' : 'Off' },
 ];
+
+/** Read a wizard key from a gameDef; a dotted key ('battleFeatures.catchExp') reads a nested field. */
+const getDefValue = (def, key) => key.split('.').reduce((o, k) => o?.[k], def);
+/** Set a wizard key on a gameDef, copying the nested object it writes into. */
+const setDefValue = (def, key, value) => {
+  const [head, ...rest] = key.split('.');
+  if (!rest.length) { def[head] = value; return; }
+  def[head] = { ...(def[head] ?? {}) };
+  setDefValue(def[head], rest.join('.'), value);
+};
 
 const OPTION_FIELDS = [
   {
@@ -75,8 +86,13 @@ const OPTION_FIELDS = [
   },
   {
     key: 'uiScale', label: 'UI scale',
-    values: [0.75, 1.0, 1.25, 1.5, 1.75, 2.0],
+    values: [0.8, 1.0, 1.25, 1.5, 1.75, 2.0], // smallest: UI_SCALE_MIN (utilities/uiScale.js)
     format: (v) => `${Math.round(v * 100)}%`,
+  },
+  {
+    key: 'fov', label: 'FOV',
+    values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    format: (v) => (v === 0 ? 'GBA' : v === 10 ? 'Max' : String(v)),
   },
 ];
 
@@ -125,20 +141,22 @@ export default class TitleScreen extends Phaser.Scene {
     };
 
     this._imQueue = [];
-    const im = getInputManager();
-    if (im) {
-      const enqueue = (action) => () => this._imQueue.push(action);
-      this._imBindings = [
-        ['up',      enqueue('up')],
-        ['down',    enqueue('down')],
-        ['left',    enqueue('left')],
-        ['right',   enqueue('right')],
-        ['confirm', enqueue('confirm')],
-        ['cancel',  enqueue('cancel')],
-        ['menu',    enqueue('confirm')],
-      ];
-      for (const [action, cb] of this._imBindings) im.on(action, cb);
-    }
+    // The InputManager made by Preload or OverworldUI belongs to a scene that is
+    // shut down by now, and Phaser drops a stopped scene's keyboard and gamepad
+    // listeners: bind a fresh one to this scene (OverworldUI makes its own again).
+    const im = createInputManager(this);
+    this._im = im;
+    const enqueue = (action) => () => this._imQueue.push(action);
+    this._imBindings = [
+      ['up',      enqueue('up')],
+      ['down',    enqueue('down')],
+      ['left',    enqueue('left')],
+      ['right',   enqueue('right')],
+      ['confirm', enqueue('confirm')],
+      ['cancel',  enqueue('cancel')],
+      ['menu',    enqueue('confirm')],
+    ];
+    for (const [action, cb] of this._imBindings) im.on(action, cb);
 
     if (this._skipIdle) {
       // VITE_SKIP_INTRO path: draw the menu screen directly.
@@ -313,7 +331,7 @@ export default class TitleScreen extends Phaser.Scene {
     const out = { id: presetId };
     for (const f of WIZARD_FIELDS) {
       if (f.key === 'id') continue;
-      out[f.key] = preset[f.key] ?? f.values[0];
+      out[f.key] = getDefValue(preset, f.key) ?? f.values[0];
     }
     return out;
   }
@@ -328,7 +346,7 @@ export default class TitleScreen extends Phaser.Scene {
     const effective = { ...preset };
     for (const f of WIZARD_FIELDS) {
       if (f.key === 'id') continue;
-      effective[f.key] = values[f.key];
+      setDefValue(effective, f.key, values[f.key]);
     }
     setGameDef(effective);
 
@@ -340,13 +358,14 @@ export default class TitleScreen extends Phaser.Scene {
     this._registerNewWorldScenes();
 
     await store.dispatch('clearSave', slot);
+    for (const { id, qty } of startPcItems(effective)) store.commit('bag/ADD_PC_ITEM', { id, qty });
     store.commit('game/SET_ACTIVE_SLOT', slot);
     localStorage.setItem('sw_active_slot', String(slot));
     initRng(store.state.game.seed);
     store.commit('game/SET_MAP', startScene);
     store.commit('game/SET_PLAYER_TILE', startTile);
     store.dispatch('saveGame');
-    this._launch(startScene, startTile);
+    this._launch(startScene, { playerLocation: startTile });
   }
 
   // ─── Options screen ───────────────────────────────────────────────────────
@@ -363,6 +382,7 @@ export default class TitleScreen extends Phaser.Scene {
       alwaysRun: g.alwaysRun,
       autoSurf:  g.autoSurf,
       uiScale:   g.uiScale,
+      fov:       g.fov,
     };
     this._caption = this.add.text(this._cx, 140,
       '◀ ▶ to change · X to return', CAPTION_FONT)
@@ -628,32 +648,39 @@ export default class TitleScreen extends Phaser.Scene {
     if (worldId) await loadWorld(worldId);
     this._registerNewWorldScenes();
 
-    const tile = store.state.game.playerTile;
-    const playerLocation = (tile && (tile.x || tile.y))
-      ? { x: tile.x, y: tile.y, charLayer: tile.charLayer }
-      : {};
-    this._launch(map, playerLocation);
+    this._launch(map, savedStartParams());
   }
 
+  /**
+   * Add the scenes of a world loaded since boot. A scene registers under its
+   * own key (GameMap uses `mapName`), which can differ from its WORLD_SCENES
+   * name, so "already added" is checked by class.
+   */
   _registerNewWorldScenes() {
+    const added = new Set(this.scene.manager.scenes.map(s => s.constructor));
     for (const [key, SceneClass] of Object.entries(WORLD_SCENES)) {
-      if (!this.scene.manager.keys[key]) {
+      if (!added.has(SceneClass) && !this.scene.manager.keys[key]) {
         this.scene.add(key, SceneClass, false);
       }
     }
   }
 
   _cleanupIM() {
-    const im = getInputManager();
+    const im = this._im;
     if (im && this._imBindings) {
       for (const [action, cb] of this._imBindings) im.off(action, cb);
     }
     this._imBindings = null;
   }
 
-  _launch(sceneKey, playerLocation) {
+  /**
+   * Start a map with the overworld UI on top.
+   * @param {string} sceneKey
+   * @param {object} startData - The map scene's init data (`playerLocation`, `variant` …).
+   */
+  _launch(sceneKey, startData) {
     this._cleanupIM();
-    this.scene.start(sceneKey, { playerLocation });
+    this.scene.start(sceneKey, startData);
     this.scene.start('OverworldUI');
     this.scene.bringToTop('OverworldUI');
     if (this.game.config.debug?.time) {

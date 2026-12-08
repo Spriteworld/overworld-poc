@@ -1,15 +1,16 @@
 import { getInputManager, getKeybindLabel, Action } from './InputManager.js';
 import store from '../store/index.js';
-import { Pokedex, getSpeciesDisplayName } from '@spriteworld/pokemon-data';
+import { getSpeciesDisplayName } from '@spriteworld/pokemon-data';
 import { getGameDef } from '../data/gameDef.js';
-import { WINDOW_STYLES } from '../objects/common/windowStyles.js';
-import tiledNineSlice from '../objects/common/tiledNineSlice.js';
+import { Window } from '@spriteworld/battle';
+import { currentWindowTheme } from './windowTheme.js';
+import { getDex } from '@Data/dex.js';
 
 // Lazily-built nat_dex_id → display-name map shared across all TextBox instances.
 let _speciesMap = null;
 function getSpeciesName(natDexId) {
   if (!_speciesMap) {
-    const dex = new Pokedex(getGameDef().game);
+    const dex = getDex();
     _speciesMap = {};
     for (const p of Object.values(dex.pokedex)) {
       if (p.nat_dex_id != null) _speciesMap[p.nat_dex_id] = getSpeciesDisplayName(p);
@@ -20,9 +21,8 @@ function getSpeciesName(natDexId) {
 
 const CHAR_DELAY  = { normal: 30, fast: 10, instant: 0 }; // ms per character per speed
 const CLOSE_DELAY = 500;  // ms after Z before textbox-disable fires
-const BORDER_R    = 20;   // border radius
-const PAD_X       = 16;   // horizontal inner padding
-const PAD_Y       = 14;   // vertical inner padding
+const PAD_X       = 16;   // horizontal inner padding (authored px)
+const KIT_SCALE   = 2;    // authored px per battle-pr logical px (× uiScale on screen)
 const DEPTH       = Number.MAX_SAFE_INTEGER - 10;
 
 // Hold-to-fastforward: after the player keeps CONFIRM held for this long,
@@ -50,17 +50,18 @@ class TextBox {
     const FH = this._authFH;
     const ww = config.wrapWidth   || FW;
 
-    // Authored (unscaled) box dims. Stored separately because reposition()
-    // multiplies them by store.state.game.uiScale every call to keep the
-    // textbox in sync with the user's UI-scale preference.
+    // Authored (unscaled) box width. reposition() multiplies it by
+    // store.state.game.uiScale every call to keep the textbox in sync with
+    // the user's UI-scale preference. The height follows the theme's
+    // message-window padding (see _applyTheme).
     this._authBoxW = FW + PAD_X * 2;
-    this._authBoxH = FH + PAD_Y * 2;
     this._maxBoxW  = this._authBoxW;
 
-    // Background
-    this._windowStyle = store.state.game.windowStyle ?? 'default';
-    this._bgIsNineSlice = false;
-    this._bg = this._createBg();
+    // Background: the window theme's message window (battle-pr Window).
+    this._theme = currentWindowTheme();
+    this._bg = new Window(scene, 0, 0, this._authBoxW / KIT_SCALE, 40, { theme: this._theme, role: 'message' })
+      .setScrollFactor(0)
+      .setDepth(DEPTH);
 
     // Text — wrap + fixed size are in AUTHORED units; setScale multiplies
     // both the rendered text and (via reposition) the bg dims by uiScale.
@@ -81,6 +82,7 @@ class TextBox {
       .setOrigin(1, 1)
       .setVisible(false);
 
+    this._applyTheme();
     this.reposition();
 
     // State
@@ -157,6 +159,7 @@ class TextBox {
     const sw = this._scene.scale.width;
     const sh = this._scene.scale.height;
     const uiScale = store.state.game.uiScale ?? 1;
+    const k = KIT_SCALE * uiScale; // screen px per logical px
 
     // The box visually grows with uiScale but stays clamped to the canvas
     // width so it doesn't run off-screen on small viewports / large scales.
@@ -164,34 +167,50 @@ class TextBox {
     this._boxH = this._authBoxH * uiScale;
     this._bx   = Math.floor((sw - this._boxW) / 2);
     this._by   = sh - this._boxH - 20;
-    this._drawBg();
+    this._bg.resize(this._boxW / k, this._boxH / k).setScale(k).setPosition(this._bx, this._by);
 
-    const style = WINDOW_STYLES[this._windowStyle];
-    const color = style?.textboxTextColor ?? '#ffffff';
-    this._textObj.setColor(color);
+    // Content box of the theme's message window, in screen px.
+    const inner = this._bg.inner;
+    const padL  = inner.x * k;
+    const padR  = (this._bg.windowWidth - inner.x - inner.width) * k;
+    const padY  = inner.y * k;
 
-    const padL = style?.padL ?? 0;
-    const padR = style?.padR ?? 0;
-    const padY = style?.padY ?? 0;
-    const extraPadL = padL * uiScale;
-    const extraPadR = padR * uiScale;
-    const extraPadY = padY * uiScale;
-
-    // Shrink text area to fit inside border padding (authored units).
-    const availW = this._authFW - padL - padR;
+    // Text area in authored units (setScale handles the on-screen size).
+    const availW = Math.max(40, (this._boxW - padL - padR) / uiScale);
     this._textObj.setFixedSize(availW, this._authFH);
     this._textObj.setWordWrapWidth(availW);
 
     // Text + arrow scale around their (x, y), so position the visible
-    // top-left at the inner padding (also scaled). Wrap width / fixed size
-    // stay in authored units — the on-screen size is handled by setScale.
+    // top-left at the inner padding.
     this._textObj.setScale(uiScale);
-    this._textObj.setPosition(this._bx + PAD_X * uiScale + extraPadL, this._by + PAD_Y * uiScale + extraPadY);
+    this._textObj.setPosition(this._bx + padL, this._by + padY);
     this._arrow.setScale(uiScale);
-    this._arrow.setPosition(
-      this._bx + this._boxW - PAD_X * uiScale - 4 * uiScale - extraPadR,
-      this._by + this._boxH - PAD_Y * uiScale - 2 * uiScale - extraPadY,
-    );
+    this._arrow.setPosition(this._bx + this._boxW - padR, this._by + this._boxH - padY);
+  }
+
+  /**
+   * Re-skin with a window theme (Options → Window Theme).
+   * @param {object} [theme=currentWindowTheme()] resolved battle-pr theme
+   */
+  setTheme(theme = currentWindowTheme()) {
+    this._theme = theme;
+    this._bg.setTheme(theme);
+    this._applyTheme();
+    this.reposition();
+  }
+
+  /** Font, colours and box height from the theme's message window and text. */
+  _applyTheme() {
+    const theme = this._theme;
+    const ts = theme.text.message ?? theme.text.window;
+    this._textObj.setFontFamily(theme.font.family);
+    this._textObj.setColor(ts.color);
+    if (ts.shadow) this._textObj.setShadow(2, 2, ts.shadow, 0, false, true);
+    else this._textObj.setShadow(0, 0, 'transparent', 0, false, false);
+    this._arrow.setColor(ts.color);
+    // Box height (authored) = text area + the window's top and bottom padding.
+    this._bg.resize(this._authBoxW / KIT_SCALE, 40);
+    this._authBoxH = this._authFH + this._bg.inner.y * 2 * KIT_SCALE;
   }
 
   /**
@@ -241,51 +260,6 @@ class TextBox {
   }
 
   // ─── Internal ─────────────────────────────────────────────────────────────
-
-  _createBg() {
-    const style = WINDOW_STYLES[this._windowStyle];
-    this._bgIsTiled = !!(style?.texture && this._scene.textures.exists(style.texture));
-    if (this._bgIsTiled) {
-      return tiledNineSlice(this._scene, style.texture, Math.round(this._authBoxW), Math.round(this._authBoxH), style)
-        .setScrollFactor(0)
-        .setDepth(DEPTH);
-    }
-    return this._scene.add.graphics()
-      .setScrollFactor(0)
-      .setDepth(DEPTH);
-  }
-
-  setWindowStyle(key) {
-    this._windowStyle = key;
-    this._bg.destroy();
-    this._bg = this._createBg();
-    this._setChildrenVisible(this._textObj.visible);
-    const style = WINDOW_STYLES[key];
-    const color = style?.textboxTextColor ?? '#ffffff';
-    this._textObj.setColor(color);
-    this.reposition();
-  }
-
-  _drawBg() {
-    if (this._bgIsTiled) {
-      const style = WINDOW_STYLES[this._windowStyle];
-      const w = Math.round(this._boxW);
-      const h = Math.round(this._boxH);
-      const wasVisible = this._bg.visible;
-      this._bg.destroy();
-      this._bg = tiledNineSlice(this._scene, style.texture, w, h, style)
-        .setScrollFactor(0)
-        .setDepth(DEPTH)
-        .setPosition(this._bx, this._by)
-        .setVisible(wasVisible);
-      return;
-    }
-    this._bg.clear();
-    this._bg.fillStyle(0x000000, 1);
-    this._bg.fillRoundedRect(this._bx, this._by, this._boxW, this._boxH, BORDER_R);
-    this._bg.lineStyle(2, 0xffffff, 1);
-    this._bg.strokeRoundedRect(this._bx, this._by, this._boxW, this._boxH, BORDER_R);
-  }
 
   /**
    * Set visibility on background, text, and arrow objects.

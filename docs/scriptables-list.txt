@@ -1,0 +1,62 @@
+add_light - Place a new pointlight on the scene
+bgm_start - Start background music by registry key
+bgm_stop - Stop the current background music
+call_script - Call a named script template, passing arguments as map variables
+camera_follow_npc - Move the camera to follow a named NPC
+camera_follow_player - Restore the camera to follow the player
+camera_pan - Pan the camera to a tile coordinate or anchor
+darkness_disable - Turn the cave darkness overlay off
+darkness_enable - Turn the cave darkness overlay on
+darkness_set_radius - Resize the player's darkness circle
+disable_input - Disable player movement
+enable_input - Re-enable player movement
+escape_rope - Return the player to the last outdoor tile
+face_char - Turn a character to face another character
+fade_in - Fade the screen in from black
+fade_out - Fade the screen out to black
+flock - Fly a V-formation of Pokémon across the map
+give_item - Add an item to the player's bag
+give_pokemon - Add a Pokémon to the player's party
+give_starter - Choose and give a starter Pokémon
+heal_party - Restore all party Pokémon to full HP/PP
+hide_placeable - Hide a named placeable object
+if_facing - Branch on a character's facing direction
+if_flag - Branch on the value of a game flag
+if_has_item - Branch on whether the player owns an item
+if_npc_at - Branch on whether an NPC is at a tile position
+if_party_count - Branch on the number of Pokémon in the party
+if_var - Branch on a map variable
+if_variant - Branch on the current map variant
+knockback - Teleport a character N tiles in a direction
+look - Turn a character to face a cardinal direction
+move_npc - Move a named NPC to a tile or along a path
+move_placeable - Move a placeable object to a new position
+move_player - Move the player to a tile or along a path
+move_to_box - Move a party Pokémon to box storage
+movement_behavior - Change an NPC's movement behaviour at runtime
+open_shop - Open the mart's BUY / SELL / CANCEL prompt
+parallel - Run multiple sub-scripts concurrently
+play_sound - Play a sound effect or music track
+random_var - Set a map variable to a random value from a list
+remove_item - Remove an item from the player's bag
+remove_light - Destroy a named pointlight
+remove_npc - Remove a named NPC from the scene
+set_flag - Set a game flag to true or false
+set_light - Modify an existing pointlight's settings
+set_var - Set a temporary script variable
+show_exclamation - Play the `!` animation above a character
+show_placeable - Show a named placeable object
+spawn_npc - Dynamically add an NPC to the scene
+spawn_pkmn - Dynamically add a Pokémon to the scene
+start_battle - Start a wild or trainer battle with a chosen team and AI
+stop_sound - Stop a playing sound or all sounds
+teach_move - Trigger the interactive move-learning flow
+teleport_to_pokecenter - Warp the player to their last heal location
+text - Show a textbox; pauses until dismissed
+wait - Pause for a fixed number of milliseconds
+wait_input - Pause until the player presses confirm
+walk_to_char - Move a character to stand adjacent to another
+walk_warp_continue - Walk a character to a tile (walk_x/walk_y), then warp to another map
+warp_npc - Instantly teleport an NPC to a tile or anchor
+warp_player - Fade out and move the player to another map
+yes_no - Show a textbox then branch on YES / NO

@@ -9,6 +9,12 @@ export default class {
     if (this.scene.game.config.debug.console.interactableShout) {
       console.log('Interactables::computer');
     }
+    // Register each PC so the player's Z press finds it (Player.handleInteractables reads the registry).
+    for (const type of COMPUTER_TYPES) {
+      this.scene.findInteractions(type).forEach(obj => {
+        this.scene.interactTile(this.scene.game.config.tilemap, obj, 0x00afe4);
+      });
+    }
   }
 
   event() {

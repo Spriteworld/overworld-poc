@@ -1,33 +1,36 @@
-import { buildMon, buildMovePool, resolveSpecies } from '@spriteworld/pokemon-data';
-import { gameState } from '../../data/gameState.js';
-import { getGameDef } from '../../data/gameDef.js';
+import { buildStoredMon, buildMovePool, resolveSpecies, getMoveMaxPP } from '@spriteworld/pokemon-data';
+import { getGameDef, battleFeatures } from '../../data/gameDef.js';
+import { dexSpec } from '../../data/dex.js';
 import { resolveAiType, DEFAULT_WILD_AI, DEFAULT_TRAINER_AI } from '../../data/aiTypes.js';
-import { buildBattleInventory, resolveItemId, getBattleItemClass } from '../../data/itemDefs.js';
-import store from '../../store/index.js';
+import { resolveItemId } from '../../data/itemDefs.js';
+import { tiledMonOverrides } from '../../data/tiledMon.js';
 import { rng } from '../../utilities/rng.js';
-import { getBattleTheme } from '../../utilities/tiles.js';
+import Tileset from '@Tileset';
+import { scriptBattle, scriptAction, trainerSpritePath, legacyOutcome } from '../../battle/toBattleConfig.js';
 
 const unwrapClass = x => (x && x.type === 'class' && 'value' in x) ? x.value : x;
 const unwrapList  = xs => Array.isArray(xs) ? xs.map(unwrapClass).filter(v => v != null) : xs;
 
-function buildSyntheticInventory(entries) {
-  const items = [];
-  for (const { name, qty } of unwrapList(entries) ?? []) {
+/**
+ * A `player_override.inventory` list (`[{name, qty}]`) as a battle-pr bag: item id → count.
+ * @param {Array<{name: string, qty: number}>} entries
+ * @returns {Object.<string, number>}
+ */
+export function overrideBag(entries) {
+  const bag = {};
+  for (const { name, qty } of (Array.isArray(entries) ? unwrapList(entries) : [])) {
     if (!name || !(qty > 0)) continue;
     const id = resolveItemId(name);
     if (id == null) {
       console.warn(`[ScriptRunner] start_battle.player_override: unknown item "${name}"`);
       continue;
     }
-    const BattleCls = getBattleItemClass(id);
-    if (BattleCls) {
-      items.push({ item: new BattleCls(), quantity: qty });
-    }
+    bag[id] = (bag[id] ?? 0) + qty;
   }
-  return { items, pokeballs: [], tms: [] };
+  return bag;
 }
 
-function resolveTiledMoves(spec, pool) {
+function resolveTiledMoves(spec, game) {
   const tiledMoves = [spec.move1, spec.move2, spec.move3, spec.move4]
     .filter(m => typeof m === 'string' && m.trim() !== '');
   const moves = (Array.isArray(spec.moves) && spec.moves.length > 0)
@@ -35,51 +38,57 @@ function resolveTiledMoves(spec, pool) {
     : (tiledMoves.length > 0 ? tiledMoves : null);
   if (!moves) return null;
 
-  const ppByName = Object.fromEntries(pool.map(m => [m.name.toLowerCase(), m.pp]));
   return moves.slice(0, 4).map(m => {
     if (typeof m === 'string') {
-      const pp = ppByName[m.toLowerCase()] ?? 5;
+      const pp = getMoveMaxPP(m, game) ?? 5;
       return { name: m, pp: { max: pp, current: pp } };
     }
     return m;
   });
 }
 
-function buildTeam(specs) {
+/**
+ * Stored Pokémon (data buildStoredMon) from script team entries.
+ * @param {object[]} specs
+ * @param {{trainer?: boolean}} [opts] - trainer: a trainer's team (never shiny unless the
+ *   `canTrainerMonBeShiny` battle feature is on or the entry says `shiny`)
+ */
+function buildTeam(specs, { trainer = false } = {}) {
   const game = getGameDef().game;
   const pool = buildMovePool(game);
   return unwrapList(specs).map((spec, i) => {
-    const { id } = resolveSpecies(spec.species, game);
+    const { id } = resolveSpecies(spec.species, game, dexSpec());
     if (id == null) {
       console.warn(`[ScriptRunner] start_battle: unknown species "${spec.species}"`);
       return null;
     }
-    const level        = spec.level ?? 5;
-    const tiledMoves   = resolveTiledMoves(spec, pool);
+    const level      = spec.level ?? 5;
+    const tiledMoves = resolveTiledMoves(spec, game);
     const overrides = {
       rng,
       game,
+      dex:       dexSpec(),
       movesMode: getGameDef().learnsets,
       movePool:  pool,
       maxIvs:    !!getGameDef().maxIvs,
       pid:       spec.pid ?? (i + 1),
+      trainer,
+      features:  battleFeatures(),
     };
-    if (spec.nature  != null) overrides.nature  = spec.nature;
-    if (spec.gender  != null) overrides.gender  = spec.gender;
-    if (spec.ability != null) overrides.ability = spec.ability;
-    if (spec.ivs     != null) overrides.ivs     = spec.ivs;
-    if (spec.evs     != null) overrides.evs     = spec.evs;
-    if (tiledMoves   != null) overrides.moves   = tiledMoves;
-    if (spec.shiny   != null) overrides.isShiny = !!spec.shiny;
-    if (spec.pokerus != null) overrides.pokerus = !!spec.pokerus;
-    if (spec.heldItem)        overrides.heldItem = spec.heldItem;
-    return buildMon(id, level, overrides);
+    Object.assign(overrides, tiledMonOverrides(spec));
+    if (tiledMoves != null) overrides.moves = tiledMoves;
+    return buildStoredMon(id, level, overrides);
   }).filter(Boolean);
 }
 
 export default {
+  /**
+   * Start a battle from a script (docs/BattleWiring.md). `player_override` plays it with a stand-in party and
+   * bag, and nothing is written back to the save. `tutorial` plays it by itself from `scripted_actions`
+   * (the Old Man: his Rattata, one Poké Ball; `force_catch` makes the ball catch). The outcome is left in the
+   * map var `battle_result` ('won' | 'lost' | 'run' | 'caught').
+   */
   start_battle(runner, cmd) {
-    console.log('[start_battle] cmd=', cmd);
     const type      = (cmd.type ?? 'wild').toLowerCase();
     const isTrainer = type === 'trainer';
     const specs     = Array.isArray(cmd.team) ? cmd.team : [];
@@ -90,87 +99,72 @@ export default {
       return;
     }
 
-    const team    = buildTeam(specs);
-    const aiType  = resolveAiType(cmd['use-ai'], isTrainer ? DEFAULT_TRAINER_AI : DEFAULT_WILD_AI);
-    const def     = getGameDef();
+    const team   = buildTeam(specs, { trainer: isTrainer });
+    if (team.length === 0) {
+      console.warn('[ScriptRunner] start_battle: no valid species in team — skipping');
+      runner._step();
+      return;
+    }
+    const aiType = resolveAiType(cmd['use-ai'], isTrainer ? DEFAULT_TRAINER_AI : DEFAULT_WILD_AI);
+    const def    = getGameDef();
 
     const enemy = isTrainer
       ? {
-          isTrainer:           true,
-          name:                cmd.name ?? 'Rival',
-          team,
-          trainerClass:        aiType,
-          prizeMoney:          team.reduce((m, p) => Math.max(m, p.level ?? 1), 1) * 50 * (def.prizeMoneyMultiplier ?? 1),
-          trainerBattleSprite: cmd.battle_texture ?? cmd['battle-texture'] ?? null,
-          midFightText:        cmd.mid_fight_text ?? null,
-          postDefeatText:      cmd.post_defeat_text ?? null,
-          wonFightText:        cmd.won_fight_text ?? null,
+          name:       cmd.name ?? 'Rival',
+          party:      team,
+          ai:         aiType,
+          prizeMoney: team.reduce((m, p) => Math.max(m, p.level ?? 1), 1) * 50 * (def.prizeMoneyMultiplier ?? 1),
+          sprite:     trainerSpritePath(cmd.battle_texture ?? cmd['battle-texture'] ?? null, Tileset?.trainer),
+          // The trainer's lines in battle (toBattleConfig.js trainerLines; docs/scriptables.md start_battle).
+          text: {
+            start:        cmd.pre_fight_text,
+            midFight:     cmd.mid_fight_text,
+            firstDown:    cmd.first_down_text,
+            lastSwitchIn: cmd.last_switch_in_text,
+            lastLowHp:    cmd.last_low_hp_text,
+            defeat:       cmd.post_defeat_text,
+            victory:      cmd.won_fight_text,
+          },
         }
-      : {
-          isTrainer:    false,
-          name:         'Wild',
-          team:         [team[0]],
-          trainerClass: aiType,
-        };
+      : { party: team, ...(cmd['use-ai'] ? { ai: aiType } : {}) };
 
-    const override = unwrapClass(cmd.player_override);
+    const override          = unwrapClass(cmd.player_override);
     const overrideTeamSpecs = Array.isArray(override?.team) ? unwrapList(override.team) : [];
-    const overrideTeam = overrideTeamSpecs.length > 0 ? buildTeam(overrideTeamSpecs) : [];
-    const hasOverride = override && (overrideTeam.length > 0 || Array.isArray(override.inventory));
-
-    const realParty = gameState.party.map(p => ({
-      ...p,
-      moves: p.moves.map(m => ({ ...m, pp: { ...m.pp } })),
-      ivs:   { ...p.ivs },
-      evs:   { ...p.evs },
-    }));
+    const overrideTeam      = overrideTeamSpecs.length > 0 ? buildTeam(overrideTeamSpecs) : [];
+    const hasOverride       = override && (overrideTeam.length > 0 || Array.isArray(override.inventory));
 
     const player = hasOverride
-      ? {
-          name:      override.name ?? 'Tutor',
-          team:      overrideTeam.length > 0 ? overrideTeam : realParty,
-          inventory: buildSyntheticInventory(override.inventory),
-        }
-      : {
-          name: 'Red',
-          team: realParty,
-          inventory: buildBattleInventory(store.state.bag),
-        };
+      ? { name: override.name ?? 'Tutor', party: overrideTeam, bag: overrideBag(override.inventory) }
+      : null;
 
-    const isTutorialCatch = cmd.tutorial === true && cmd.force_catch === true;
-    let scriptedActions = Array.isArray(cmd.scripted_actions) ? unwrapList(cmd.scripted_actions) : null;
+    const tutorial    = cmd.tutorial === true;
+    const forceCatch  = cmd.force_catch === true;
+    let actions = Array.isArray(cmd.scripted_actions) ? unwrapList(cmd.scripted_actions) : [];
 
-    if (isTutorialCatch && hasOverride) {
-      if (player.team === realParty) {
-        player.team = buildTeam([{ species: 'Rattata', level: team[0]?.level ?? 5 }]);
+    if (tutorial && forceCatch && player) {
+      if (player.party.length === 0) {
+        player.party = buildTeam([{ species: 'Rattata', level: team[0]?.level ?? 5 }]);
       }
-      if (!scriptedActions || scriptedActions.length === 0) {
-        scriptedActions = [{ type: 'use_item', itemName: 'Poké Ball' }];
-      }
-      if (player.inventory.items.length === 0) {
-        const PokeballCls = getBattleItemClass(resolveItemId('Pokeball'));
-        if (PokeballCls) {
-          player.inventory.items.push({ item: new PokeballCls(), quantity: 1 });
-        }
-      }
+      if (actions.length === 0) actions = [{ type: 'use_item', itemName: 'Poké Ball' }];
+      if (Object.keys(player.bag).length === 0) player.bag = { poke_ball: 1 };
     }
 
-    const battleConfig = {
-      tilesetBaseUrl:  '/',
-      textSpeed:       store.state.game.textSpeed ?? 'normal',
-      expRate:         def.expRateMultiplier,
-      deferEvolution:  def.deferEvolution,
-      nuzlocke:        null,
-      field:           { weather: null, terrain: 'normal', scene: getBattleTheme(runner._scene) },
-      tutorial:        cmd.tutorial === true,
-      forceCatch:      cmd.force_catch === true,
-      scriptedActions,
-      player,
+    const battle = scriptBattle(runner._scene, {
+      type: isTrainer ? 'trainer' : 'wild',
       enemy,
-    };
+      player,
+      tutorial,
+      alwaysCatch: forceCatch,
+      script: actions.map(scriptAction),
+    });
 
-    console.log('[start_battle] emitting battle-start with config=', battleConfig);
-    runner._scene.game.events.once('battle-complete', () => runner._step());
-    runner._scene.game.events.emit('battle-start', battleConfig);
+    // Record how the battle ended ('won' | 'run' | 'lost' | 'caught') in the
+    // map var `battle_result`, so scripts can branch with if_var — e.g. a
+    // static Pokémon only disappears when the player didn't black out.
+    runner._scene.game.events.once('battle-complete', (result) => {
+      if (runner._scene.mapVars) runner._scene.mapVars.battle_result = legacyOutcome(result);
+      runner._step();
+    });
+    runner._scene.game.events.emit('battle-start', battle);
   },
 };

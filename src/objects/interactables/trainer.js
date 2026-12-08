@@ -1,16 +1,17 @@
 import Phaser from 'phaser';
 import * as Tile from '@Objects/Tile.js';
-import { buildMon, buildMovePool, resolveSpecies } from '@spriteworld/pokemon-data';
-import { gameState } from '@Data/gameState.js';
-import { getPropertyValue, getBattleTheme, remapProps, Vector2, checkOnlyIf, assertNotReservedId, loadOverworldSpritesheet } from '@Utilities';
-import { getGameDef } from '@Data/gameDef.js';
+import { buildStoredMon, buildMovePool, resolveSpecies, getMoveMaxPP } from '@spriteworld/pokemon-data';
+import { getPropertyValue, remapProps, Vector2, checkOnlyIf, assertNotReservedId, loadOverworldSpritesheet } from '@Utilities';
+import { getGameDef, battleFeatures } from '@Data/gameDef.js';
+import { dexSpec } from '@Data/dex.js';
 import { resolveAiType, DEFAULT_TRAINER_AI } from '@Data/aiTypes.js';
 import { rng } from '@Utilities/rng.js';
 import Tileset from '@Tileset';
 import Trainer from '@Objects/characters/Trainer.js';
 import ScriptRunner from '../../utilities/ScriptRunner.js';
 import store from '../../store/index.js';
-import { buildBattleInventory } from '@Data/itemDefs.js';
+import { trainerBattle, trainerSpritePath, legacyOutcome } from '../../battle/toBattleConfig.js';
+import { tiledMonOverrides } from '@Data/tiledMon.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -81,9 +82,12 @@ export default class {
       ...(obj.properties ? remapProps(obj.properties) : {}),
       // remapProps may overwrite the above; restore forced values:
       'seen-character': 'player',
-      'seen-radius':    5,
       'move':           false,
     };
+    // Sight range is per trainer (FRLG ranges run 0-6; 0 = only battles when
+    // talked to). Fall back to 5 when the map doesn't set it.
+    const radius = parseInt(trainerDef['seen-radius'], 10);
+    trainerDef['seen-radius'] = Number.isNaN(radius) ? 5 : radius;
 
     if (trainerDef['movement-behavior'] === 'spinner') {
       trainerDef.spin = true;
@@ -194,7 +198,7 @@ export default class {
       this._pendingPostDefeatScript = null;
       const player = this.scene.characters?.get('player');
       if (player) entry.char.look(player.getOppositeFacingDirection());
-      new ScriptRunner(this.scene, [...script]).run();
+      new ScriptRunner(this.scene, [...script], { owner: entry.obj?.name ?? null }).run();
     };
     this.scene.game.events.on('post-battle-overworld-ready', this._onOverworldReady);
   }
@@ -286,44 +290,39 @@ export default class {
   }
 
   _startBattle(entry) {
-    const battleData = this._buildTrainerBattle(entry.obj);
-    this.scene.game.events.emit('battle-start', battleData);
-    this.scene.game.events.once('battle-complete', ({ result }) => {
-      this._onBattleComplete(entry, result);
+    const battle = this._buildTrainerBattle(entry.obj);
+    this.scene.game.events.emit('battle-start', battle);
+    this.scene.game.events.once('battle-complete', (result) => {
+      this._onBattleComplete(entry, legacyOutcome(result));
     });
   }
 
+  /**
+   * The `battle-start` payload for a map trainer (toBattleConfig.js trainerBattle). The trainer's lines in battle
+   * (docs/map_building.md): `text-battle-start` before the first turn; `text-mid-fight` as they send out their
+   * last Pokémon (at low HP when they have only one); `text-first-down`, `text-last-switch-in`, `text-last-low-hp`
+   * for those moments; `text-post-defeat` after "Player defeated X!"; `text-won-fight` when the player whites out.
+   */
   _buildTrainerBattle(obj) {
-    const team            = this._parseTrainerTeam(obj);
+    const party           = this._parseTrainerTeam(obj);
     const overworldSprite = getPropertyValue(obj.properties, 'overworld-texture');
-    const battleSprite    = getPropertyValue(obj.properties, 'battle-texture') ?? overworldSprite;
-    return {
-      tilesetBaseUrl:  '/',
-      expRate:         getGameDef().expRateMultiplier,
-      deferEvolution:  getGameDef().deferEvolution,
-      field:           { weather: null, terrain: 'normal', scene: getBattleTheme(this.scene) },
-      player: {
-        name:      'Red',
-        team:      gameState.party.map(p => ({
-          ...p,
-          moves: p.moves.map(m => ({ ...m, pp: { ...m.pp } })),
-          ivs:   { ...p.ivs },
-          evs:   { ...p.evs },
-        })),
-        inventory: buildBattleInventory(store.state.bag),
+    const battleSprite    = getPropertyValue(obj.properties, 'battle-texture') || overworldSprite;
+    return trainerBattle(this.scene, {
+      name:       this.scene.getPropertyFromTile(obj, 'trainer-name') || obj.name,
+      party,
+      ai:         resolveAiType(getPropertyValue(obj.properties, 'use-ai'), DEFAULT_TRAINER_AI),
+      prizeMoney: this._calcPrizeMoney(obj, party),
+      sprite:     trainerSpritePath(battleSprite, Tileset?.trainer),
+      text: {
+        start:        getPropertyValue(obj.properties, 'text-battle-start'),
+        midFight:     getPropertyValue(obj.properties, 'text-mid-fight'),
+        firstDown:    getPropertyValue(obj.properties, 'text-first-down'),
+        lastSwitchIn: getPropertyValue(obj.properties, 'text-last-switch-in'),
+        lastLowHp:    getPropertyValue(obj.properties, 'text-last-low-hp'),
+        defeat:       getPropertyValue(obj.properties, 'text-post-defeat'),
+        victory:      getPropertyValue(obj.properties, 'text-won-fight'),
       },
-      enemy: {
-        isTrainer:             true,
-        name:                  this.scene.getPropertyFromTile(obj, 'trainer-name') || obj.name,
-        team,
-        trainerClass:          resolveAiType(getPropertyValue(obj.properties, 'use-ai'), DEFAULT_TRAINER_AI),
-        prizeMoney:            this._calcPrizeMoney(obj, team),
-        trainerBattleSprite:   battleSprite ?? null,
-        midFightText:          getPropertyValue(obj.properties, 'text-mid-fight') ?? null,
-        postDefeatText:        getPropertyValue(obj.properties, 'text-post-defeat') ?? null,
-        wonFightText:          getPropertyValue(obj.properties, 'text-won-fight') ?? null,
-      },
-    };
+    });
   }
 
   /**
@@ -360,7 +359,7 @@ export default class {
 
     return specs.map(spec => {
       const { id: speciesId } = spec.species != null
-        ? resolveSpecies(spec.species, game)
+        ? resolveSpecies(spec.species, game, dexSpec())
         : { id: null };
       if (speciesId == null) return null;
 
@@ -370,46 +369,36 @@ export default class {
         .filter(m => typeof m === 'string' && m.trim() !== '');
       let moves;
       if (moveNames.length > 0) {
-        const ppByName = Object.fromEntries(movePool.map(m => [m.name.toLowerCase(), m.pp]));
         moves = moveNames.map(name => {
-          const pp = ppByName[name.toLowerCase()] ?? 5;
+          const pp = getMoveMaxPP(name, game) ?? 5;
           return { name, pp: { max: pp, current: pp } };
         });
       } else if (spec.moves?.length) {
-        const ppByName = Object.fromEntries(movePool.map(m => [m.name.toLowerCase(), m.pp]));
         moves = spec.moves.slice(0, 4).map(m => {
           if (typeof m === 'string') {
-            const pp = ppByName[m.toLowerCase()] ?? 5;
+            const pp = getMoveMaxPP(m, game) ?? 5;
             return { name: m, pp: { max: pp, current: pp } };
           }
           return m;
         });
       }
 
-      const heldItem = spec.item && typeof spec.item === 'string' && spec.item.trim() !== ''
-        ? spec.item.trim()
-        : undefined;
-
       const overrides = {
         rng,
         game,
+        dex:       dexSpec(),
         movePool,
         movesMode: getGameDef().learnsets,
         maxIvs:    !!getGameDef().maxIvs,
         pid:       spec.pid ?? rng(),
+        // Never shiny unless the canTrainerMonBeShiny battle feature is on or the entry says shiny.
+        trainer:   true,
+        features:  battleFeatures(),
       };
-      if (spec.nature  != null) overrides.nature  = spec.nature;
-      if (spec.gender  != null) overrides.gender  = spec.gender;
-      if (spec.ability != null) overrides.ability = spec.ability;
-      if (spec.ivs     != null) overrides.ivs     = spec.ivs;
-      if (spec.evs     != null) overrides.evs     = spec.evs;
+      Object.assign(overrides, tiledMonOverrides(spec));
       if (moves        != null) overrides.moves   = moves;
-      if (heldItem     != null) overrides.heldItem = heldItem;
-      if (spec.isShiny != null) overrides.isShiny = !!spec.isShiny;
-      if (spec.shiny   != null) overrides.isShiny = !!spec.shiny;
-      if (spec.pokerus != null) overrides.pokerus = !!spec.pokerus;
 
-      return buildMon(speciesId, spec.level ?? 1, overrides);
+      return buildStoredMon(speciesId, spec.level ?? 1, overrides);
     }).filter(Boolean);
   }
 

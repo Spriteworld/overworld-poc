@@ -6,10 +6,22 @@ function _normalize(name) {
   return name.toLowerCase().replace(/[-_\s]/g, '').replace(/[éèê]/g, 'e');
 }
 
+/**
+ * Register a world's item definitions.
+ *
+ * @param {object}   config
+ * @param {Array<{instance: BaseItem, label?, category?, price?, description?}>} config.items
+ *        Item entries. Each is keyed by `instance.getId()` (e.g. 'potion' — see
+ *        ITEM_IDS in @spriteworld/pokemon-data); overrides replace the instance's values.
+ * @param {string[]} [config.defaultMartItems] - Item ids stocked by marts with no explicit list.
+ */
 export function registerItemDefs({ items, defaultMartItems }) {
-  for (const [idStr, entry] of Object.entries(items)) {
-    const id = Number(idStr);
+  for (const entry of items) {
     const inst = entry.instance;
+    const id   = inst.getId();
+    if (_defs.has(id) && _defs.get(id).cls !== inst.constructor) {
+      console.warn(`[itemDefs] item id "${id}" registered twice (${_defs.get(id).cls.name} → ${inst.constructor.name})`);
+    }
     const def = {
       id,
       label:       entry.label ?? inst.getName(),
@@ -20,6 +32,7 @@ export function registerItemDefs({ items, defaultMartItems }) {
       instance:    inst,
     };
     _defs.set(id, def);
+    _nameIndex.set(_normalize(id), id);
     for (const alias of inst.getAliases()) {
       _nameIndex.set(alias, id);
     }
@@ -28,14 +41,16 @@ export function registerItemDefs({ items, defaultMartItems }) {
   if (defaultMartItems) _defaultMartItems = defaultMartItems;
 }
 
-export function resolveItemId(nameOrId) {
-  if (typeof nameOrId === 'number') return _defs.has(nameOrId) ? nameOrId : null;
-  if (typeof nameOrId === 'string') {
-    const asNum = Number(nameOrId);
-    if (!isNaN(asNum) && _defs.has(asNum)) return asNum;
-    return _nameIndex.get(_normalize(nameOrId)) ?? null;
-  }
-  return null;
+/**
+ * Resolve an item id, display name or alias to its string id ('potion').
+ * Returns null when the item is not registered by the loaded world.
+ * @param {string} idOrName
+ * @returns {string|null}
+ */
+export function resolveItemId(idOrName) {
+  if (typeof idOrName !== 'string' || idOrName === '') return null;
+  if (_defs.has(idOrName)) return idOrName;
+  return _nameIndex.get(_normalize(idOrName)) ?? null;
 }
 
 export function getItemDef(id) {
@@ -81,21 +96,4 @@ export function getDefaultMartItems() {
 
 export function getSellPrice(id) {
   return Math.floor(getItemPrice(id) / 2);
-}
-
-export function getBattleItemClass(id) {
-  const def = _defs.get(id);
-  return def?.cls ?? null;
-}
-
-export function buildBattleInventory(bagState) {
-  const { items, medicine, pokeballs } = bagState ?? {};
-  const battleItems = [];
-  for (const entry of [...(items ?? []), ...(medicine ?? []), ...(pokeballs ?? [])]) {
-    if (entry.quantity <= 0) continue;
-    const BattleCls = getBattleItemClass(entry.id);
-    if (!BattleCls) continue;
-    battleItems.push({ item: new BattleCls(), quantity: entry.quantity });
-  }
-  return { items: battleItems, pokeballs: [], tms: [] };
 }

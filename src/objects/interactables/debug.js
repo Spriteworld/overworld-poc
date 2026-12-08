@@ -64,6 +64,7 @@ export default class {
   #onPointerDown(pointer) {
     if (pointer.button !== 0) return;
     if (!this.scene.game.config.debug.clickToMove) return;
+    if (this.scene.registry.get('player_input') === false) return; // menu / dialogue open
     // Phaser's displayScale is a uniform (height-based) scale, which is wrong
     // when the canvas is stretched asymmetrically via CSS. Also, object-fit:contain
     // adds letterbox bars that must be subtracted before scaling.

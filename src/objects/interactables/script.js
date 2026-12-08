@@ -1,6 +1,7 @@
 import store from '../../store/index.js';
 import ScriptRunner from '../../utilities/ScriptRunner.js';
 import { checkOnlyIf } from '@Utilities';
+import { resolveItemId } from '../../data/itemDefs.js';
 
 /**
  * Script interactable plugin.
@@ -13,7 +14,11 @@ import { checkOnlyIf } from '@Utilities';
  *   once    (boolean) — if true, the script runs only once per save.
  *                       Completion is recorded as `script_done_<name>` in gameFlags.
  *   trigger (string)  — "interact" (default) fires on player press-Z;
- *                       "enter" fires when the player steps onto the object's tile.
+ *                       "enter" fires when the player steps onto the object's tile;
+ *                       "item" fires when the player uses the key item named by
+ *                       the object's `item` property (e.g. "poke_flute") while
+ *                       standing inside the object's rectangle.
+ *   item    (string)  — item id for trigger "item" (see useItem()).
  */
 export default class Script {
   constructor(scene) {
@@ -57,11 +62,18 @@ export default class Script {
       const once    = !!this.scene.getPropertyFromTile(obj, 'once');
       const trigger = obj._forceInteract ? 'interact' : (this.scene.getPropertyFromTile(obj, 'trigger') ?? 'interact');
       const onlyIf  = this.scene.getPropertyFromTile(obj, 'only_if') ?? null;
+      const rawItem = this.scene.getPropertyFromTile(obj, 'item') || null;
+      const item    = rawItem ? (resolveItemId(rawItem) ?? rawItem) : null;
 
       // Register as interactive tile (visible debug outline uses purple).
-      this.scene.interactTile(this.scene.game.config.tilemap, obj, 0x9040d0);
+      // Item triggers aren't pressed, so they stay out of the Z-press registry
+      // (it matches an object's top-left tile, which a wide rect may share
+      // with something the player does want to talk to).
+      if (trigger !== 'item') {
+        this.scene.interactTile(this.scene.game.config.tilemap, obj, 0x9040d0);
+      }
 
-      this._entries.push({ obj, commands, once, trigger, onlyIf });
+      this._entries.push({ obj, commands, once, trigger, onlyIf, item });
     }
 
     // ── map-settings script ──────────────────────────────────────────────────
@@ -127,6 +139,34 @@ export default class Script {
       this.scene.game.events.off('interact-with-obj', this._onInteract);
     }
     this._enterSub?.unsubscribe();
+  }
+
+  /**
+   * Run the first `trigger: "item"` script for `itemId` whose rectangle holds
+   * the player. Called by OverworldUI when a key item is used from the bag or
+   * the registered-item button. The script starts on the next tick so the
+   * pause menu's close() (which re-enables input) runs before the script
+   * locks input.
+   * @param {string} itemId - resolved item id, e.g. 'poke_flute'
+   * @returns {boolean} true when a script was started
+   */
+  useItem(itemId) {
+    const ge = this.scene.gridEngine;
+    if (!itemId || !ge?.hasCharacter?.('player')) return false;
+    const pos = ge.getPosition('player');
+    const flags = store.state.game.gameFlags;
+    const entry = this._entries.find(e => {
+      if (e.trigger !== 'item' || e.item !== itemId) return false;
+      if (!checkOnlyIf(e.onlyIf, flags, this.scene.config.variant ?? null, this.scene.mapVars ?? {})) return false;
+      const tx = Math.floor(e.obj.x / 32);
+      const ty = Math.floor(e.obj.y / 32);
+      const tw = Math.max(1, Math.floor((e.obj.width  ?? 32) / 32));
+      const th = Math.max(1, Math.floor((e.obj.height ?? 32) / 32));
+      return pos.x >= tx && pos.x < tx + tw && pos.y >= ty && pos.y < ty + th;
+    });
+    if (!entry) return false;
+    this.scene.time.delayedCall(0, () => this._run(entry));
+    return true;
   }
 
   // ─── Private ──────────────────────────────────────────────────────────────

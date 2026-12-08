@@ -1,8 +1,9 @@
 import store from '../../store/index.js';
 import { safeSetPosition } from '../../utilities/safeSetPosition.js';
 
+/** Look up a character by its exact id (Tiled object name, spawn name or 'player'); no prefix guessing. */
 function resolveChar(scene, name) {
-  return scene.characters?.get(name) ?? scene.characters?.get('npc_' + name);
+  return scene.characters?.get(name);
 }
 
 /**
@@ -61,13 +62,29 @@ export default {
         runner._step();
         return;
       }
-      const sub = runner._scene.gridEngine.positionChangeFinished().subscribe(({ charId, enterTile }) => {
+      const ge = runner._scene.gridEngine;
+      const arrive = () => {
+        if (anchor?.facingDir) player.look?.(anchor.facingDir);
+        runner._step();
+      };
+      const current = ge.getPosition?.('player');
+      if (current && current.x === target.x && current.y === target.y) { arrive(); return; }
+      // Settle on arrival, or when movement stops short (CLOSEST_REACHABLE
+      // can end on another tile when the target is unreachable).
+      let settled = false;
+      const settle = () => {
+        if (settled) return;
+        settled = true;
+        moveSub.unsubscribe();
+        stopSub.unsubscribe();
+        arrive();
+      };
+      const moveSub = ge.positionChangeFinished().subscribe(({ charId, enterTile }) => {
         if (charId !== 'player') return;
-        if (enterTile.x === target.x && enterTile.y === target.y) {
-          sub.unsubscribe();
-          if (anchor?.facingDir) player.look?.(anchor.facingDir);
-          runner._step();
-        }
+        if (enterTile.x === target.x && enterTile.y === target.y) settle();
+      });
+      const stopSub = ge.movementStopped().subscribe(({ charId }) => {
+        if (charId === 'player') settle();
       });
       player.moveTo(target, { noPathFoundStrategy: 'CLOSEST_REACHABLE', pathBlockedStrategy: 'WAIT' });
     }
@@ -116,9 +133,7 @@ export default {
       runner._step();
       return;
     }
-    const char2GridId = runner._scene.gridEngine.hasCharacter(cmd.character2)
-      ? cmd.character2
-      : (runner._scene.gridEngine.hasCharacter('npc_' + cmd.character2) ? 'npc_' + cmd.character2 : null);
+    const char2GridId = runner._scene.gridEngine.hasCharacter(cmd.character2) ? cmd.character2 : null;
     const char2pos = char2GridId ? runner._scene.gridEngine.getPosition(char2GridId) : null;
     if (!char2pos) {
       if (runner._debug()) console.warn(`[ScriptRunner] walk_to_char: character2 "${cmd.character2}" not found`);
@@ -181,8 +196,9 @@ export default {
       .then(() => {
         warpNpc.setVisible(true);
         warpNpc.look(warpNpc.getFacingDirection());
-        runner._step();
-      });
+      })
+      .catch(e => console.warn(`[ScriptRunner] warp_npc: teleport of "${npcId}" failed:`, e))
+      .finally(() => runner._step());
   },
 
   warp_player(runner, cmd) {
@@ -248,6 +264,7 @@ export default {
         : (cmd.anchor
           ? { warpLocationName: cmd.anchor }
           : { playerLocation: { x: cmd.x ?? 0, y: cmd.y ?? 0, charLayer: cmd.layer ?? 'ground' } });
+      if (cmd.variant) params.variant = cmd.variant;
       runner._scene.cameras.main.fadeOut(500, 0, 0, 0);
       runner._scene.cameras.main.once('camerafadeoutcomplete', () => runner._startScene(targetMap, params));
     };

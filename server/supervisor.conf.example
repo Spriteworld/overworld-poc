@@ -1,0 +1,17 @@
+; Spriteworld multiplayer relay (character/server/index.js). Binds 127.0.0.1:8087 from character/.env.local;
+; browsers reach it through nginx's /ws/ proxy on char-sw.dev.xlink.cybershade.org.
+[program:char-sw-relay]
+command=/home/linky/.local/share/fnm/aliases/default/bin/node --env-file-if-exists=.env.local server/index.js
+directory=/srv/www/linky/spriteworld-claude/character
+user=linky
+environment=HOME="/home/linky",NODE_ENV="production"
+numprocs=1
+autostart=true
+autorestart=true
+startsecs=2
+stopasgroup=true
+killasgroup=true
+redirect_stderr=true
+stdout_logfile=/srv/www/linky/logs/char-sw-relay.log
+stdout_logfile_maxbytes=10MB
+stdout_logfile_backups=3

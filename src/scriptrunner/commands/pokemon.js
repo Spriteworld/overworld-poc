@@ -1,11 +1,13 @@
 import store from '../../store/index.js';
-import { Pokedex } from '@spriteworld/pokemon-data';
 import { getGameDef } from '../../data/gameDef.js';
+import { playerOt, giftOt } from '../../utilities/tid.js';
+import { getDex } from '@Data/dex.js';
 
-let _allSpec = null;
-function getAllSpecies() {
-  if (!_allSpec) _allSpec = Object.values(new Pokedex(getGameDef().game).pokedex);
-  return _allSpec;
+/** The world's dex entry for a species name or national id (gameDef `dex`), or null if the world lacks it. */
+function findSpecies(input) {
+  const dex = getDex();
+  const id  = dex.resolve(/^\d+$/.test(input) ? Number(input) : input);
+  return id != null && dex.has(id) ? dex.getEntry(id) : null;
 }
 
 function maybeSpawnFollower(runner, partyWasEmpty) {
@@ -17,24 +19,23 @@ function maybeSpawnFollower(runner, partyWasEmpty) {
 export default {
   give_pokemon(runner, cmd) {
     const specInput = String(cmd.species ?? '');
-    const entry     = getAllSpecies().find(p =>
-      p.species?.toLowerCase() === specInput.toLowerCase() ||
-      p.nat_dex_id === Number(specInput)
-    );
+    const entry     = findSpecies(specInput);
     if (!entry) {
       console.warn(`[ScriptRunner] Unknown species: "${cmd.species}"`);
       runner._step();
       return;
     }
+    // A gift carries its gifter's OT, not the player's: `tid` / `sid` on the command, else fixed by the
+    // gifter's name (`from`, else the NPC running the script, else the map). A blank `from` (Tiled) counts as unset.
+    const gifter = cmd.from || runner._owner || runner._scene?.sys?.settings?.key || 'gift';
+    const fixed  = giftOt(gifter);
     const partyWasEmpty = store.state.party.list.length === 0;
     store.commit('party/ADD_POKEMON', {
       natDexId: entry.nat_dex_id,
       level:    cmd.level    ?? 5,
       nickname: cmd.nickname ?? null,
       shiny:    cmd.shiny    ?? false,
-      // Default OT to the player. Scripts can override (e.g., in-game trade
-      // NPCs that should stamp their own tid on the mon pre-trade).
-      tid:      cmd.tid ?? store.state.game.trainerId,
+      ot:       { tid: cmd.tid ?? fixed.tid, sid: cmd.sid ?? fixed.sid },
     });
     maybeSpawnFollower(runner, partyWasEmpty);
     runner._step();
@@ -58,7 +59,8 @@ export default {
     store.commit('party/ADD_POKEMON', {
       natDexId,
       level: cmd.level ?? 5,
-      tid:   store.state.game.trainerId,
+      // The starter is the player's own, as in the games.
+      ot:    playerOt(store.state.game),
     });
     maybeSpawnFollower(runner, partyWasEmpty);
     runner._step();
@@ -73,8 +75,9 @@ export default {
     const len  = store.state.party.list.length;
     const n    = cmd.count ?? 1;
     const ops  = { lt: len < n, lte: len <= n, eq: len === n, gte: len >= n, gt: len > n };
-    const pass = ops[cmd.op ?? 'eq'] ?? false;
-    if (runner._debug()) console.log(`[ScriptRunner] if_party_count — count: ${len}, op: "${cmd.op ?? 'eq'}", target: ${n} → ${pass ? 'pass' : 'fail'}`);
+    const op   = cmd.op ?? 'eq';
+    const pass = Object.hasOwn(ops, op) ? ops[op] : false;
+    if (runner._debug()) console.log(`[ScriptRunner] if_party_count — count: ${len}, op: "${op}", target: ${n} → ${pass ? 'pass' : 'fail'}`);
     runner._branch(pass ? (cmd.then ?? []) : (cmd.else ?? []));
   },
 
@@ -82,10 +85,10 @@ export default {
     const partyMon = store.state.party.list[cmd.slot ?? 0];
     if (!partyMon) { runner._step(); return; }
     runner._scene.game.events.once('overworld-teach-move-complete', () => runner._step());
+    // The move is learned with its own max PP (data move table); the command's old `pp` field is ignored.
     runner._scene.game.events.emit('overworld-teach-move', {
       pid:  partyMon.pid,
       move: cmd.move ?? '',
-      pp:   cmd.pp   ?? 30,
     });
   },
 

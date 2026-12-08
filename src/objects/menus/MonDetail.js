@@ -1,8 +1,7 @@
-import { Pokedex, getSpeciesDisplayName } from '@spriteworld/pokemon-data';
-import { getGameDef } from '@Data/gameDef.js';
+import { getSpeciesDisplayName } from '@spriteworld/pokemon-data';
 import { drawStatsPanel } from '../common/pokemonStats.js';
 import { gameState } from '@Data/gameState.js';
-import { EVOLUTIONS } from '@Data/evolutions.js';
+import { getDex, evolutionLabel } from '@Data/dex.js';
 import PokemonSprite from '../PokemonSprite.js';
 import {
   TEXT_STYLE_BODY, TEXT_STYLE_HINT, TEXT_STYLE_SM,
@@ -11,6 +10,7 @@ import { drawTypePills, measureTypePillsWidth, TYPE_PILL_H } from '../common/Typ
 import {
   resolveMonData, drawHpRow, drawExpRow, drawTypeBadges,
 } from './helpers.js';
+import { genderSymbol, monIsShiny, abilityName, moveName, movePp } from '@Utilities/monInfo.js';
 import TypeBadge, { TYPE_COLORS } from '../common/TypeBadge.js';
 
 const BALL_COLORS = {
@@ -54,14 +54,14 @@ function blendColors(c1, c2, t = 0.5) {
  * @param {number}      [opts.tab=0] - active tab index
  */
 export function drawMonDetail(menu, { mon, entry, x, y, w, h, tab = 0 }) {
-  if (!menu.dex) menu.dex = new Pokedex(getGameDef().game);
+  if (!menu.dex) menu.dex = getDex();
 
   if (!entry && mon) entry = resolveMonData(menu.dex, mon).entry;
 
   const types       = entry?.types ?? [];
   const dexNum      = entry ? `#${String(entry.nat_dex_id).padStart(3, '0')}` : '';
   const speciesName = entry ? getSpeciesDisplayName(entry).toUpperCase() : (mon ? `#${mon.species}` : '???');
-  const gender      = mon?.gender === 'male' ? ' ♂' : mon?.gender === 'female' ? ' ♀' : '';
+  const gender      = genderSymbol(mon) ? ' ' + genderSymbol(mon) : '';
 
   const { scene, reg } = menu;
 
@@ -143,8 +143,7 @@ export function drawMonDetail(menu, { mon, entry, x, y, w, h, tab = 0 }) {
 
   // ── HP bar (party only) ───────────────────────────────────────────
   if (mon) {
-    const { maxHp } = resolveMonData(menu.dex, mon);
-    const currentHp = mon.currentHp ?? maxHp;
+    const { maxHp, currentHp } = resolveMonData(menu.dex, mon);
     drawHpRow(menu, HP_X, HP_Y,      HP_W, currentHp, maxHp, Math.max(0, currentHp / maxHp));
     drawExpRow(menu, HP_X, HP_Y + 18, HP_W, mon, entry);
   }
@@ -164,7 +163,7 @@ export function drawMonDetail(menu, { mon, entry, x, y, w, h, tab = 0 }) {
   _addBall(scene, reg, BALL_CX, BALL_CY, BALL_R, mon?.ball, mon?.ballRotation);
   reg(new PokemonSprite(scene, BALL_CX - SPRITE_SZ / 2, BALL_CY - SPRITE_SZ / 2, {
     species: entry?.nat_dex_id ?? mon?.species ?? 0,
-    shiny:   mon?.shiny  ?? false,
+    shiny:   monIsShiny(mon),
     gender:  mon?.gender ?? null,
     forme:   mon?.forme  ?? null,
     size:    SPRITE_SZ,
@@ -187,18 +186,18 @@ export function drawMonDetail(menu, { mon, entry, x, y, w, h, tab = 0 }) {
 
 // ─── Evolution helpers ────────────────────────────────────────────────────────
 
-/** Walk backwards through EVOLUTIONS to find the chain root. */
-function _evoRoot(id) {
-  for (const [k, vs] of Object.entries(EVOLUTIONS)) {
-    if (vs.some(v => v.target === id)) return _evoRoot(Number(k));
-  }
-  return id;
+/** Walk backwards through the world's evolutions (the dex) to find the chain root. */
+function _evoRoot(id, dex = getDex(), seen = new Set()) {
+  seen.add(id);
+  const from = dex.getPreEvolutions(id).find(p => !seen.has(p));
+  return from != null ? _evoRoot(from, dex, seen) : id;
 }
 
-/** Build a tree node: { id, next: [{ label, node }] } */
-function _evoTree(id) {
-  const evos = EVOLUTIONS[id] ?? [];
-  return { id, next: evos.map(e => ({ label: e.label, node: _evoTree(e.target) })) };
+/** Build a tree node: { id, next: [{ label, node }] }, from the world's evolutions. */
+function _evoTree(id, dex = getDex(), seen = new Set()) {
+  seen.add(id);
+  const evos = dex.getEvolutions(id).filter(e => !seen.has(e.target));
+  return { id, next: evos.map(e => ({ label: evolutionLabel(e), node: _evoTree(e.target, dex, seen) })) };
 }
 
 function _isLinear(node) {
@@ -369,7 +368,7 @@ function _drawMovesTab(scene, reg, mon, x, y, w) {
   // One blue tile per populated move slot. Empty slots are skipped so there's
   // no bg for "no move here".
   (mon?.moves ?? []).forEach((m, i) => {
-    if (!m?.name) return;
+    if (m?.id == null) return;
     const my = y + i * 42;
 
     const bg = scene.add.graphics();
@@ -379,11 +378,10 @@ function _drawMovesTab(scene, reg, mon, x, y, w) {
     bg.strokeRoundedRect(x, my, w, 34, 6);
     reg(bg);
 
-    reg(scene.add.text(x + 10, my + 9, m.name, TEXT_STYLE_BODY));
+    reg(scene.add.text(x + 10, my + 9, moveName(m), TEXT_STYLE_BODY));
 
-    const ppCur = m.pp?.current ?? m.pp?.max ?? '?';
-    const ppMax = m.pp?.max ?? '?';
-    const ppT = scene.add.text(x + w - 10, my + 9, `PP ${ppCur}/${ppMax}`, TEXT_STYLE_SM);
+    const pp = movePp(m);
+    const ppT = scene.add.text(x + w - 10, my + 9, `PP ${pp.current}/${pp.max}`, TEXT_STYLE_SM);
     ppT.setOrigin(1, 0);
     reg(ppT);
   });
@@ -410,7 +408,7 @@ function _drawInfoTab(scene, reg, mon, entry, speciesName, x, y, w) {
   if (mon) {
     // Top line: nickname (if set) + gender symbol + species in caps/brackets.
     // No nickname → just the species name in caps plus gender.
-    const gender = mon.gender === 'male' ? ' ♂' : mon.gender === 'female' ? ' ♀' : '';
+    const gender = genderSymbol(mon) ? ' ' + genderSymbol(mon) : '';
     const nameLine = mon.nickname
       ? `${mon.nickname}${gender} (${speciesName})`
       : `${speciesName}${gender}`;
@@ -420,10 +418,10 @@ function _drawInfoTab(scene, reg, mon, entry, speciesName, x, y, w) {
     if (mon.nature) {
       rowY += drawPill(x, rowY, w, 'Nature', mon.nature);
     }
-    if (mon.ability?.name && mon.ability.name !== 'none') {
-      rowY += drawPill(x, rowY, w, 'Ability', mon.ability.name);
+    if (abilityName(mon)) {
+      rowY += drawPill(x, rowY, w, 'Ability', abilityName(mon));
     }
-    if (mon.shiny) {
+    if (monIsShiny(mon)) {
       reg(scene.add.text(x, rowY, '✦ Shiny', { ...TEXT_STYLE_SM, color: '#ddaa00' }));
       rowY += ROW;
     }
@@ -475,7 +473,8 @@ function _addBouncingBalls(scene, reg, bounds) {
 }
 
 function _addBall(scene, reg, cx, cy, r, ballType = 'poke', rotation = -0.4) {
-  const topColor = BALL_COLORS[ballType] ?? BALL_COLORS.poke;
+  // Stored Pokémon keep the ball's item id ('great_ball').
+  const topColor = BALL_COLORS[String(ballType ?? 'poke').replace(/_ball$/, '')] ?? BALL_COLORS.poke;
   const bandW    = Math.max(2, Math.round(r * 0.06));
   const btnR     = Math.round(r * 0.20);
   const btnBand  = Math.max(2, Math.round(r * 0.05));

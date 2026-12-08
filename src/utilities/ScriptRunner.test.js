@@ -9,13 +9,16 @@ jest.mock('@spriteworld/pokemon-data', () => {
     GENDERS: { MALE: 'male', FEMALE: 'female' },
     STATS,
     FRLG_LEARNSETS: {},
-    Pokedex: class {
-      constructor() {
-        this.pokedex = [
-          { nat_dex_id: 1, species: 'Bulbasaur' },
-          { nat_dex_id: 4, species: 'Charmander' },
-        ];
-      }
+    // The world's dex (src/data/dex.js getDex).
+    createDex: () => {
+      const entries = [{ nat_dex_id: 1, species: 'Bulbasaur' }, { nat_dex_id: 4, species: 'Charmander' }];
+      const find = s => entries.find(e => e.nat_dex_id === s || e.species.toLowerCase() === String(s).toLowerCase());
+      return {
+        pokedex: entries,
+        resolve: s => find(s)?.nat_dex_id ?? null,
+        has: s => !!find(s),
+        getEntry: s => find(s) ?? null,
+      };
     },
     Moves: {
       getMovesByGameId: () => [
@@ -23,6 +26,7 @@ jest.mock('@spriteworld/pokemon-data', () => {
       ],
       MOVE_CATEGORIES: { STATUS: 'STATUS' },
     },
+    ITEM_IDS: { POTION: 'potion', POKE_BALL: 'poke_ball', BICYCLE: 'bicycle', RARE_CANDY: 'rare_candy', HM03_SURF: 'hm03_surf' },
     Items: {
       Potion: class {}, SuperPotion: class {}, HyperPotion: class {}, MaxPotion: class {},
       FullRestore: class {}, Ether: class {}, Revive: class {},
@@ -52,6 +56,8 @@ jest.mock('../store/index.js', () => ({
 import Phaser from 'phaser';
 import ScriptRunner from './ScriptRunner.js';
 import store from '../store/index.js';
+import { registerItemDefs } from '../data/itemDefs.js';
+import { setGameDef } from '../data/gameDef.js';
 
 // ─── Factories ────────────────────────────────────────────────────────────────
 
@@ -381,13 +387,49 @@ describe('if_flag', () => {
     const { onDone } = run({ cmd: 'if_flag', key: 'MISSING' });
     expect(onDone).toHaveBeenCalled();
   });
+
+  test.each([
+    ['leaf',    true],
+    ['may',     true],
+    ['red',     false],
+    ['brendan', false],
+    [undefined, false],
+  ])('derived player_gender flag: sprite %s → female branch %s', (sprite, female) => {
+    setGameDef({ playerSprites: {
+      red: { gender: 'male' }, leaf: { gender: 'female' }, brendan: { gender: 'male' }, may: { gender: 'female' },
+    } });
+    store.state.game.playerSprite = sprite;
+    new ScriptRunner(makeScene(), [{
+      cmd: 'if_flag',
+      key: 'player_gender',
+      value: 'female',
+      then: [{ cmd: 'heal_party' }],
+      else: [],
+    }]).run(jest.fn());
+    if (female) expect(store.commit).toHaveBeenCalledWith('party/RESTORE_ALL');
+    else expect(store.commit).not.toHaveBeenCalledWith('party/RESTORE_ALL');
+    delete store.state.game.playerSprite;
+  });
 });
 
 // ─── if_has_item ──────────────────────────────────────────────────────────────
 
 describe('if_has_item', () => {
+  // Item defs are normally registered when a world loads; register stubs so
+  // resolveItemId() can map names → string ids. The bag stores entries by id.
+  const stubItem = (id, name, category) => ({
+    instance: { getId: () => id, getName: () => name, getCategory: () => category, getAliases: () => [] },
+  });
+  beforeAll(() => {
+    registerItemDefs({ items: [
+      stubItem('potion',    'Potion',    'medicine'),
+      stubItem('poke_ball', 'Poké Ball', 'balls'),
+      stubItem('bicycle',   'Bicycle',   'key'),
+    ] });
+  });
+
   test('takes then branch when item is in items[]', () => {
-    store.state.bag.items = [{ name: 'Potion', quantity: 1 }];
+    store.state.bag.items = [{ id: 'potion', quantity: 1 }];
     const scene = makeScene();
     new ScriptRunner(scene, [{
       cmd: 'if_has_item',
@@ -399,7 +441,7 @@ describe('if_has_item', () => {
   });
 
   test('takes then branch when item is in pokeballs[]', () => {
-    store.state.bag.pokeballs = [{ name: 'PokeBall', quantity: 5 }];
+    store.state.bag.pokeballs = [{ id: 'poke_ball', quantity: 5 }];
     const scene = makeScene();
     new ScriptRunner(scene, [{
       cmd: 'if_has_item',
@@ -411,7 +453,7 @@ describe('if_has_item', () => {
   });
 
   test('takes then branch when item is in keyItems[]', () => {
-    store.state.bag.keyItems = [{ name: 'Bicycle' }];
+    store.state.bag.keyItems = [{ id: 'bicycle' }];
     const scene = makeScene();
     new ScriptRunner(scene, [{
       cmd: 'if_has_item',
@@ -559,12 +601,24 @@ describe('look', () => {
     expect(onDone).toHaveBeenCalled();
   });
 
-  test('resolves npc_ prefix when name not found directly', () => {
+  test('look-npc (the editor/Tiled name) is the same command', () => {
+    const scene  = makeScene();
+    const player = makeChar('player');
+    scene.characters.set('player', player);
+    const onDone = jest.fn();
+    new ScriptRunner(scene, [{ propertytype: 'cmd-look-npc', type: 'class', value: { target: 'player', direction: 'left' } }]).run(onDone);
+    expect(player.look).toHaveBeenCalledWith('left');
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  test('does not guess an npc_ prefix when the name is not found', () => {
     const scene = makeScene();
     const npc   = makeChar('npc_oak');
     scene.characters.set('npc_oak', npc);
+    const warn  = jest.spyOn(console, 'warn').mockImplementation(() => {});
     new ScriptRunner(scene, [{ cmd: 'look', target: 'oak', direction: 'right' }]).run();
-    expect(npc.look).toHaveBeenCalledWith('right');
+    expect(npc.look).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   test('advances even when character not found', () => {
@@ -584,8 +638,8 @@ describe('look', () => {
 describe('remove_npc', () => {
   test('calls remove() on the npc character', () => {
     const scene = makeScene();
-    const npc   = makeChar('npc_oak');
-    scene.characters.set('npc_oak', npc);
+    const npc   = makeChar('oak');
+    scene.characters.set('oak', npc);
     const onDone = jest.fn();
     new ScriptRunner(scene, [{ cmd: 'remove_npc', name: 'oak' }]).run(onDone);
     expect(npc.remove).toHaveBeenCalled();
@@ -609,8 +663,8 @@ describe('remove_npc', () => {
 describe('movement_behavior', () => {
   test('calls setMovementBehavior on the character', () => {
     const scene = makeScene();
-    const npc   = makeChar('npc_guard');
-    scene.characters.set('npc_guard', npc);
+    const npc   = makeChar('guard');
+    scene.characters.set('guard', npc);
     new ScriptRunner(scene, [{
       cmd: 'movement_behavior',
       character1: 'guard',
@@ -666,12 +720,12 @@ describe('if_facing', () => {
 describe('face_char', () => {
   test('turns character1 to face character2', () => {
     const scene = makeScene();
-    const oak   = makeChar('npc_oak', 'down', { x: 5, y: 5 });
+    const oak   = makeChar('oak', 'down', { x: 5, y: 5 });
     const player = makeChar('player', 'down', { x: 5, y: 3 });
-    scene.characters.set('npc_oak', oak);
+    scene.characters.set('oak', oak);
     scene.characters.set('player', player);
     const ge = makeGridEngine({
-      'npc_oak': { x: 5, y: 5 },
+      'oak': { x: 5, y: 5 },
       'player':  { x: 5, y: 3 },
     });
     scene.gridEngine = ge;
@@ -686,10 +740,10 @@ describe('face_char', () => {
 
   test('prefers horizontal facing when dx > dy', () => {
     const scene = makeScene();
-    const npc   = makeChar('npc_rival', 'down', { x: 2, y: 5 });
-    scene.characters.set('npc_rival', npc);
+    const npc   = makeChar('rival', 'down', { x: 2, y: 5 });
+    scene.characters.set('rival', npc);
     const ge = makeGridEngine({
-      'npc_rival': { x: 2, y: 5 },
+      'rival': { x: 2, y: 5 },
       'player':    { x: 7, y: 5 },
     });
     scene.gridEngine = ge;
@@ -822,8 +876,8 @@ describe('camera_follow_player', () => {
 describe('camera_follow_npc', () => {
   test('calls startFollow on the resolved npc', () => {
     const scene = makeScene();
-    const npc   = makeChar('npc_guard');
-    scene.characters.set('npc_guard', npc);
+    const npc   = makeChar('guard');
+    scene.characters.set('guard', npc);
     new ScriptRunner(scene, [{ cmd: 'camera_follow_npc', name: 'guard' }]).run();
     expect(scene.cameras.main.startFollow).toHaveBeenCalledWith(npc, true, 1);
   });
@@ -939,5 +993,56 @@ describe('command sequencing', () => {
       },
     ]).run();
     expect(order).toEqual([true, false]);
+  });
+});
+
+describe('give_pokemon / give_starter: original trainer', () => {
+  const { giftOt } = jest.requireActual('./tid.js');
+  const added = () => store.commit.mock.calls.find(([type]) => type === 'party/ADD_POKEMON')?.[1];
+
+  beforeEach(() => {
+    store.state.game.trainerId = 12345;
+    store.state.game.secretId  = 54321;
+  });
+
+  test('a gift takes the OT of the NPC running the script, not the player\'s', () => {
+    new ScriptRunner(makeScene(), [{ cmd: 'give_pokemon', species: 'bulbasaur' }], { owner: 'bill' }).run();
+    expect(added().ot).toEqual(giftOt('bill'));
+    expect(added().ot).not.toEqual({ tid: 12345, sid: 54321 });
+  });
+
+  test('`from` names the gifter; the same gifter always gives the same OT', () => {
+    run({ cmd: 'give_pokemon', species: 'bulbasaur', from: 'Bill' });
+    expect(added().ot).toEqual(giftOt('bill'));
+    expect(giftOt('Bill')).toEqual(giftOt('bill'));
+    expect(giftOt('bill')).not.toEqual(giftOt('oak'));
+  });
+
+  test('without an owner the map is the gifter; `tid` / `sid` on the command win', () => {
+    run({ cmd: 'give_pokemon', species: 'bulbasaur' });
+    expect(added().ot).toEqual(giftOt('TestScene'));
+    store.commit.mockClear();
+    run({ cmd: 'give_pokemon', species: 'bulbasaur', tid: 7, sid: 8 });
+    expect(added().ot).toEqual({ tid: 7, sid: 8 });
+  });
+
+  test('the Tiled cmd-give_pokemon class: flat fields, a blank `from` falls back to the NPC', () => {
+    new ScriptRunner(makeScene(), [{
+      type: 'class', propertytype: 'cmd-give_pokemon',
+      value: { species: 'charmander', level: 7, nickname: 'Embers', shiny: true, from: '' },
+    }], { owner: 'bill' }).run();
+    expect(added()).toMatchObject({ natDexId: 4, level: 7, nickname: 'Embers', shiny: true, ot: giftOt('bill') });
+  });
+
+  test('child runners keep the owner', () => {
+    new ScriptRunner(makeScene(), [{ cmd: 'parallel', branches: [[{ cmd: 'give_pokemon', species: 'bulbasaur' }]] }],
+      { owner: 'bill' }).run();
+    expect(added().ot).toEqual(giftOt('bill'));
+  });
+
+  test('the starter is the player\'s own', () => {
+    setGameDef({ starterMon: [1, 4, 7] });
+    run({ cmd: 'give_starter', index: 2 });
+    expect(added()).toMatchObject({ natDexId: 4, ot: { tid: 12345, sid: 54321 } });
   });
 });

@@ -31,6 +31,8 @@ export default {
     this.game = new Game(config);
     this.game.config.debug     = this._loadStored('spriteworld_debug',     Debug);
     this.game.config.gameFlags = this._loadStored('spriteworld_gameflags', GameFlags);
+    // test.html (src/test-main.js) creates window.__sw for the Playwright tests (e2e/).
+    if (window.__sw) window.__sw.game = this.game;
 
     EventBus.on('current-scene-ready', (currentScene) => {
       this.$emit('current-active-scene', currentScene);
@@ -78,6 +80,7 @@ export default {
 
   unmounted() {
     if (this.game) {
+      if (window.__sw?.game === this.game) window.__sw.game = null;
       this.game.destroy(true);
       EventBus.off('current-scene-ready');
       EventBus.off('player-move-complete');

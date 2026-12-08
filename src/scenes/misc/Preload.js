@@ -4,7 +4,7 @@ import Tileset from '@Tileset';
 import Scenes from '@Scenes';
 import { WORLD_SCENES } from '@/worlds/registry.js';
 import Debug from '@Data/debug.js';
-import { loadGame } from '@Data/gameState.js';
+import { loadGame, savedStartParams } from '@Data/gameState.js';
 import store from '../../store/index.js';
 import { getStartScene } from '@Data/startScene.js';
 import { getGameDef } from '@Data/gameDef.js';
@@ -13,7 +13,6 @@ import { getStartFlags, clearStartFlags } from '@Data/startFlags.js';
 import { getStartDebug, clearStartDebug } from '@Data/startDebug.js';
 import { getStartPlayerLocation, clearStartPlayerLocation } from '@Data/startPlayerLocation.js';
 import { isTestMode } from '@Data/testMode.js';
-import { resolveItemId } from '@Data/itemDefs.js';
 import { initRng } from '@Utilities/rng.js';
 import { createInputManager, getInputManager } from '@Utilities';
 import { SHADER_ASSET_KEYS } from '@/asset-key.js';
@@ -27,6 +26,7 @@ import shader_fog_horizontal from '@Worlds/_base/shaders/fog_horizontal.png';
 import shader_sandstorm     from '@Worlds/_base/shaders/sandstorm.png';
 import shader_snow0         from '@Worlds/_base/shaders/snow0.png';
 import shader_snow1         from '@Worlds/_base/shaders/snow1.png';
+import { ITEM_IDS } from '@spriteworld/pokemon-data';
 
 export default class extends Phaser.Scene {
   constructor() {
@@ -238,13 +238,12 @@ export default class extends Phaser.Scene {
 
           const mon = store.state.party.list[store.state.party.list.length - 1];
           if (!mon) continue;
-          if (Math.random() < 1 / 8) mon.pokerus = 1;
+          // Stored shape (data StoredMon): Pokérus is {strain, days} (days 0 = cured), status a data STATUS value.
+          if (Math.random() < 1 / 8) mon.pokerus = { strain: 1, days: Math.random() < 0.5 ? 4 : 0 };
           if (Math.random() < 1 / 3) {
             const key = STATUS_KEYS[Math.floor(Math.random() * STATUS_KEYS.length)];
-            const turns = key === 'SLEEP' ? 1 + Math.floor(Math.random() * 3)
-                        : key === 'TOXIC' ? 1 + Math.floor(Math.random() * 4)
-                        : 1;
-            mon.status = { [key]: turns };
+            mon.status = key;
+            if (key === 'SLEEP') mon.statusTurns = 1 + Math.floor(Math.random() * 3);
           }
         }
       } else {
@@ -256,10 +255,9 @@ export default class extends Phaser.Scene {
     }
 
     if (this.game.config.gameFlags.has_bike) {
-      const bicycleId = resolveItemId('Bicycle');
-      const hasBicycle = bicycleId != null && store.state.bag.keyItems.some(e => e.id === bicycleId);
+      const hasBicycle = store.state.bag.keyItems.some(e => e.id === ITEM_IDS.BICYCLE);
       if (!hasBicycle) {
-        store.commit('bag/PICKUP', { name: 'Bicycle', qty: 1 });
+        store.commit('bag/PICKUP', { id: ITEM_IDS.BICYCLE, qty: 1 });
       }
     }
 
@@ -302,22 +300,16 @@ export default class extends Phaser.Scene {
     // Direct-launch paths: a test harness scene or a hydrated save slot
     // both bypass the title screen and drop you straight into the game.
     if (testScene || envLoadedSlot) {
-      const savedTile = testScene ? null : store.state.game.playerTile;
       // Test harness scenarios can pin the player to a specific tile via
-      // `setStartPlayerLocation` — takes precedence over save-slot tile and
-      // the map's default playerSpawn. Captured/cleared like startFlags.
+      // `setStartPlayerLocation` — takes precedence over the map's default
+      // playerSpawn. Captured/cleared like startFlags. A test scene sets its
+      // own variant; a save slot restores its tile and variant.
       const harnessLoc = testScene ? getStartPlayerLocation() : null;
       clearStartPlayerLocation();
-      const playerLocation = harnessLoc
-        ? { ...harnessLoc }
-        : (savedTile && (savedTile.x || savedTile.y))
-          ? { x: savedTile.x, y: savedTile.y, charLayer: savedTile.charLayer }
-          : {};
+      const startParams = testScene
+        ? { playerLocation: harnessLoc ? { ...harnessLoc } : {} }
+        : savedStartParams();
       const startScene = testScene || store.state.game.currentMap || getGameDef().overworldScene;
-      const startParams = { playerLocation };
-      // Restore the map variant that was active when the game was saved.
-      // Don't apply variant when launching a test scene — it sets its own.
-      if (!testScene && store.state.game.mapVariant) startParams.variant = store.state.game.mapVariant;
       this.scene.start(startScene, startParams);
 
       if (this.game.config.debug.time) {

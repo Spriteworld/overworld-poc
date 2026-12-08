@@ -1,12 +1,16 @@
 import MovableSprite from '@Objects/characters/MovableSprite';
 import { Tile } from '@Objects';
-import gidMap from '@Tileset/interactables/gen3_to_interactables.json';
+import { INTERACTABLES_REGISTRY, interactablesKeyFor } from '@/worlds/registry.js';
 
 export default class BaseItem extends MovableSprite {
   constructor(config) {
-    const gen3Gid  = config.tileId + 1;
+    // The scene's world interactables tileset (set by GameMap.preloadMap).
+    const key       = config.scene?.interactablesKey ?? interactablesKeyFor();
+    if (!key) console.warn('[BaseItem] no interactables tileset registered — load a world first');
+    const gidMap    = INTERACTABLES_REGISTRY[key] ?? {};
+    const gen3Gid   = config.tileId + 1;
     const commonGid = gidMap[gen3Gid];
-    config.texture = 'interactables';
+    config.texture = key;
     config.frame   = commonGid != null ? commonGid - 1 : config.tileId;
     super(config);
     

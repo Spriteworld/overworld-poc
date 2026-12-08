@@ -712,9 +712,9 @@
                 },
                 {
                     "name": "comparison",
-                    "propertyType": "compare-op",
+                    "propertyType": "var-compare-op",
                     "type": "string",
-                    "value": "lt"
+                    "value": "eq"
                 },
                 {
                     "name": "else",
@@ -876,6 +876,16 @@
                     "value": "move_npc"
                 },
                 {
+                    "name": "noclip",
+                    "type": "bool",
+                    "value": false
+                },
+                {
+                    "name": "speed",
+                    "type": "int",
+                    "value": 0
+                },
+                {
                     "name": "x",
                     "type": "int",
                     "value": 0
@@ -907,6 +917,16 @@
                     "propertyType": "command-list",
                     "type": "string",
                     "value": "move_player"
+                },
+                {
+                    "name": "noclip",
+                    "type": "bool",
+                    "value": false
+                },
+                {
+                    "name": "speed",
+                    "type": "int",
+                    "value": 0
                 },
                 {
                     "name": "x",
@@ -1140,6 +1160,11 @@
                     "type": "class",
                     "value": {
                     }
+                },
+                {
+                    "name": "values_var",
+                    "type": "string",
+                    "value": ""
                 }
             ],
             "name": "cmd-random_var",
@@ -1328,6 +1353,13 @@
                     "name": "name",
                     "type": "string",
                     "value": ""
+                },
+                {
+                    "name": "player_override",
+                    "propertyType": "player-override",
+                    "type": "class",
+                    "value": {
+                    }
                 },
                 {
                     "name": "post_defeat_text",
@@ -1535,10 +1567,20 @@
                     "value": "walk_to_char"
                 },
                 {
+                    "name": "noclip",
+                    "type": "bool",
+                    "value": false
+                },
+                {
                     "name": "side",
                     "propertyType": "facing-direction",
                     "type": "string",
                     "value": "down"
+                },
+                {
+                    "name": "speed",
+                    "type": "int",
+                    "value": 0
                 }
             ],
             "name": "cmd-walk_to_char",
@@ -1577,6 +1619,11 @@
                     "name": "target",
                     "type": "string",
                     "value": "player"
+                },
+                {
+                    "name": "variant",
+                    "type": "string",
+                    "value": ""
                 },
                 {
                     "name": "x",
@@ -1656,6 +1703,11 @@
                 },
                 {
                     "name": "map",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "variant",
                     "type": "string",
                     "value": ""
                 },
@@ -1753,6 +1805,7 @@
                 "move_player",
                 "move_to_box",
                 "movement_behavior",
+                "open_shop",
                 "parallel",
                 "play_sound",
                 "random_var",
@@ -1795,6 +1848,24 @@
                 "in",
                 "neq",
                 "nin"
+            ],
+            "valuesAsFlags": false
+        },
+        {
+            "id": 104,
+            "name": "var-compare-op",
+            "storageType": "string",
+            "type": "enum",
+            "values": [
+                "lt",
+                "lte",
+                "eq",
+                "gte",
+                "gt",
+                "in",
+                "neq",
+                "nin",
+                "var"
             ],
             "valuesAsFlags": false
         },
@@ -1882,6 +1953,12 @@
             "drawFill": true,
             "id": 59,
             "members": [
+                {
+                    "name": "cave",
+                    "type": "list",
+                    "value": [
+                    ]
+                },
                 {
                     "name": "good-rod",
                     "type": "list",
@@ -2159,6 +2236,11 @@
                     "type": "list",
                     "value": [
                     ]
+                },
+                {
+                    "name": "isCave",
+                    "type": "bool",
+                    "value": false
                 },
                 {
                     "name": "ow-encounter-rate",
@@ -2544,6 +2626,11 @@
                     "value": 600
                 },
                 {
+                    "name": "spin-directions",
+                    "type": "string",
+                    "value": ""
+                },
+                {
                     "name": "text-defeated",
                     "type": "string",
                     "value": ""
@@ -2555,6 +2642,26 @@
                 },
                 {
                     "name": "text-mid-fight",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "text-battle-start",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "text-first-down",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "text-last-switch-in",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "text-last-low-hp",
                     "type": "string",
                     "value": ""
                 },
@@ -3282,6 +3389,29 @@
             "type": "class",
             "useAs": [
                 "object"
+            ]
+        },
+        {
+            "color": "#ff40c080",
+            "drawFill": true,
+            "id": 103,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "open_shop"
+                },
+                {
+                    "name": "items",
+                    "type": "string",
+                    "value": ""
+                }
+            ],
+            "name": "cmd-open_shop",
+            "type": "class",
+            "useAs": [
+                "property"
             ]
         }
     ]

@@ -1,39 +1,38 @@
 import {
-  GEN_1_EVOLUTIONS, GEN_2_EVOLUTIONS, GEN_3_EVOLUTIONS,
   EVOLUTION_METHOD, EXPERIENCE_TABLES, GROWTH,
-  FRLG_LEARNSETS, Moves,
+  getEvolutions, getLevelUpMoves, holdEffectOf,
 } from '@spriteworld/pokemon-data';
 import { getGameDef } from '../gameDef.js';
+import { getDex, gameRules } from '../dex.js';
+import { gameGeneration, newMoveSlot, sameMove } from '@Utilities/monInfo.js';
 
-// Merged evolution table (same as applyExperienceGains.js in battle).
-const ALL_EVOLUTIONS = {};
-for (const src of [GEN_1_EVOLUTIONS, GEN_2_EVOLUTIONS, GEN_3_EVOLUTIONS]) {
-  for (const [id, evos] of Object.entries(src)) {
-    const key = Number(id);
-    ALL_EVOLUTIONS[key] = ALL_EVOLUTIONS[key] ? [...ALL_EVOLUTIONS[key], ...evos] : [...evos];
-  }
-}
+const LEVEL_METHODS = [EVOLUTION_METHOD.LEVEL, EVOLUTION_METHOD.LEVEL_MALE, EVOLUTION_METHOD.LEVEL_FEMALE];
 
-let _movePpCache = null;
-function getMoveByName(name) {
-  if (!_movePpCache) {
-    _movePpCache = {};
-    for (const m of Moves.getMovesByGameId(getGameDef().game)) {
-      _movePpCache[m.name] = m;
-    }
-  }
-  return _movePpCache[name];
+/** The EXP table for a species' growth rate (Medium Fast when unknown). */
+function expTable(species) {
+  let growth = null;
+  try { growth = getDex().getPokemonById(species)?.growth ?? null; } catch { /* unknown */ }
+  return EXPERIENCE_TABLES[growth] ?? EXPERIENCE_TABLES[GROWTH.MEDIUM_FAST];
 }
 
 /**
- * Compute the effect of using a Rare Candy on a plain party pokemon object.
- * Does NOT mutate the pokemon — returns what to apply via Vuex mutation.
+ * Compute the effect of using a Rare Candy on a stored party Pokémon (data `StoredMon`).
+ * Does NOT mutate the Pokémon: returns what to apply via the `party/APPLY_RARE_CANDY` mutation.
  *
- * @param {{ species: number, level: number, exp?: number, moves: Array, heldItem?: object }} pokemon
+ * Evolutions and level-up moves follow the world's dex (gameDef `dex`, src/data/dex.js). With a free slot the move is learned
+ * (`newMoves`, stored move slots with full PP); with four moves it waits in `pendingMovesToLearn` (move ids).
+ * A held Everstone stops the evolution.
+ *
+ * @param {{ species: number, level: number, exp?: number, moves: Array, item?: string|null }} pokemon
+ * @param {number|object} [generation] - defaults to the world's rules (generation, features and dex); a
+ *   generation number other than the world's uses the plain data for that generation
  * @returns {{ success: boolean, message: string, newLevel: number, newExp: number,
  *             readyToEvolve: number|null, newMoves: Array, pendingMovesToLearn: Array }}
  */
-export function applyRareCandy(pokemon) {
+export function applyRareCandy(pokemon, generation = gameRules()) {
+  // The world's dex rides on the rules object; a bare number is the world's generation or plain data.
+  if (typeof generation !== 'object') generation = generation === gameGeneration() ? gameRules() : generation;
+  const gen = generation?.gen ?? generation;
   const currentLevel = pokemon.level ?? 1;
   const maxLevel     = getGameDef().maxLevel ?? 100;
 
@@ -50,36 +49,26 @@ export function applyRareCandy(pokemon) {
   }
 
   const newLevel = currentLevel + 1;
-  const table    = EXPERIENCE_TABLES[GROWTH.MEDIUM_FAST];
-  const newExp   = table[newLevel - 1] ?? 0;
+  const newExp   = expTable(pokemon.species)[newLevel - 1] ?? 0;
 
-  // Check for a level-based evolution.
+  // Level-based evolution, unless an Everstone is held.
   const dexId = pokemon.species;
-  const evos  = dexId != null ? (ALL_EVOLUTIONS[dexId] ?? []) : [];
-  const evo   = evos.find(e =>
-    (e.method === EVOLUTION_METHOD.LEVEL ||
-     e.method === EVOLUTION_METHOD.LEVEL_MALE ||
-     e.method === EVOLUTION_METHOD.LEVEL_FEMALE) &&
-    e.value <= newLevel
-  );
-  const readyToEvolve = (evo && !pokemon.heldItem?.preventsEvolution) ? evo.target : null;
+  const evos  = dexId != null ? getEvolutions(dexId, generation) : [];
+  const evo   = evos.find(e => LEVEL_METHODS.includes(e.method) && e.value <= newLevel);
+  const blocked = holdEffectOf(pokemon.item, gen) === 'PREVENT_EVOLVE';
+  const readyToEvolve = evo && !blocked ? evo.target : null;
 
-  // Check for level-up moves.
-  const learnset        = dexId != null ? (FRLG_LEARNSETS[dexId] ?? []) : [];
-  const movesAtLvl      = learnset.filter(([lvl]) => lvl === newLevel);
-  const existingMoves   = pokemon.moves ?? [];
+  // Level-up moves.
+  const existingMoves       = pokemon.moves ?? [];
   const newMoves            = [];
-  const pendingMovesToLearn  = [];
+  const pendingMovesToLearn = [];
 
-  for (const [, moveName] of movesAtLvl) {
-    if (existingMoves.some(m => m.name === moveName)) continue;
-    const moveData = getMoveByName(moveName);
-    const pp       = moveData?.pp ?? 20;
-
+  for (const moveId of dexId != null ? getLevelUpMoves(dexId, newLevel, generation) : []) {
+    if (existingMoves.some(m => sameMove(m, moveId, gen))) continue;
     if (existingMoves.length + newMoves.length < 4) {
-      newMoves.push({ name: moveName, pp: { max: pp, current: pp } });
+      newMoves.push(newMoveSlot(moveId, gen));
     } else {
-      pendingMovesToLearn.push({ name: moveName, pp });
+      pendingMovesToLearn.push(moveId);
     }
   }
 

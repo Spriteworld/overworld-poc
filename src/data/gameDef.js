@@ -7,6 +7,9 @@ import { GAMES } from '@spriteworld/pokemon-data';
  * @property {string}                name             - Human-readable display name.
  * @property {string}                overworldScene   - Phaser scene key launched when no save is present.
  * @property {string}                game             - Pokémon-data game id (one of the `GAMES` constants). Drives movedex, pokedex, and move pool lookups.
+ * @property {object}                [dex]            - The world's dex (data DexSpec; worlds/<world>/pokedex.js): its species,
+ *   Pokédex order and changes to species data, evolutions and level-up learnsets. Read through src/data/dex.js
+ *   (getDex, dexSpec, gameRules); see docs/gameDef.md and data/docs/Dex.md.
  * @property {'gen_1'|'gen_2'|'gen_3'|[number,number]|number[]} availablePokemon
  *   Species pool used for wild encounters and random learnset fallbacks.
  *   String shorthands map to nat_dex_id ranges; a two-element array is an
@@ -36,6 +39,9 @@ import { GAMES } from '@spriteworld/pokemon-data';
  * @property {number[]}               [starterMon]
  *   Ordered list of nat_dex_ids offered as starter Pokémon (e.g. in Oak's lab).
  *   Index 0/1/2 maps to pokeball1/2/3. Referenced via the `give_starter` script command.
+ * @property {{id: string, qty?: number}[]} [startPcItems]
+ *   Items put in the PC's item storage when a new game starts (FRLG: one Potion). `id` is an item id or display
+ *   name the world's items resolve (ITEM_IDS, e.g. 'potion'); `qty` defaults to 1. `[]` starts the PC empty.
  * @property {'vanilla'|'random'}    entranceRandomizer
  *   'vanilla' — warps go to their authored destinations.
  *   'random'  — warp destinations are shuffled using a seeded RNG so the
@@ -47,10 +53,13 @@ import { GAMES } from '@spriteworld/pokemon-data';
  * @property {boolean}               infiniteTMs
  *   When true, teaching a TM does not consume it from the bag (Gen 5+ behavior).
  *   When false, TMs are single-use (Gen 1–4 behavior).
- * @property {boolean}               catchingGivesExp
- *   When true, successfully catching a wild Pokémon awards the active battler
- *   experience as if it had been defeated (Gen 6+ behavior).
- *   When false, no exp is awarded for a capture (Gen 1–5 behavior).
+ * @property {Object.<string, boolean|number|string>} [battleFeatures]
+ *   battle-pr battle features: single battle rules changed without changing the
+ *   generation, e.g. `{ physicalSpecialSplit: true, typeChart: 'modern',
+ *   useModernCritMultiplier: true }`. Unset ones follow the generation. Passed as the
+ *   battle config's `features` (battle-pr docs/BattleFeatures.md).
+ *   `catchExp` (catching awards the active battler EXP, Gen 6+) also drives the
+ *   current battle engine; it replaces the old `catchingGivesExp` field.
  * @property {boolean}               maxIvs
  *   When true, every newly generated Pokémon (wild, trainer, starter, gift)
  *   is rolled with 31s across all IV slots. Does not retroactively update
@@ -66,6 +75,11 @@ import { GAMES } from '@spriteworld/pokemon-data';
  * @property {number}                maxLevel
  *   Maximum Pokémon level. Rare Candy use, EXP gains, and level-up checks
  *   all stop at this cap. Default: 100.
+ * @property {Object.<string, {label: string, gender: string}>} [playerSprites]
+ *   Player characters selectable in Options → Character, keyed by sprite
+ *   texture key, in cycle order. `label` is shown in the menu; `gender`
+ *   ('male' | 'female') is exposed to scripts as the derived `player_gender`
+ *   flag for gendered dialogue. Sprites missing from this map count as 'male'.
  */
 
 let _active = null;
@@ -86,10 +100,58 @@ export function getGameDef() { return _active ?? getDefaultDef(); }
 
 /**
  * Replaces the active game definition.  Merges over the default kanto preset
- * so partial overrides are safe.
+ * so partial overrides are safe; `battleFeatures` is merged key by key.
+ * A legacy `catchingGivesExp` (older saves) becomes `battleFeatures.catchExp`.
  * @param {object} def
  */
-export function setGameDef(def) { _active = { ...getDefaultDef(), ...def }; }
+export function setGameDef(def = {}) {
+  const base = getDefaultDef();
+  const { catchingGivesExp, ...rest } = def;
+  const features = { ...(base.battleFeatures ?? {}), ...(rest.battleFeatures ?? {}) };
+  if (catchingGivesExp !== undefined && rest.battleFeatures?.catchExp == null) features.catchExp = !!catchingGivesExp;
+  _active = { ...base, ...rest, battleFeatures: features };
+}
+
+/**
+ * The battle features for a battle-pr battle config (`features`): the def's
+ * `battleFeatures`.
+ * @param {object} [def] - Defaults to the active definition.
+ * @returns {Object.<string, boolean|number|string>}
+ */
+export function battleFeatures(def = getGameDef()) {
+  return { ...(def.battleFeatures ?? {}) };
+}
+
+/**
+ * The new-game PC items (`startPcItems`) as `{ id, qty }` with `qty` ≥ 1; entries without an id are dropped.
+ * @param {object} [def] - Defaults to the active definition.
+ * @returns {{id: string, qty: number}[]}
+ */
+export function startPcItems(def = getGameDef()) {
+  return (def.startPcItems ?? [])
+    .filter(e => e?.id)
+    .map(({ id, qty }) => ({ id, qty: Math.max(1, Math.floor(qty ?? 1)) }));
+}
+
+/**
+ * The player characters the definition offers (`playerSprites`).
+ * @param {object} [def] - Defaults to the active definition.
+ * @returns {Object.<string, {label: string, gender: string}>}
+ */
+export function playerSprites(def = getGameDef()) {
+  return def.playerSprites ?? {};
+}
+
+/**
+ * The gender of a player sprite per the definition's `playerSprites`.
+ * Unknown sprites default to 'male'.
+ * @param {string} sprite - Player sprite texture key.
+ * @param {object} [def]  - Defaults to the active definition.
+ * @returns {string}
+ */
+export function playerGender(sprite, def = getGameDef()) {
+  return playerSprites(def)[sprite]?.gender ?? 'male';
+}
 
 /**
  * Filters a full species array to only those allowed by the definition's

@@ -80,10 +80,10 @@ export default class ShopMenu {
 
     const money = store.state.game.money;
     if (money < price) {
-      this._scene.game.events.emit('textbox-changedata', "You don't have enough money.");
       this._scene.game.events.once('textbox-ready', () => {
         this._scene.game.events.emit('textbox-intercept');
       });
+      this._scene.game.events.emit('textbox-changedata', "You don't have enough money.");
       return;
     }
 
@@ -119,7 +119,6 @@ export default class ShopMenu {
   _confirmPurchase(itemId, qty, totalCost) {
     this._phase = 'confirm';
     const text = `That will be ¥${totalCost.toLocaleString()}. OK?`;
-    this._scene.game.events.emit('textbox-changedata', text);
     this._scene.game.events.once('textbox-ready', () => {
       this._scene.game.events.emit('textbox-intercept');
       this._choicePrompt = new ChoicePrompt(this._scene, ['YES', 'NO'], (idx) => {
@@ -132,6 +131,7 @@ export default class ShopMenu {
         }
       });
     });
+    this._scene.game.events.emit('textbox-changedata', text);
   }
 
   _executePurchase(itemId, qty, totalCost) {
@@ -140,7 +140,6 @@ export default class ShopMenu {
     this._phase = 'browse';
     this._rebuild();
 
-    this._scene.game.events.emit('textbox-changedata', `Here you are!\nThank you!`);
     this._scene.game.events.once('textbox-ready', () => {
       this._scene.game.events.emit('textbox-intercept');
       const im = getInputManager();
@@ -152,6 +151,7 @@ export default class ShopMenu {
       im?.on(Action.CONFIRM, resume);
       im?.on(Action.CANCEL, resume);
     });
+    this._scene.game.events.emit('textbox-changedata', `Here you are!\nThank you!`);
   }
 
   // ─── Rendering ──────────────────────────────────────────────────────────────
@@ -249,18 +249,18 @@ export default class ShopMenu {
 
   _showDescription() {
     if (this._cursor >= this._items.length) {
-      this._scene.game.events.emit('textbox-changedata', 'Quit shopping.');
       this._scene.game.events.once('textbox-ready', () => {
         this._scene.game.events.emit('textbox-intercept');
       });
+      this._scene.game.events.emit('textbox-changedata', 'Quit shopping.');
       return;
     }
     const itemId = this._items[this._cursor];
     const desc   = getItemDescription(itemId);
-    this._scene.game.events.emit('textbox-changedata', desc || 'No description.');
     this._scene.game.events.once('textbox-ready', () => {
       this._scene.game.events.emit('textbox-intercept');
     });
+    this._scene.game.events.emit('textbox-changedata', desc || 'No description.');
   }
 
   _getOwnedQty(itemId) {

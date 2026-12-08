@@ -1,11 +1,12 @@
 import store from '../../store/index.js';
 import { gameState } from '@Data/gameState.js';
 import { getGameDef } from '@Data/gameDef.js';
-import { resolveItemId } from '@Data/itemDefs.js';
 import {
   SX, SY, SW, SH,
-  TEXT_STYLE_BOLD, TEXT_STYLE_BODY, TEXT_STYLE_HINT,
+  TEXT_STYLE_BOLD, TEXT_STYLE_BODY, TEXT_STYLE_HINT, UI_COLORS,
 } from './layout.js';
+import { kitMenu } from './kit.js';
+import { isPartyItem } from './BagTeamPickScreen.js';
 
 const TABS = [
   { label: 'Items',     key: 'items'     },
@@ -15,11 +16,8 @@ const TABS = [
   { label: 'Key Items', key: 'keyItems'  },
 ];
 
-let _overworldUsable;
-function isOverworldUsable(id) {
-  if (!_overworldUsable) _overworldUsable = new Set([resolveItemId('Rare Candy')]);
-  return _overworldUsable.has(id);
-}
+/** Items the bag can use on a party Pokémon (Rare Candy, vitamins, PP Up / PP Max): see BagTeamPickScreen. */
+const isOverworldUsable = isPartyItem;
 
 /** Submenu options shown when selecting a key item. */
 const KEY_ITEM_OPTIONS = ['Use', 'Register', 'Cancel'];
@@ -28,7 +26,8 @@ const TAB_W    = Math.floor(SW / TABS.length);
 const TAB_Y    = SY + 16;
 const LIST_Y   = SY + 54;
 const ROW_H    = 22;
-const MAX_ROWS = Math.floor((SH - LIST_Y - 28) / ROW_H);
+const LIST_PAD = 12; // authored px between the list window's edge and its rows
+const MAX_ROWS = Math.floor((SH - LIST_Y - 48 - LIST_PAD * 2) / ROW_H);
 
 export default class BagScreen {
   constructor(menu) {
@@ -64,11 +63,11 @@ export default class BagScreen {
     TABS.forEach(({ label }, i) => {
       const cx     = SX + i * TAB_W + TAB_W / 2;
       const active = i === this._tabIndex;
-      const style  = active ? TEXT_STYLE_BOLD : { ...TEXT_STYLE_BODY, color: '#888888' };
+      const style  = active ? TEXT_STYLE_BOLD : { ...TEXT_STYLE_BODY, color: UI_COLORS.dim };
       reg(scene.add.text(cx, TAB_Y, label, style)).setOrigin(0.5, 0);
       if (active) {
         const ul = scene.add.graphics();
-        ul.lineStyle(2, 0x181818);
+        ul.lineStyle(2, UI_COLORS.line);
         ul.lineBetween(cx - 28, TAB_Y + 18, cx + 28, TAB_Y + 18);
         reg(ul);
       }
@@ -76,45 +75,43 @@ export default class BagScreen {
 
     // Separator
     const sep = scene.add.graphics();
-    sep.lineStyle(1, 0xaaaaaa);
+    sep.lineStyle(1, UI_COLORS.rule);
     sep.lineBetween(SX + 8, LIST_Y - 6, SX + SW - 8, LIST_Y - 6);
     reg(sep);
 
-    // Item rows
+    // Item rows: a kit Menu showing the visible slice (the screen scrolls, so
+    // the scroll position survives rebuilds).
     const visible = entries.slice(this._scrollTop, this._scrollTop + MAX_ROWS);
     if (visible.length === 0) {
       reg(scene.add.text(SX + 16, LIST_Y, 'Nothing here.', TEXT_STYLE_BODY));
     } else {
-      visible.forEach((entry, i) => {
-        const absIdx   = this._scrollTop + i;
-        const isCursor = absIdx === this._cursor;
-        const prefix   = isCursor ? '▶ ' : '  ';
-        const isReg    = isKeyTab && entry.id === registered;
-        const suffix   = isReg ? ' ★' : '';
-
-        let line;
-        if (isKeyTab) {
-          line = `${prefix}${(entry.label ?? 'Item') + suffix}`;
-        } else {
-          const usable   = isOverworldUsable(entry.id);
-          const color    = usable ? '#181818' : '#666666';
-          const style    = { ...TEXT_STYLE_BODY, color };
-          const hideQty  = key === 'tms' && getGameDef().infiniteTMs;
-          const qtySuffix = hideQty ? '' : `  x${entry.quantity ?? 1}`;
-          line = `${prefix}${String(entry.label ?? 'Item').padEnd(16)}${qtySuffix}`;
-          reg(scene.add.text(SX + 16, LIST_Y + i * ROW_H, line, style));
-          return;
-        }
-        reg(scene.add.text(SX + 16, LIST_Y + i * ROW_H, line, TEXT_STYLE_BODY));
+      const hideQty = key === 'tms' && getGameDef().infiniteTMs;
+      const items = visible.map((entry) => {
+        const label = entry.label ?? 'Item';
+        if (isKeyTab) return { label: label + (entry.id === registered ? ' ★' : ''), value: entry.id };
+        return {
+          label,
+          value: entry.id,
+          // Dim what can't be used from the overworld.
+          disabled: !isOverworldUsable(entry.id),
+          detail: hideQty ? undefined : `x${entry.quantity ?? 1}`,
+        };
       });
+      reg(kitMenu(scene, SX + 8, LIST_Y, SW - 16, MAX_ROWS * ROW_H + LIST_PAD * 2, {
+        theme: this.menu.theme,
+        items,
+        index: this._cursor - this._scrollTop,
+        rowHeight: ROW_H,
+        rows: MAX_ROWS,
+      }));
     }
 
     // Scroll arrows
     if (this._scrollTop > 0) {
-      reg(scene.add.text(SX + SW - 24, LIST_Y, '▲', TEXT_STYLE_HINT));
+      reg(scene.add.text(SX + SW - 30, LIST_Y + 4, '▲', TEXT_STYLE_HINT));
     }
     if (this._scrollTop + MAX_ROWS < entries.length) {
-      reg(scene.add.text(SX + SW - 24, SY + SH - 44, '▼', TEXT_STYLE_HINT));
+      reg(scene.add.text(SX + SW - 30, LIST_Y + MAX_ROWS * ROW_H + LIST_PAD * 2 - 22, '▼', TEXT_STYLE_HINT));
     }
 
     // Hint bar
@@ -132,23 +129,16 @@ export default class BagScreen {
   }
 
   _buildSubMenu(reg, scene) {
-    const MX = SX + SW - 110;
-    const MY = LIST_Y + this._cursor * ROW_H - this._scrollTop * ROW_H;
-    const MW = 100;
-    const MH = KEY_ITEM_OPTIONS.length * ROW_H + 12;
-
-    const bg = scene.add.graphics();
-    bg.fillStyle(0xf8f8e8, 1);
-    bg.lineStyle(2, 0x181818);
-    bg.fillRect(MX, MY, MW, MH);
-    bg.strokeRect(MX, MY, MW, MH);
-    reg(bg);
-
-    KEY_ITEM_OPTIONS.forEach((label, i) => {
-      const isCursor = i === this._subCursor;
-      const text = `${isCursor ? '▶ ' : '  '}${label}`;
-      reg(scene.add.text(MX + 8, MY + 6 + i * ROW_H, text, TEXT_STYLE_BODY));
-    });
+    const MW = 120;
+    const MH = KEY_ITEM_OPTIONS.length * ROW_H + LIST_PAD * 2;
+    const MX = SX + SW - MW - 16;
+    const MY = Math.min(LIST_Y + (this._cursor - this._scrollTop) * ROW_H, SY + SH - MH - 40);
+    reg(kitMenu(scene, MX, MY, MW, MH, {
+      theme: this.menu.theme,
+      items: KEY_ITEM_OPTIONS.map(label => ({ label })),
+      index: this._subCursor,
+      rowHeight: ROW_H,
+    }));
   }
 
   /** Switch to an adjacent tab (delta = ±1). */

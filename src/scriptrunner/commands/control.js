@@ -36,7 +36,7 @@ export default {
 
     for (const branch of branches) {
       const cmds = Array.isArray(branch) ? branch : [];
-      new Runner(runner._scene, [...cmds], { child: true }).run(onBranchDone);
+      new Runner(runner._scene, [...cmds], { child: true, owner: runner._owner }).run(onBranchDone);
     }
   },
 

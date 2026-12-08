@@ -3,14 +3,19 @@ import { textBox, toast, EventBus, createInputManager, getInputManager, Action }
 import { playBattleStartTransition } from '@Utilities/battleTransition.js';
 import ChoicePrompt from '@Utilities/ChoicePrompt.js';
 import ShopMenu from '@Utilities/ShopMenu.js';
+import PcMenu from '@Utilities/PcMenu.js';
 import { PauseMenu } from '@Objects';
 import { gameState, saveGame } from '@Data/gameState.js';
 import store from '../../store/index.js';
 import { resolveItemId, isKeyItem } from '../../data/itemDefs.js';
-import { Pokedex, GENDERS, getSpeciesDisplayName } from '@spriteworld/pokemon-data';
-import { getGameDef } from '@Data/gameDef.js';
+import { GENDERS, getSpeciesDisplayName, ITEM_IDS } from '@spriteworld/pokemon-data';
 import { getStartPauseScreen, clearStartPauseScreen } from '@Data/startPauseScreen.js';
 import { multiplayerClient } from '@/multiplayer/Client.js';
+import { SCENE_KEY, EVOLUTION_SCENE_KEY } from '@spriteworld/battle';
+import { applyBattleResult } from '../../battle/applyBattleResult.js';
+import { ASSETS_BASE } from '../../battle/assetsBase.js';
+import { moveName, monIsShiny } from '@Utilities/monInfo.js';
+import { getDex } from '@Data/dex.js';
 
 export default class extends Phaser.Scene {
   constructor() {
@@ -75,10 +80,10 @@ export default class extends Phaser.Scene {
     this.scale.on('resize', () => this._updateUILayout());
     // Live-apply user UI-scale changes from Options without needing a reload.
     this.game.events.on('ui-scale-change', this._onUiScaleChange, this);
-    this.game.events.on('window-style-change', this._onWindowStyleChange, this);
+    this.game.events.on('window-theme-change', this._onWindowThemeChange, this);
     this.events.once('shutdown', () => {
       this.game.events.off('ui-scale-change', this._onUiScaleChange, this);
-      this.game.events.off('window-style-change', this._onWindowStyleChange, this);
+      this.game.events.off('window-theme-change', this._onWindowThemeChange, this);
       // Remove every listener registered via _onGameEvent so a re-created
       // OverworldUI (e.g. F1 → title → New Game) doesn't have stale closures
       // calling setText on a destroyed Toast/Text.
@@ -148,19 +153,16 @@ export default class extends Phaser.Scene {
     this._updateUILayout();
   }
 
-  _onWindowStyleChange() {
-    this.pauseMenu.refreshWindowStyle();
-    this.textbox.setWindowStyle(store.state.game.windowStyle);
+  /** Options → Window Theme changed: re-skin the menu and the textbox. */
+  _onWindowThemeChange() {
+    this.pauseMenu.refreshTheme();
+    this.textbox.setTheme();
   }
 
   /** Open the pause menu and transition directly to a named sub-screen. */
   _openPauseMenuAt(name) {
     this.pauseMenu.open();
-    // team-detail needs a preselected slot; default to the first party member.
-    if (name === 'team-detail') {
-      this.pauseMenu.teamScreen.subMenuSlot = 0;
-    }
-    this.pauseMenu.showSubScreen(name);
+    this.pauseMenu.showSubScreen(name); // team-detail: the first Pokémon's summary (showSubScreen resets the cursor)
   }
 
   /** Clean up the textbox and pause menu when the scene is destroyed. */
@@ -270,13 +272,23 @@ export default class extends Phaser.Scene {
       });
     });
 
+    // A PC object (computer interactable): run the PC menus (src/utilities/PcMenu.js) with input blocked.
     this._onGameEvent('computer-open', ({ type }) => {
-      EventBus.emit('player-move-disable');
-      this.game.events.emit('computer-ui-open', { type });
+      if (this._pcMenu) return;
+      if (this.pauseMenu.visible) this.pauseMenu.close();
+      this.registry.set('player_input', false);
+      this._pcMenu = new PcMenu(this, {
+        type,
+        onClose: () => {
+          this._pcMenu = null;
+          this.registry.set('player_input', true);
+          EventBus.emit('player-move-enable');
+          this.game.events.emit('computer-close', { type });
+        },
+      });
     });
 
     this._onGameEvent('battle-start', (data) => {
-      console.log('[OverworldUI] battle-start received, launching BattleScene2 with data=', data);
       const mapName = this.registry.get('map');
       // Close menu if somehow open when battle fires
       if (this.pauseMenu.visible) {
@@ -284,29 +296,27 @@ export default class extends Phaser.Scene {
       }
       this.registry.set('player_input', false);
 
-      const mapScene  = this.scene.get(mapName);
-      const isTrainer = data?.enemy?.isTrainer === true;
-      console.log('[OverworldUI] battle-start: isTrainer=', isTrainer, 'enemy=', data?.enemy);
+      const mapScene = this.scene.get(mapName);
+      const meta     = data?.meta ?? {};
 
       // Drive a shader-based transition on the map's camera. Wild battles get
       // a fade-to-black; trainer battles get the Gen 3 closing-bars wipe.
       // The post pipeline is detached before onMidpoint fires so the map can
       // sleep cleanly without leaving FX on the camera for the next wake.
       playBattleStartTransition(mapScene, {
-        isTrainer,
+        isTrainer: meta.isTrainer === true,
         onMidpoint: () => {
-          // Hold a black overlay over the hand-off so the BattleScene2 init
-          // frame doesn't flash through. Switched from white (the old
-          // 3-flash effect) to black to match the shader fade endpoint.
+          // Hold a black overlay over the hand-off so the battle scene's first
+          // frame doesn't flash through.
           this.transitionRect.setFillStyle(0x000000);
           this.transitionRect.setAlpha(1);
           this.scene.sleep(mapName);
-          this.scene.launch('BattleScene2', data);
+          // The payload is BattleScene's launch data (src/battle/toBattleConfig.js);
+          // it ignores `meta`.
+          this.scene.launch(SCENE_KEY, data);
 
-          // The black overlay (alpha 1) hides everything while BattleScene2
-          // initialises on the next frame. Bring OverworldUI back on top now
-          // so the overlay stays visible, then fade it out. The 100ms delay
-          // gives BattleScene2 enough time to start before it becomes visible.
+          // Bring OverworldUI back on top so the overlay stays visible while
+          // the battle scene starts, then fade it out.
           this.scene.bringToTop('OverworldUI');
           this.tweens.add({
             targets: this.transitionRect,
@@ -315,132 +325,10 @@ export default class extends Phaser.Scene {
             delay: 100,
           });
 
-          this.game.events.once('battle-complete', ({ result, prizeMoney, tutorial } = {}) => {
-            const battleScene = this.scene.get('BattleScene2');
-            // Tutorial battles run on a stand-in trainer + synthetic inventory.
-            // Skip every mutation that would touch the real save — party sync,
-            // bag sync, prize money, and any future caught-flow side-effects.
-            // NOTE: when the caught-flow is wired up, commit party/ADD_POKEMON
-            // with `tid: store.state.game.trainerId` so the mon is stamped
-            // with the player as its original trainer.
-            const isTutorial = tutorial === true || battleScene?.tutorial === true;
-
-            if (!isTutorial && prizeMoney > 0) { store.commit('game/ADD_MONEY', prizeMoney); }
-            const pokemon = battleScene?.config?.player?.team?.pokemon;
-            if (!isTutorial && pokemon) {
-              const team = pokemon.map(p => ({
-                pid:                 p.pid,
-                species:             p.pokemon?.nat_dex_id ?? null,
-                currentHp:           p.currentHp,
-                exp:                 p.exp ?? null,
-                level:               p.level,
-                readyToEvolve:       p.readyToEvolve       ?? null,
-                pendingMovesToLearn: p.pendingMovesToLearn  ?? [],
-                moves:               p.moves.map(m => ({ name: m.name, pp: { max: m.pp.max, current: m.pp.current } })),
-              }));
-              store.commit('party/SYNC_AFTER_BATTLE', team);
-            }
-            const battleItems = battleScene?.config?.player?.inventory?.items;
-            if (!isTutorial && battleItems?.length) {
-              store.commit('bag/SYNC_AFTER_BATTLE', battleItems);
-            }
-
-            // Check for any pending overworld evolutions (stone use out of battle,
-            // or any that the battle Evolution state didn't process).
-            // Tutorial battles never evolve their stand-in team.
-            const evolvingPokemon = isTutorial ? [] : (pokemon ?? []).filter(p => p.readyToEvolve != null);
-            const tilesetBaseUrl  = battleScene?.data?.tilesetBaseUrl ?? '';
-
-            const runEvolutionQueue = (queue, onDone) => {
-              if (queue.length === 0) { onDone(); return; }
-              const p = queue[0];
-              const remaining = queue.slice(1);
-              const fromName  = p.getName?.() ?? String(p.species);
-              const targetId  = p.readyToEvolve;
-              let toName;
-              try {
-                const entry = new Pokedex(p.game ?? getGameDef().game).getPokemonById(targetId);
-                toName = getSpeciesDisplayName(entry) || `#${targetId}`;
-              } catch {
-                toName = `#${targetId}`;
-              }
-              this.scene.launch('EvolutionScene', {
-                fromSpecies:    p.species,
-                toSpecies:      targetId,
-                fromName,
-                toName,
-                shiny:          p.isShiny  ?? false,
-                gender:         p.gender   ?? null,
-                tilesetBaseUrl,
-                canCancel:      false,
-                onComplete: (didEvolve) => {
-                  if (didEvolve) {
-                    p.evolve(targetId);
-                    store.commit('party/EVOLVE', { pid: p.pid, targetSpecies: targetId });
-                  }
-                  p.readyToEvolve = null;
-                  // Re-sync the party after each evolution
-                  const updatedTeam = (pokemon ?? []).map(mon => ({
-                    pid:                 mon.pid,
-                    species:             mon.pokemon?.nat_dex_id ?? null,
-                    currentHp:           mon.currentHp,
-                    exp:                 mon.exp ?? null,
-                    level:               mon.level,
-                    readyToEvolve:       mon.readyToEvolve       ?? null,
-                    pendingMovesToLearn: mon.pendingMovesToLearn  ?? [],
-                    moves:               mon.moves.map(m => ({ name: m.name, pp: { max: m.pp.max, current: m.pp.current } })),
-                  }));
-                  store.commit('party/SYNC_AFTER_BATTLE', updatedTeam);
-                  runEvolutionQueue(remaining, onDone);
-                },
-              });
-            };
-
-            const returnToMap = () => {
-              const runWarp = () => this.tweens.add({
-                targets: this.transitionRect,
-                alpha: 1,
-                duration: 250,
-                onComplete: () => {
-                  this.scene.stop('BattleScene2');
-                  if (!isTutorial && result === 'lost') {
-                    // White-out: restore party and warp to last heal location.
-                    store.commit('party/RESTORE_ALL');
-                    const healLoc = store.state.game.healLocation ?? { map: 'KantoWorld', x: 74, y: 287, charLayer: 'ground' };
-                    // Drive the scene swap from the outgoing map's own
-                    // ScenePlugin (mirrors warp.js's pattern). Using
-                    // `this.scene.start(...)` here would stop OverworldUI as
-                    // a side effect — tearing down the toast / textbox / the
-                    // transitionRect itself — while our `this.game.events`
-                    // listeners stay attached and fire on a dead scene. The
-                    // map's own ScenePlugin.start auto-stops the map and
-                    // starts the heal destination without touching us.
-                    const outgoing = this.scene.get(mapName);
-                    outgoing.scene.start(healLoc.map, { playerLocation: { x: healLoc.x, y: healLoc.y, charLayer: healLoc.charLayer } });
-                    // Keep OverworldUI on top of the freshly-started heal
-                    // map so the fade-out tween below actually draws over it.
-                    this.scene.bringToTop('OverworldUI');
-                  } else {
-                    this.scene.wake(mapName);
-                  }
-                  this.game.events.emit('post-battle-overworld-ready');
-                  this.tweens.add({
-                    targets: this.transitionRect,
-                    alpha: 0,
-                    duration: 300,
-                    onComplete: () => {
-                      if (this._scriptDepth === 0) {
-                        this.registry.set('player_input', true);
-                      }
-                    },
-                  });
-                },
-              });
-
-              this.time.delayedCall(2000, runWarp);
-            };
-
-            runEvolutionQueue(evolvingPokemon, returnToMap);
+          // BattleScene emits the BattleResult. Emitters (encounter, trainer,
+          // start_battle) listen too, for the outcome only (legacyOutcome).
+          this.game.events.once('battle-complete', (result) => {
+            this._onBattleComplete(result, meta, mapName);
           });
         },
       });
@@ -454,7 +342,7 @@ export default class extends Phaser.Scene {
       const player   = mapScene?.mapPlugins?.player?.player;
       if (!player) return;
 
-      if (itemId === resolveItemId('Bicycle')) {
+      if (itemId === ITEM_IDS.BICYCLE) {
         if (mapScene?.config?.inside) return;
         // Per-map / gameDef opt-out — set map-settings.can_bike = false to
         // disable bike toggling on maps where it doesn't fit. Always allow
@@ -470,7 +358,7 @@ export default class extends Phaser.Scene {
         return;
       }
 
-      if (itemId === resolveItemId('Surf (HM03)')) {
+      if (itemId === ITEM_IDS.HM03_SURF) {
         if (!store.state.game.gameFlags.has_surf) return;
         const inSurf = player.stateMachine.currentState?.name === player.stateDef.SURF;
         if (inSurf) {
@@ -485,6 +373,10 @@ export default class extends Phaser.Scene {
         store.commit('game/SET_ON_SURF', true);
         return;
       }
+
+      // Any other key item (e.g. the Poké Flute next to a sleeping Snorlax):
+      // run the map's `trigger: "item"` script under the player, if any.
+      mapScene.mapPlugins?.script?.useItem?.(itemId);
     });
 
     // ─── Player sprite change (Options screen) ────────────────────────────
@@ -515,7 +407,7 @@ export default class extends Phaser.Scene {
       if (this.pauseMenu.visible) this.pauseMenu.close();
       this.registry.set('player_input', false);
 
-      const dex      = new Pokedex(getGameDef().game);
+      const dex      = getDex();
       const targetId = readyToEvolve;
 
       let fromName, toName;
@@ -528,12 +420,12 @@ export default class extends Phaser.Scene {
         toName = (toEntry.species ?? `#${targetId}`).replace(/\b\w/g, c => c.toUpperCase());
       } catch { toName = `#${targetId}`; }
 
-      this.scene.launch('EvolutionScene', {
+      this.scene.launch(EVOLUTION_SCENE_KEY, {
         fromSpecies:    p.species,
         toSpecies:      targetId,
         fromName,
         toName,
-        shiny:          p.isShiny  ?? false,
+        shiny:          monIsShiny(p),
         gender:         p.gender   ?? null,
         tilesetBaseUrl: '',
         canCancel:      true,
@@ -549,13 +441,14 @@ export default class extends Phaser.Scene {
     });
 
     // ─── Script teach-move interactive flow ───────────────────────────────
-    this._onGameEvent('overworld-teach-move', ({ pid, move, pp }) => {
+    this._onGameEvent('overworld-teach-move', ({ pid, move }) => {
+      const moveLabel = moveName(move);
       const mon = store.state.party.list.find(m => m.pid === pid);
       if (!mon) { this.game.events.emit('overworld-teach-move-complete'); return; }
 
       let monName = 'Pokémon';
       try {
-        const entry = new Pokedex(getGameDef().game).getPokemonById(mon.species);
+        const entry = getDex().getPokemonById(mon.species);
         monName = getSpeciesDisplayName(entry) || monName;
       } catch { /* keep default */ }
 
@@ -567,36 +460,36 @@ export default class extends Phaser.Scene {
         this.game.events.emit('overworld-teach-move-complete');
       };
 
-      this.game.events.emit('textbox-changedata', `${monName} wants to learn ${move}!`);
+      this.game.events.emit('textbox-changedata', `${monName} wants to learn ${moveLabel}!`);
       this.game.events.once('textbox-disable', () => {
 
         if (mon.moves.length < 4) {
-          store.commit('party/REPLACE_MOVE', { pid, move, pp, replaceIdx: -1 });
-          this.game.events.emit('textbox-changedata', `${monName} learned ${move}!`);
+          store.commit('party/REPLACE_MOVE', { pid, move, replaceIdx: -1 });
+          this.game.events.emit('textbox-changedata', `${monName} learned ${moveLabel}!`);
           this.game.events.once('textbox-disable', finish);
           return;
         }
 
         this.game.events.emit('textbox-changedata',
-          `But ${monName} already knows four moves!\nShould a move be forgotten and replaced with ${move}?`);
+          `But ${monName} already knows four moves!\nShould a move be forgotten and replaced with ${moveLabel}?`);
         this.game.events.once('textbox-disable', () => {
           new ChoicePrompt(this, ['YES', 'NO'], (yn) => {
             if (yn !== 0) {
-              this.game.events.emit('textbox-changedata', `${move} was not learned.`);
+              this.game.events.emit('textbox-changedata', `${moveLabel} was not learned.`);
               this.game.events.once('textbox-disable', finish);
               return;
             }
-            const moveNames = mon.moves.map(m => m.name).concat(['CANCEL']);
+            const moveNames = mon.moves.map(m => moveName(m)).concat(['CANCEL']);
             new ChoicePrompt(this, moveNames, (choice) => {
               if (choice === moveNames.length - 1) {
-                this.game.events.emit('textbox-changedata', `${move} was not learned.`);
+                this.game.events.emit('textbox-changedata', `${moveLabel} was not learned.`);
                 this.game.events.once('textbox-disable', finish);
                 return;
               }
-              const forgotten = mon.moves[choice].name;
-              store.commit('party/REPLACE_MOVE', { pid, move, pp, replaceIdx: choice });
+              const forgotten = moveName(mon.moves[choice]);
+              store.commit('party/REPLACE_MOVE', { pid, move, replaceIdx: choice });
               this.game.events.emit('textbox-changedata',
-                `1, 2, and... Poof!\n${monName} forgot ${forgotten}.\n\nAnd...\n${monName} learned ${move}!`);
+                `1, 2, and... Poof!\n${monName} forgot ${forgotten}.\n\nAnd...\n${monName} learned ${moveLabel}!`);
               this.game.events.once('textbox-disable', finish);
             });
           });
@@ -636,23 +529,23 @@ export default class extends Phaser.Scene {
     });
     im.on(Action.CONFIRM, () => {
       if (this.pauseMenu.visible) {
-        // Suppress MENU action that may fire in the same keydown event (Enter = CONFIRM + MENU)
-        this._suppressMenuOpen = true;
+        // Enter is CONFIRM + MENU: skip the MENU this same keydown sends next. Only this keydown: a flag left set by
+        // Z or X (which send no MENU) would swallow the next Enter after the menu closed.
+        this._suppressMenuOpen = this.game.loop.frame;
         this._handleMenuConfirm();
       }
     });
     im.on(Action.CANCEL, () => {
       if (this.pauseMenu.visible) {
-        this._suppressMenuOpen = true;
+        this._suppressMenuOpen = this.game.loop.frame;
         const closed = this.pauseMenu.back();
         if (closed) this.registry.set('player_input', true);
       }
     });
     im.on(Action.MENU, () => {
-      if (this._suppressMenuOpen) {
-        this._suppressMenuOpen = false;
-        return;
-      }
+      const suppressed = this._suppressMenuOpen === this.game.loop.frame;
+      this._suppressMenuOpen = null;
+      if (suppressed) return;
       if (this.pauseMenu.visible) {
         this.pauseMenu.close();
         this.registry.set('player_input', true);
@@ -686,6 +579,88 @@ export default class extends Phaser.Scene {
       });
       this.scene.start('TitleScreen');
     });
+  }
+
+  // ─── Battle end ──────────────────────────────────────────────────────────
+
+  /**
+   * The battle scene finished: write the result to the save (src/battle/applyBattleResult.js), show the
+   * evolutions, then go back to the map, or to the heal location after a white-out.
+   * @param {object|null} result - the BattleResult
+   * @param {object} meta - the launch payload's meta
+   * @param {string} mapName - the map the battle started on
+   */
+  _onBattleComplete(result, meta, mapName) {
+    let outcome = { whiteOut: false, evolutions: [] };
+    try {
+      outcome = applyBattleResult(result, meta);
+    } catch (err) {
+      console.error('[OverworldUI] applying the battle result failed', err, result);
+    }
+    if (outcome.moneyLost > 0) {
+      console.log(`[OverworldUI] blackout: lost ¥${outcome.moneyLost}`);
+    }
+
+    const runEvolutions = (queue, onDone) => {
+      if (queue.length === 0) { onDone(); return; }
+      const [evo, ...rest] = queue;
+      const dex = getDex();
+      const nameOf = (id) => {
+        try { return getSpeciesDisplayName(dex.getPokemonById(id)) || `#${id}`; } catch { return `#${id}`; }
+      };
+      this.scene.launch(EVOLUTION_SCENE_KEY, {
+        fromSpecies: evo.species,
+        toSpecies:   evo.into,
+        fromName:    evo.mon.nickname || nameOf(evo.species),
+        toName:      nameOf(evo.into),
+        shiny:       monIsShiny(evo.mon),
+        gender:      evo.mon.gender ?? null,
+        assets:      { basePath: ASSETS_BASE },
+        canCancel:   true,
+        onComplete: (didEvolve) => {
+          if (didEvolve) store.commit('party/EVOLVE', { pid: evo.pid, targetSpecies: evo.into });
+          runEvolutions(rest, onDone);
+        },
+      });
+    };
+
+    const returnToMap = () => {
+      this.tweens.add({
+        targets: this.transitionRect,
+        alpha: 1,
+        duration: 250,
+        onComplete: () => {
+          this.scene.stop(SCENE_KEY);
+          if (outcome.whiteOut) {
+            // White-out (the party was healed in applyBattleResult): warp to the last heal location.
+            const healLoc = store.state.game.healLocation ?? { map: 'KantoWorld', x: 74, y: 287, charLayer: 'ground' };
+            // Drive the scene swap from the outgoing map's own ScenePlugin (mirrors warp.js).
+            // `this.scene.start(...)` would stop OverworldUI as a side effect, tearing down the
+            // toast / textbox / transitionRect while our game.events listeners stay attached.
+            const outgoing = this.scene.get(mapName);
+            outgoing.scene.start(healLoc.map, { playerLocation: { x: healLoc.x, y: healLoc.y, charLayer: healLoc.charLayer } });
+            // Keep OverworldUI on top of the heal map so the fade-out below draws over it.
+            this.scene.bringToTop('OverworldUI');
+          } else {
+            this.scene.wake(mapName);
+          }
+          this.game.events.emit('post-battle-overworld-ready');
+          this.tweens.add({
+            targets: this.transitionRect,
+            alpha: 0,
+            duration: 300,
+            onComplete: () => {
+              if (this._scriptDepth === 0) {
+                this.registry.set('player_input', true);
+              }
+            },
+          });
+        },
+      });
+    };
+
+    // The battle scene holds its last screen a moment (the won music), then the evolutions play over it.
+    this.time.delayedCall(1000, () => runEvolutions(outcome.evolutions, returnToMap));
   }
 
   /**

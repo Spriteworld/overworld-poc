@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { Tile } from '@Objects';
+import store from '../../store/index.js';
 
 const ANIM_KEY    = 'grass-rustle';
 const TEXTURE_KEY = 'animated_grass';
@@ -31,6 +32,11 @@ export default class {
     if (zones.length === 0) return;
 
     zones.forEach(obj => {
+      // Only grass zones rustle. Surf / fishing / cave zones share the
+      // `encounters` type; a missing section means grass (as in encounter.js).
+      const section = this.scene.getPropertyFromTile?.(obj, 'section') || 'grass';
+      if (section !== 'grass') return;
+
       if (typeof obj.polygon !== 'undefined') {
         // Polygon — test tile centres against the shape boundary.
         const abs = obj.polygon.map(pt => ({ x: obj.x + pt.x, y: obj.y + pt.y }));
@@ -85,6 +91,8 @@ export default class {
 
       const isGrass = this.grassTiles.some(t => t.x === enterTile.x && t.y === enterTile.y);
       if (!isGrass) return;
+      // A grass zone drawn over a shoreline still never rustles on water.
+      if (store.state.game.onSurf || this.scene.isWaterTile?.(enterTile.x, enterTile.y)) return;
 
       const sprite = this.scene.add.sprite(
         enterTile.x * Tile.WIDTH,

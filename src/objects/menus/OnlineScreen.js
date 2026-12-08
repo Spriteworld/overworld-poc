@@ -4,7 +4,7 @@ import { C2S, S2C } from '@/multiplayer/protocol.js';
 import { gameState } from '@Data/gameState.js';
 import {
   SX, SY, SW, SH,
-  TEXT_STYLE_BOLD, TEXT_STYLE_BODY, TEXT_STYLE_HINT,
+  TEXT_STYLE_BOLD, TEXT_STYLE_BODY, TEXT_STYLE_HINT, UI_COLORS,
 } from './layout.js';
 
 const ROW_H  = 28;
@@ -89,13 +89,13 @@ export default class OnlineScreen {
     reg(scene.add.text(SX + 16, SY + 16, 'ONLINE', TEXT_STYLE_BOLD));
 
     const sep = scene.add.graphics();
-    sep.lineStyle(1, 0xaaaaaa);
+    sep.lineStyle(1, UI_COLORS.rule);
     sep.lineBetween(SX + 8, SY + 40, SX + SW - 8, SY + 40);
     reg(sep);
 
     // ── Status ──────────────────────────────────────────────────────────────
     let statusLabel = 'Offline';
-    let statusColor = '#888888';
+    let statusColor = UI_COLORS.dim;
 
     if (this._connecting) {
       statusLabel = 'Connecting...';

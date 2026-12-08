@@ -2,7 +2,7 @@ import Scenes from '@Scenes';
 import { WORLD_FILES, WORLD_MAP_KEYS, INSIDE_MAP_SCENE_KEYS } from '@/worlds/registry.js';
 import {
   SX, SY, SW, SH,
-  TEXT_STYLE_BOLD, TEXT_STYLE_BODY, TEXT_STYLE_HINT,
+  TEXT_STYLE_BOLD, TEXT_STYLE_BODY, TEXT_STYLE_HINT, UI_COLORS,
 } from './layout.js';
 import { safeSetPosition } from '@Utilities/safeSetPosition.js';
 import store from '../../store/index.js';
@@ -127,11 +127,11 @@ export default class DebugScreen {
     TABS.forEach((label, i) => {
       const cx     = SX + i * TAB_W + TAB_W / 2;
       const active = i === this._tabIndex;
-      const style  = active ? TEXT_STYLE_BOLD : { ...TEXT_STYLE_BODY, color: '#888888' };
+      const style  = active ? TEXT_STYLE_BOLD : { ...TEXT_STYLE_BODY, color: UI_COLORS.dim };
       reg(scene.add.text(cx, TAB_Y, label, style)).setOrigin(0.5, 0);
       if (active) {
         const ul = scene.add.graphics();
-        ul.lineStyle(2, 0x181818);
+        ul.lineStyle(2, UI_COLORS.line);
         ul.lineBetween(cx - 28, TAB_Y + 18, cx + 28, TAB_Y + 18);
         reg(ul);
       }
@@ -139,7 +139,7 @@ export default class DebugScreen {
 
     // Separator
     const sep = scene.add.graphics();
-    sep.lineStyle(1, 0xaaaaaa);
+    sep.lineStyle(1, UI_COLORS.rule);
     sep.lineBetween(SX + 8, LIST_Y - 6, SX + SW - 8, LIST_Y - 6);
     reg(sep);
 
@@ -153,7 +153,7 @@ export default class DebugScreen {
         const y        = LIST_Y + row * ROW_H;
         const selected = this._top + row === this._cursor;
         const pfx      = selected ? '►' : ' ';
-        const color    = selected ? '#f8e030' : '#181818';
+        const color    = selected ? UI_COLORS.selected : UI_COLORS.text;
 
         if (item.type === 'warp' || item.type === 'warp-world') {
           reg(scene.add.text(SX + 16, y, pfx + item.label, { ...TEXT_STYLE_BODY, color }));

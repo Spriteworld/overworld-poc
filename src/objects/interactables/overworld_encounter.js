@@ -1,13 +1,16 @@
 import { Tile } from '@Objects';
-import { Pokedex, buildMon } from '@spriteworld/pokemon-data';
+import { buildStoredMon } from '@spriteworld/pokemon-data';
 import { gameState } from '@Data/gameState.js';
-import { getPropertyValue, getBattleTheme } from '@Utilities';
+import { getPropertyValue } from '@Utilities';
+import { monIsShiny } from '@Utilities/monInfo.js';
 import { getGameDef, filterByAvailablePokemon, seededRng } from '@Data/gameDef.js';
 import Tileset from '@Tileset';
 import { rng } from '@Utilities/rng.js';
+import { playerOt } from '@Utilities/tid.js';
 import store from '../../store/index.js';
-import { buildBattleInventory } from '@Data/itemDefs.js';
+import { wildBattle } from '../../battle/toBattleConfig.js';
 import Reflection from '@Objects/characters/Reflection.js';
+import { getDex, dexSpec } from '@Data/dex.js';
 
 /** Default percentage of encounter-zone tiles that spawn a visible OW Pokémon. */
 const DEFAULT_DENSITY = 3; // 3 %
@@ -120,8 +123,8 @@ function rectsNeighbor(a, b) {
 export default class OverworldEncounter {
   constructor(scene) {
     this.scene      = scene;
-    this._pending   = []; // [{ x, y, texture, battleConfig }]      — not yet spawned
-    this._active    = []; // [{ x, y, sprite, battleConfig }]       — sprite live
+    this._pending   = []; // [{ x, y, texture, wild }]        — not yet spawned
+    this._active    = []; // [{ x, y, sprite, wild }]         — sprite live
     this._sub       = null; // positionChangeStarted — battle trigger
     this._spawnSub  = null; // positionChangeFinished — spawn/despawn by route
     this._locations     = []; // [{ name, x, y, width, height, tableNames }] — map location objects (pixels)
@@ -182,17 +185,16 @@ export default class OverworldEncounter {
       const density = this._tileDensity(tile, mapDensity);
       if (rng() >= density) continue;
 
-      const battleConfig = this._buildBattleConfig(tile, encounterTable);
-      if (!battleConfig) continue;
+      const wild = this._buildWild(tile, encounterTable);
+      if (!wild) continue;
 
-      const mon = battleConfig.enemy.team[0];
-      const speciesId = String(mon.species).padStart(3, '0');
-      const texture   = mon.isShiny ? speciesId + 's' : speciesId;
+      const speciesId = String(wild.mon.species).padStart(3, '0');
+      const texture   = monIsShiny(wild.mon) ? speciesId + 's' : speciesId;
       this._pending.push({
         x: tile.x,
         y: tile.y,
         texture,
-        battleConfig,
+        wild,
         isWater: tile.section === 'surf',
       });
     }
@@ -262,12 +264,7 @@ export default class OverworldEncounter {
       if (b?.mode === 'battling') return;
       if (b) b.mode = 'battling';
 
-      // Refresh the player half of the pre-built battleConfig so the battle
-      // sees the LIVE party + bag — not the snapshot taken at map load.
-      this._refreshPlayerSide(spawn.battleConfig);
-
-      this.scene.game.events.emit('battle-start', spawn.battleConfig);
-      this.scene.game.events.once('battle-complete', () => this._removeSpawn(spawn));
+      this._startBattle(spawn);
     });
 
     // Spawn/despawn by route — positionChangeFinished fires after GE completes
@@ -347,7 +344,7 @@ export default class OverworldEncounter {
         y: p.y,
         sprite: result.sprite,
         geId:   result.geId,
-        battleConfig: p.battleConfig,
+        wild:   p.wild,
         isWater: !!p.isWater,
       });
     }
@@ -460,7 +457,7 @@ export default class OverworldEncounter {
       const dist = Math.abs(pos.x - playerTile.x) + Math.abs(pos.y - playerTile.y);
       if (dist > DETECTION_RADIUS) continue;
 
-      const monLevel = spawn.battleConfig?.enemy?.team?.[0]?.level ?? 1;
+      const monLevel = spawn.wild?.mon?.level ?? 1;
       if (rng() >= REACTION_CHANCE) continue;
 
       if (monLevel - leadLvl >= LEVEL_CHASE_THRESHOLD)      this._beginChase(spawn);
@@ -641,26 +638,17 @@ export default class OverworldEncounter {
     if (this.scene.game.config.debug.noEncounters) { this._endReaction(spawn); return; }
     const b = this._behaviour[spawn.geId];
     if (b) b.mode = 'battling';
-    this._refreshPlayerSide(spawn.battleConfig);
-    this.scene.game.events.emit('battle-start', spawn.battleConfig);
-    this.scene.game.events.once('battle-complete', () => this._removeSpawn(spawn));
+    this._startBattle(spawn);
   }
 
   /**
-   * Overwrite `battleConfig.player.team` and `battleConfig.player.inventory`
-   * with fresh snapshots of the LIVE party and bag. The pre-built battleConfig
-   * is stamped at map load, so without this any level-ups, evolutions, hp
-   * changes, or new gift mons since map entry would be ignored at battle start.
+   * Emit `battle-start` for a spawn. The Pokémon was built at spawn time (so the sprite matches it); the
+   * player's side (live party, bag, badges) is read now, by the payload builder (toBattleConfig.js).
    */
-  _refreshPlayerSide(battleConfig) {
-    if (!battleConfig?.player) return;
-    battleConfig.player.team = gameState.party.map(p => ({
-      ...p,
-      moves: p.moves.map(m => ({ ...m, pp: { ...m.pp } })),
-      ivs:   { ...p.ivs },
-      evs:   { ...p.evs },
-    }));
-    battleConfig.player.inventory = buildBattleInventory(store.state.bag);
+  _startBattle(spawn) {
+    const { mon, tile } = spawn.wild;
+    this.scene.game.events.emit('battle-start', wildBattle(this.scene, mon, { zone: tile }));
+    this.scene.game.events.once('battle-complete', () => this._removeSpawn(spawn));
   }
 
   /**
@@ -756,8 +744,8 @@ export default class OverworldEncounter {
     this._pending.push({
       x: spawn.x,
       y: spawn.y,
-      texture: texture && texture !== '__DEFAULT' ? texture : String(spawn.battleConfig?.enemy?.team?.[0]?.species ?? '').padStart(3, '0'),
-      battleConfig: spawn.battleConfig,
+      texture: texture && texture !== '__DEFAULT' ? texture : String(spawn.wild?.mon?.species ?? '').padStart(3, '0'),
+      wild:    spawn.wild,
       isWater: !!spawn.isWater,
     });
   }
@@ -898,7 +886,7 @@ export default class OverworldEncounter {
 
   /**
    * Remove an active spawn: deregister the GE character and destroy the sprite.
-   * @param {{ x:number, y:number, sprite:Phaser.GameObjects.Sprite, geId?:string, battleConfig:object }} spawn
+   * @param {{ x:number, y:number, sprite:Phaser.GameObjects.Sprite, geId?:string, wild:{mon:object, tile:object} }} spawn
    */
   _removeSpawn(spawn) {
     this._clearBehaviour(spawn.geId);
@@ -1082,54 +1070,6 @@ export default class OverworldEncounter {
   }
 
   /**
-   * Trace the outer boundary of a contiguous tile region as a clockwise
-   * polygon in pixel coordinates. Collects directed boundary edges (edges
-   * between water and non-water tiles) and chains them head-to-tail.
-   *
-   * @param {Set<string>} regionSet - "x,y" keys of tiles in the region.
-   * @param {{ x:number, y:number }[]} region - tile coordinate list.
-   * @returns {{ x:number, y:number }[]} Ordered polygon vertices (pixels).
-   */
-  _traceWaterPolygon(region, regionSet) {
-    const TW = Tile.WIDTH;
-    const TH = Tile.HEIGHT;
-    const edgeMap = new Map();
-
-    const addEdge = (fx, fy, tx, ty) => {
-      const key = `${fx},${fy}`;
-      if (!edgeMap.has(key)) edgeMap.set(key, []);
-      edgeMap.get(key).push({ x: tx, y: ty });
-    };
-
-    for (const { x, y } of region) {
-      if (!regionSet.has(`${x},${y - 1}`))  addEdge(x * TW,       y * TH,       (x + 1) * TW, y * TH);
-      if (!regionSet.has(`${x + 1},${y}`))  addEdge((x + 1) * TW, y * TH,       (x + 1) * TW, (y + 1) * TH);
-      if (!regionSet.has(`${x},${y + 1}`))  addEdge((x + 1) * TW, (y + 1) * TH, x * TW,       (y + 1) * TH);
-      if (!regionSet.has(`${x - 1},${y}`))  addEdge(x * TW,       (y + 1) * TH, x * TW,       y * TH);
-    }
-
-    if (edgeMap.size === 0) return [];
-
-    const startKey = edgeMap.keys().next().value;
-    const [sx, sy] = startKey.split(',').map(Number);
-    const points = [];
-    let cx = sx, cy = sy;
-
-    do {
-      points.push({ x: cx, y: cy });
-      const key = `${cx},${cy}`;
-      const nexts = edgeMap.get(key);
-      if (!nexts?.length) break;
-      const next = nexts.shift();
-      if (nexts.length === 0) edgeMap.delete(key);
-      cx = next.x;
-      cy = next.y;
-    } while (cx !== sx || cy !== sy);
-
-    return points;
-  }
-
-  /**
    * Normalises raw `encounter-table` list values from Tiled map-settings into a
    * `{ [tableName]: { name, slots: { grass, surf, good-rod, … } } }` map.
    *
@@ -1167,17 +1107,17 @@ export default class OverworldEncounter {
   }
 
   /**
-   * Pre-generate a complete wild battle config for a single tile.
-   * Species, level, moves, IVs, shiny, and Pokérus are all determined here so
-   * the sprite the player sees matches the Pokémon they will fight.
+   * Pre-generate the wild Pokémon for a single tile: species, level, moves, IVs, shininess and Pokérus are
+   * all settled here, so the sprite the player sees matches the Pokémon they will fight.
    *
-   * @param {{ tableId:string|null }} tile
+   * @param {{ tableId:string|null, section?:string }} tile
    * @param {Record<string, object[]>|null} encounterTable
-   * @returns {object|null} Battle config, or null if no species could be resolved.
+   * @returns {{mon: object, tile: object}|null} The stored Pokémon and its zone, or null if no species could
+   *   be resolved.
    */
-  _buildBattleConfig(tile, encounterTable) {
+  _buildWild(tile, encounterTable) {
     const def     = getGameDef();
-    const dex     = new Pokedex(def.game);
+    const dex     = getDex(def);
     const allSpec = Object.values(dex.pokedex);
     const pool    = filterByAvailablePokemon(allSpec);
     if (!pool.length) return null;
@@ -1214,42 +1154,17 @@ export default class OverworldEncounter {
     store.commit('pokedex/SEE', entry.nat_dex_id);
 
     const level = levelMin + Math.floor(rng() * (levelMax - levelMin + 1));
-    const wildMon = buildMon(entry.nat_dex_id, level, {
+    const mon = buildStoredMon(entry.nat_dex_id, level, {
       rng,
       game:      def.game,
+      dex:       dexSpec(def),
       movesMode: def.learnsets,
       maxIvs:    !!def.maxIvs,
+      // A wild Pokémon takes the player's OT, as in the games: caught, it is theirs.
+      ot:        playerOt(store.state.game),
     });
+    if (!mon) return null;
 
-    return {
-      tilesetBaseUrl: '/',
-      textSpeed:      store.state.game.textSpeed ?? 'normal',
-      expRate:          def.expRateMultiplier,
-      catchingGivesExp: !!def.catchingGivesExp,
-      deferEvolution:   def.deferEvolution,
-      nuzlocke: def.gameMode === 'nuzlocke' ? {
-        zone:       tile.tableId ?? null,
-        zoneCaught: tile.tableId
-          ? !!store.state.game.gameFlags[`nuzlocke_caught_${tile.tableId}_${tile.section ?? 'grass'}`]
-          : false,
-      } : null,
-      field:  { weather: null, terrain: 'normal', scene: getBattleTheme(this.scene) },
-      player: {
-        name: 'Red',
-        team: gameState.party.map(p => ({
-          ...p,
-          moves: p.moves.map(m => ({ ...m, pp: { ...m.pp } })),
-          ivs:   { ...p.ivs },
-          evs:   { ...p.evs },
-        })),
-        // inventory is attached from the player's live bag at trigger time
-        // (see `event()`), not at map-load time.
-      },
-      enemy: {
-        isTrainer: false,
-        name:      'Wild',
-        team:      [wildMon],
-      },
-    };
+    return { mon, tile: { tableId: tile.tableId ?? null, section: tile.section ?? 'grass' } };
   }
 }

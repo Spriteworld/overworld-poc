@@ -5,18 +5,21 @@ const RECONNECT_MAX  = 30_000;
 const PING_INTERVAL  = 15_000;
 
 /**
- * Build the ws:// endpoint from the same env vars the server binds to.
- * When the bind host is 0.0.0.0 (or blank) we fall back to the page's
- * own hostname — handy when the relay is proxied behind the same origin
- * as the Vite dev server.
+ * The relay's websocket URL: `/ws/` on the page's own origin by default, as
+ * wss:// on an https page (a browser refuses a plain ws:// from one). The
+ * site's nginx and the Vite dev server (vite.config.js `server.proxy`) both
+ * pass /ws/ through to the relay on VITE_MULTIPLAYER_PORT.
+ *
+ * VITE_MULTIPLAYER_URL overrides it: a full ws:// or wss:// URL, or a path
+ * on the page's origin.
  */
 export function getServerUrl() {
-  const rawHost = import.meta.env.VITE_MULTIPLAYER_HOST;
-  const port    = import.meta.env.VITE_MULTIPLAYER_PORT ?? 2567;
-  const host = (!rawHost || rawHost === '0.0.0.0')
-    ? (typeof window !== 'undefined' ? window.location.hostname : 'localhost')
-    : rawHost;
-  return `ws://${host}:${port}`;
+  const configured = import.meta.env.VITE_MULTIPLAYER_URL || '/ws/';
+  if (/^wss?:\/\//.test(configured)) return configured;
+  const loc = typeof window !== 'undefined' ? window.location : { protocol: 'http:', host: 'localhost' };
+  const scheme = loc.protocol === 'https:' ? 'wss:' : 'ws:';
+  const path = configured.startsWith('/') ? configured : `/${configured}`;
+  return `${scheme}//${loc.host}${path}`;
 }
 
 class MultiplayerClient {

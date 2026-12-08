@@ -5,6 +5,8 @@ module.exports = {
   },
   moduleNameMapper: {
     '^phaser$': '<rootDir>/__mocks__/phaser.js',
+    '^@spriteworld/battle$': '<rootDir>/__mocks__/spriteworldBattle.js',
+    '^@spriteworld/battle/engine$': '<rootDir>/__mocks__/spriteworldBattleEngine.js',
     '^phaser3-rex-plugins(.*)$': '<rootDir>/__mocks__/phaser3-rex-plugins.js',
     '^@$': '<rootDir>/src/index.js',
     '^@/multiplayer/.*': '<rootDir>/__mocks__/multiplayer.js',
@@ -15,12 +17,15 @@ module.exports = {
     '^@Objects(.*)$': '<rootDir>/src/objects$1',
     '.*[\\/]PauseMenu\\.js$': '<rootDir>/__mocks__/PauseMenu.js',
     '.*[\\/]PokemonSprite\\.js$': '<rootDir>/__mocks__/PokemonSprite.js',
+    '(^|[\\/])assetsBase\\.js$': '<rootDir>/__mocks__/assetsBase.js',
     '^@Tileset$': '<rootDir>/__mocks__/tileset.js',
-    '^@Tileset/(.*)$': '<rootDir>/src/tileset/$1',
+    '^@Tileset/(.*)$': '<rootDir>/worlds/_base/tileset/$1',
     '^@Scenes(.*)$': '<rootDir>/src/scenes$1',
     '^@Utilities(.*)$': '<rootDir>/src/utilities$1',
+    '^@Worlds/(.*)$': '<rootDir>/worlds/$1',
   },
   // Transform all files including ESM node_modules (@spriteworld/pokemon-data etc.)
   transformIgnorePatterns: [],
-  roots: ['<rootDir>/src', '<rootDir>/scripteditor'],
+  // worlds/: each world repo keeps tests of its own content (items.test.js, gameDef.test.js) beside it.
+  roots: ['<rootDir>/src', '<rootDir>/worlds'],
 };

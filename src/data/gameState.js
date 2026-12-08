@@ -56,6 +56,24 @@ export function saveGame() {
   return store.dispatch('saveGame');
 }
 
+/**
+ * Scene start data for the game the store holds (after loadGame): the saved
+ * tile, and the map variant that was active when it was saved (a warp-variant
+ * such as the lab's `oak_gives_mon`, which the map's scripts branch on with
+ * `if_variant`). Without the variant, GameMap.init would also overwrite the
+ * saved one with null. Used by every path that continues a save.
+ * @returns {{ playerLocation: object, variant?: string }}
+ */
+export function savedStartParams() {
+  const tile = store.state.game.playerTile;
+  const playerLocation = (tile && (tile.x || tile.y))
+    ? { x: tile.x, y: tile.y, charLayer: tile.charLayer }
+    : {};
+  const params = { playerLocation };
+  if (store.state.game.mapVariant) params.variant = store.state.game.mapVariant;
+  return params;
+}
+
 /** Load state from localStorage into the store. */
 export function loadGame() {
   return store.dispatch('loadGame');

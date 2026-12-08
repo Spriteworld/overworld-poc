@@ -5,6 +5,7 @@ import {
   drawTypeCategoryPill, TYPE_CAT_PILL_W, TYPE_CAT_PILL_H,
 } from './TypeCategoryPill.js';
 import { getMoveMeta } from './moveMeta.js';
+import { moveName, movePp } from '@Utilities/monInfo.js';
 
 /**
  * Reusable moves panel — renders up to N move rows for a party Pokémon.
@@ -20,7 +21,7 @@ export const MOVES_PANEL_ROW_H = 44;
  * @param {number} opts.x
  * @param {number} opts.y
  * @param {number} opts.w
- * @param {Array}  opts.moves        - the mon's moves array (slots may be undefined)
+ * @param {Array}  opts.moves        - the stored mon's moves (`{id, pp, ppUps}`; slots may be undefined)
  * @param {number} [opts.count=4]    - number of slots to render
  * @param {number} [opts.rowH]       - row height (defaults to MOVES_PANEL_ROW_H)
  * @param {number} [opts.gap=0]      - vertical gap between rows
@@ -57,7 +58,8 @@ export function drawMoveRow(menu, x, y, w, h, move, opts = {}) {
     return;
   }
 
-  const meta     = getMoveMeta(move.name);
+  const name     = moveName(move);
+  const meta     = getMoveMeta(name);
   const type     = meta?.type ?? null;
   const category = meta?.category ?? null;
   const pillY    = y + Math.floor((h - TYPE_CAT_PILL_H) / 2);
@@ -70,13 +72,12 @@ export function drawMoveRow(menu, x, y, w, h, move, opts = {}) {
     cursorX += 10;
   }
 
-  const nameT = scene.add.text(cursorX, y + h / 2, move.name, TEXT_STYLE_BOLD);
+  const nameT = scene.add.text(cursorX, y + h / 2, name, TEXT_STYLE_BOLD);
   nameT.setOrigin(0, 0.5);
   reg(nameT);
 
-  const ppCur = move.pp?.current ?? move.pp?.max ?? '?';
-  const ppMax = move.pp?.max ?? '?';
-  const ppT = scene.add.text(x + w - 10, y + h / 2, `PP  ${ppCur}/${ppMax}`, TEXT_STYLE_SM);
+  const pp = movePp(move);
+  const ppT = scene.add.text(x + w - 10, y + h / 2, `PP  ${pp.current}/${pp.max}`, TEXT_STYLE_SM);
   ppT.setOrigin(1, 0.5);
   reg(ppT);
 }

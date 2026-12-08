@@ -3,12 +3,22 @@ import { getInputManager, Action } from './InputManager.js';
 const DEPTH   = Number.MAX_SAFE_INTEGER - 7;
 const BOX_W   = 128;
 const BOX_H   = 52;
+const BOX_H_NO_PRICE = 32;
 const BOX_PAD = 10;
 
+/**
+ * A ×NN quantity picker (UP/DOWN ±1, LEFT/RIGHT ±10). With a `unitPrice` it shows the total price under the count
+ * (shops); without one it is just the count (PC item storage). `x`/`y` is its top-left corner; `QuantityPrompt.height`
+ * gives its height for placing it.
+ */
 export default class QuantityPrompt {
-  constructor(scene, { unitPrice, maxQty, x, y, onConfirm, onCancel }) {
+  /** Height of the box with or without a price line. */
+  static height(withPrice = true) { return withPrice ? BOX_H : BOX_H_NO_PRICE; }
+
+  constructor(scene, { unitPrice = null, maxQty, x, y, onConfirm, onCancel }) {
     this._scene     = scene;
     this._unitPrice = unitPrice;
+    this._boxH      = QuantityPrompt.height(unitPrice != null);
     this._maxQty    = Math.max(1, maxQty);
     this._qty       = 1;
     this._onConfirm = onConfirm;
@@ -56,9 +66,9 @@ export default class QuantityPrompt {
   _drawBg() {
     this._bg.clear();
     this._bg.fillStyle(0xf8f8f8, 1);
-    this._bg.fillRoundedRect(this._bx, this._by, BOX_W, BOX_H, 8);
+    this._bg.fillRoundedRect(this._bx, this._by, BOX_W, this._boxH, 8);
     this._bg.lineStyle(2, 0x181818, 1);
-    this._bg.strokeRoundedRect(this._bx, this._by, BOX_W, BOX_H, 8);
+    this._bg.strokeRoundedRect(this._bx, this._by, BOX_W, this._boxH, 8);
   }
 
   _adjust(delta) {
@@ -68,8 +78,9 @@ export default class QuantityPrompt {
   }
 
   _render() {
-    const padded = String(this._qty).padStart(2, '0');
+    const padded = String(this._qty).padStart(Math.max(2, String(this._maxQty).length), '0');
     this._qtyText.setText(`  ${padded}`);
+    if (this._unitPrice == null) return;
     const total = this._qty * this._unitPrice;
     this._totalText.setText(`= ¥${total.toLocaleString()}`);
   }

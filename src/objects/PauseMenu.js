@@ -3,10 +3,9 @@ import { gameState } from '@Data/gameState.js';
 import {
   MX, MY, MW, ITEM_H, PAD,
   SX, SY, SW, SH,
-  TEXT_STYLE, TEXT_STYLE_BODY, TEXT_STYLE_BOLD, TEXT_STYLE_HINT,
+  TEXT_STYLE_BODY, TEXT_STYLE_BOLD, TEXT_STYLE_HINT,
 } from './menus/layout.js';
 import TeamScreen        from './menus/TeamScreen.js';
-import TeamDetail        from './menus/TeamDetail.js';
 import PokedexScreen     from './menus/PokedexScreen.js';
 import BagScreen         from './menus/BagScreen.js';
 import BagTeamPickScreen from './menus/BagTeamPickScreen.js';
@@ -14,9 +13,8 @@ import UserScreen        from './menus/UserScreen.js';
 import OptionScreen      from './menus/OptionScreen.js';
 import DebugScreen       from './menus/DebugScreen.js';
 import OnlineScreen      from './menus/OnlineScreen.js';
-import { WINDOW_STYLES } from './common/windowStyles.js';
-import tiledNineSlice from './common/tiledNineSlice.js';
-import store from '../store/index.js';
+import { kitMenu, kitWindow } from './menus/kit.js';
+import { applyMenuTheme, currentWindowTheme } from '@Utilities/windowTheme.js';
 
 
 const MENU_DEPTH = Number.MAX_SAFE_INTEGER - 100;
@@ -29,6 +27,9 @@ const MENU_LABELS = ['POKÉDEX', 'POKÉMON', 'BAG', null /* playerName */, 'OPTI
  *
  * Public API (called by OverworldUI keyboard handler):
  *   open(), close(), moveUp(), moveDown(), moveLeft(), moveRight(), confirm(), back()
+ *
+ * Windows and lists are battle-pr UI kit widgets themed by the window theme
+ * (docs/MenuThemes.md); `refreshTheme()` re-skins everything.
  *
  * Each sub-screen is a separate class in src/objects/menus/.
  * Screens call menu._transitionTo(name) when they need to navigate.
@@ -48,9 +49,11 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
     this._selectedIndex = 0;
     this._currentScreen = null; // null = main menu visible
 
+    /** The resolved window theme the panels were built with. */
+    this.theme = applyMenuTheme(currentWindowTheme());
+
     // ── Sub-screens ────────────────────────────────────────────────────
     this.teamScreen        = new TeamScreen(this);
-    this.teamDetail        = new TeamDetail(this);
     this.pokedexScreen     = new PokedexScreen(this);
     this.bagScreen         = new BagScreen(this);
     this.bagTeamPickScreen = new BagTeamPickScreen(this);
@@ -63,9 +66,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
     this.pendingUseItem = null;
 
     // ── Persistent UI ──────────────────────────────────────────────────
-    this._mainBg     = null;
-    this._cursorText = null;
-    this._mainTexts  = [];
+    this._mainMenu   = null;
     this._subBg      = null;
     this._subTexts   = [];
 
@@ -73,11 +74,9 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
     this._buildSubPanel();
 
     // Content container — added last so it renders on top of panel backgrounds.
-    // Offset by the window style's padding so all sub-screen objects sit inside
-    // the 9-slice border.
+    // Screens keep their own margins inside the sub panel's frame.
     this._content = new Phaser.GameObjects.Container(scene, 0, 0);
     this.add(this._content);
-    this._updateContentOffset();
 
     this.setDepth(MENU_DEPTH);
     this.setVisible(false);
@@ -111,78 +110,39 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
       });
   }
 
-  /** Destroys any existing main-panel objects and rebuilds from current game flags. */
+  /** Destroys any existing main-panel menu and rebuilds it from current game flags. */
   _rebuildMainPanel() {
-    this._mainBg?.destroy();
-    this._cursorText?.destroy();
-    this._mainTexts.forEach(t => t?.destroy?.());
-    this._mainTexts = [];
-
+    this._mainMenu?.destroy();
     const items  = this._activeItems();
     const panelH = items.length * ITEM_H + PAD * 2;
-
-    const style = WINDOW_STYLES[store.state.game.windowStyle];
-    const px = style?.padL ?? 0;
-    const py = style?.padY ?? 0;
-    if (style?.texture && this.scene.textures.exists(style.texture)) {
-      this._mainBg = tiledNineSlice(this.scene, style.texture, MW, panelH, style, this._nineSliceScale());
-      this._mainBg.setPosition(MX, MY);
-    } else {
-      this._mainBg = this.scene.add.graphics();
-      this._mainBg.fillStyle(0xf8f8f8, 1);
-      this._mainBg.fillRect(MX, MY, MW, panelH);
-      this._mainBg.lineStyle(3, 0x181818, 1);
-      this._mainBg.strokeRect(MX, MY, MW, panelH);
-    }
-    this.add(this._mainBg);
-
-    this._cursorText = this.scene.add.text(MX + PAD + px, MY + PAD + py, '▶', TEXT_STYLE);
-    this.add(this._cursorText);
-
-    items.forEach(({ label }, i) => {
-      const t = this.scene.add.text(MX + PAD + 18 + px, MY + PAD + i * ITEM_H + py, label, TEXT_STYLE);
-      this.add(t);
-      this._mainTexts.push(t);
+    this._selectedIndex = Math.min(this._selectedIndex, items.length - 1);
+    this._mainMenu = kitMenu(this.scene, MX, MY, MW, panelH, {
+      theme: this.theme,
+      items: items.map(({ key, label }) => ({ label, value: key })),
+      index: this._selectedIndex,
+      rowHeight: ITEM_H,
     });
+    this.add(this._mainMenu);
   }
 
-  /** Builds the blank sub-panel background that sub-screens render inside. */
+  /** Builds the blank sub-panel window that sub-screens render inside. */
   _buildSubPanel() {
     this._subBg?.destroy();
-    const style = WINDOW_STYLES[store.state.game.windowStyle];
-    if (style?.texture && this.scene.textures.exists(style.texture)) {
-      this._subBg = tiledNineSlice(this.scene, style.texture, SW, SH, style, this._nineSliceScale());
-      this._subBg.setPosition(SX, SY);
-    } else {
-      this._subBg = this.scene.add.graphics();
-      this._subBg.fillStyle(0xf8f8f8, 1);
-      this._subBg.fillRect(SX, SY, SW, SH);
-      this._subBg.lineStyle(3, 0x181818, 1);
-      this._subBg.strokeRect(SX, SY, SW, SH);
-    }
+    this._subBg = kitWindow(this.scene, SX, SY, SW, SH, { theme: this.theme });
     this.add(this._subBg);
     this._subBg.setVisible(false);
   }
 
-  _nineSliceScale() {
-    const { width, height } = this.scene.scale;
-    const uiScale  = store.state.game.uiScale ?? 1;
-    const maxScale = Math.min(width / 800, height / 600);
-    const fitScale = width >= 1024 ? maxScale : width < 768 ? 0.5 : 1;
-    return Math.ceil(Math.min(fitScale * uiScale, maxScale));
-  }
-
-  _updateContentOffset() {
-    const style = WINDOW_STYLES[store.state.game.windowStyle];
-    this._content.setPosition(style?.padL ?? 0, style?.padY ?? 0);
-  }
-
-  refreshWindowStyle() {
+  /**
+   * Re-skin the menu with the current window theme (Options → Window Theme)
+   * and rebuild whatever screen is open.
+   */
+  refreshTheme() {
+    this.theme = applyMenuTheme(currentWindowTheme());
     const wasSubVisible = this._subBg?.visible;
     this._rebuildMainPanel();
     this._buildSubPanel();
     this.bringToTop(this._content);
-    this._updateContentOffset();
     if (wasSubVisible) this._subBg.setVisible(true);
     if (this._currentScreen !== null) {
       this._showSubPanel();
@@ -196,9 +156,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
 
   /** Reveal the main item list and hide the sub-panel. */
   _showMainPanel() {
-    this._mainBg.setVisible(true);
-    this._cursorText.setVisible(true);
-    this._mainTexts.forEach(t => t.setVisible(true));
+    this._mainMenu.setVisible(true);
     this._subBg.setAlpha(1);
     this._subBg.setVisible(false);
     this._clearSubTexts();
@@ -207,9 +165,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
 
   /** Hide the main item list and reveal the sub-panel. */
   _showSubPanel() {
-    this._mainBg.setVisible(false);
-    this._cursorText.setVisible(false);
-    this._mainTexts.forEach(t => t.setVisible(false));
+    this._mainMenu.setVisible(false);
     this._subBg.setVisible(true);
   }
 
@@ -219,10 +175,9 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
     this._subTexts = [];
   }
 
-  /** Move the cursor arrow to the row matching the current selected index. */
+  /** Move the main menu's cursor to the current selected index. */
   _updateCursor() {
-    const py = WINDOW_STYLES[store.state.game.windowStyle]?.padY ?? 0;
-    this._cursorText.setY(MY + PAD + this._selectedIndex * ITEM_H + py);
+    this._mainMenu.setIndex(this._selectedIndex);
   }
 
   // ─── Screen transitions ──────────────────────────────────────────────────
@@ -238,13 +193,12 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
 
     switch (name) {
       case 'team':
-        this.teamScreen.rebuild();
-        break;
-      case 'team-submenu':
-        this.teamScreen.buildWithSubMenu();
+        this.teamScreen.build();
         break;
       case 'team-detail':
-        this.teamDetail.build(this.teamScreen.subMenuSlot);
+        // Straight to the cursor Pokémon's summary; closing it shows the party.
+        this._currentScreen = 'team';
+        this.teamScreen.build({ summary: this.teamScreen.cursor });
         break;
       case 'pokedex':
         this.pokedexScreen.rebuild();
@@ -253,7 +207,8 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
         this.bagScreen.show();
         break;
       case 'bag-team-pick':
-        this.bagTeamPickScreen.cursor = 0;
+        this.bagTeamPickScreen.cursor      = 0;
+        this.bagTeamPickScreen.movePickFor = null;
         this.bagTeamPickScreen.build();
         break;
       case 'user':
@@ -293,10 +248,18 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
     this._selectedIndex = 0;
     this._currentScreen = null;
     this._clearSubTexts();
+    // The theme can change while the menu is closed ('auto' follows the
+    // game's generation, which a new game can change).
+    if (currentWindowTheme() !== this.theme) {
+      this.theme = applyMenuTheme(currentWindowTheme());
+      this._buildSubPanel();
+    }
     this._rebuildMainPanel();
     this.bringToTop(this._content);
     this._showMainPanel();
     this.setVisible(true);
+    // Every way of opening the menu blocks the player (close() re-enables).
+    this.scene.registry.set('player_input', false);
   }
 
   /** Close the pause menu, hide all display objects, and re-enable player input. */
@@ -310,9 +273,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
   /** Navigate up in the current screen or main menu. */
   moveUp() {
     switch (this._currentScreen) {
-      case 'team':        this.teamScreen.nav('up');      return;
-      case 'team-submenu':this.teamScreen.subMenuNav(-1); return;
-      case 'team-detail': this.teamDetail.nav(-1);        return;
+      case 'team':        this.teamScreen.handle('up');   return;
       case 'pokedex':     this.pokedexScreen.nav(-1);     return;
       case 'bag':         this.bagScreen.nav(-1);             return;
       case 'bag-team-pick': this.bagTeamPickScreen.nav(-1);  return;
@@ -330,9 +291,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
   /** Navigate down in the current screen or main menu. */
   moveDown() {
     switch (this._currentScreen) {
-      case 'team':        this.teamScreen.nav('down');   return;
-      case 'team-submenu':this.teamScreen.subMenuNav(1); return;
-      case 'team-detail': this.teamDetail.nav(1);        return;
+      case 'team':        this.teamScreen.handle('down'); return;
       case 'pokedex':     this.pokedexScreen.nav(1);     return;
       case 'bag':         this.bagScreen.nav(1);              return;
       case 'bag-team-pick': this.bagTeamPickScreen.nav(1);   return;
@@ -349,10 +308,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
   /** Navigate left (tab/slot change) in screens that support it. */
   moveLeft() {
     if (this._currentScreen === 'team') {
-      this.teamScreen.nav('left');
-    }
-    if (this._currentScreen === 'team-detail') {
-      this.teamDetail.tabNav(-1);
+      this.teamScreen.handle('left');
     }
     if (this._currentScreen === 'pokedex') {
       this.pokedexScreen.tabNav(-1);
@@ -371,10 +327,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
   /** Navigate right (tab/slot change) in screens that support it. */
   moveRight() {
     if (this._currentScreen === 'team') {
-      this.teamScreen.nav('right');
-    }
-    if (this._currentScreen === 'team-detail') {
-      this.teamDetail.tabNav(1);
+      this.teamScreen.handle('right');
     }
     if (this._currentScreen === 'pokedex') {
       this.pokedexScreen.tabNav(1);
@@ -396,8 +349,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
    */
   confirm() {
     switch (this._currentScreen) {
-      case 'team':           this.teamScreen.confirm();          return null;
-      case 'team-submenu':   this.teamScreen.subMenuConfirm();   return null;
+      case 'team':           this.teamScreen.handle('confirm');  return null;
       case 'bag':            this.bagScreen.confirm();           return null;
       case 'bag-team-pick':  this.bagTeamPickScreen.confirm();   return null;
       case 'option':         this.optionScreen.confirm();        return null;
@@ -416,21 +368,14 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
   back() {
     switch (this._currentScreen) {
       case 'team':
-        if (this.teamScreen.selected !== null) {
-          this.teamScreen.selected = null;
-          this.teamScreen.rebuild();
-          return false;
-        }
+        // The screen backs out of its summary, sub-menu or swap itself; cancel on the list leaves.
+        if (this.teamScreen.handle('cancel')) return false;
         break;
-      case 'team-submenu':
-      case 'team-detail':
-        this.teamScreen.subMenuSlot = null;
-        this._transitionTo('team');
-        return false;
       case 'bag':
         if (this.bagScreen.back()) return false; // consumed by submenu
         break;
       case 'bag-team-pick':
+        if (this.bagTeamPickScreen.back()) return false; // move pick → Pokémon pick
         this.pendingUseItem = null;
         this._transitionTo('bag');
         return false;
@@ -453,7 +398,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
 
   /** Called by OverworldUI when a main-menu item is confirmed. */
   showSubScreen(type) {
-    if (type === 'team')    this.teamScreen.reset();
+    if (type === 'team' || type === 'team-detail') this.teamScreen.reset();
     if (type === 'pokedex') this.pokedexScreen.reset();
     if (type === 'option')  this.optionScreen._cursor = 0;
     this._showSubPanel();

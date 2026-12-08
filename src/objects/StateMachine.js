@@ -82,18 +82,22 @@ export default class StateMachine {
       console.log(`[StateMachine (${this.id})] change from ${this.currentState?.name ?? 'none'} to ${name}`);
     }
 
-    if (this.currentState && this.currentState.onExit) {
-      this.currentState.onExit();
+    // try/finally: a throwing hook must not leave isChangingState stuck on,
+    // or every later setState would queue forever.
+    try {
+      if (this.currentState && this.currentState.onExit) {
+        this.currentState.onExit();
+      }
+
+      this.previousState = this.currentState;
+      this.currentState = this.states.get(name);
+
+      if (this.currentState.onEnter) {
+        this.currentState.onEnter();
+      }
+    } finally {
+      this.isChangingState = false;
     }
-
-    this.previousState = this.currentState;
-    this.currentState = this.states.get(name);
-
-    if (this.currentState.onEnter) {
-      this.currentState.onEnter();
-    }
-
-    this.isChangingState = false;
   }
 
   /**

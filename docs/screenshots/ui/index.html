@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>UI screenshots</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 1rem 1.5rem; background: #1b1d22; color: #e6e6e6; }
+  a { color: #8cc4ff; }
+  h2 { margin-top: 2.5rem; border-bottom: 1px solid #444; } h2 small { font-weight: normal; color: #999; }
+  h3 { margin: 1.5rem 0 .4rem; }
+  nav { position: sticky; top: 0; background: #1b1d22; padding: .5rem 0; border-bottom: 1px solid #333; z-index: 1; }
+  table { border-collapse: collapse; }
+  th, td { padding: 4px; vertical-align: top; } thead th { text-align: center; color: #aaa; }
+  tbody th { text-align: right; color: #aaa; white-space: nowrap; }
+  img { display: block; width: var(--w, 320px); image-rendering: pixelated; border: 1px solid #333; }
+  td.none { color: #666; text-align: center; }
+  .bar { display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; }
+</style></head><body>
+<div class="bar">
+  <h1>UI screenshots</h1>
+  <label>Window size <select id="vp"><option>1920x1080</option></select></label>
+  <label>Thumbnail <input id="w" type="range" min="160" max="900" value="320"></label>
+  <span>217 images · <code>npm run shots:ui</code> (docs/Screenshots.md)</span>
+</div>
+<div class="vp" data-vp="1920x1080">
+<nav><a href="#textbox">textbox</a> · <a href="#yes-no">yes-no</a> · <a href="#toast">toast</a> · <a href="#menu">menu</a> · <a href="#pokedex-tab1">pokedex-tab1</a> · <a href="#pokedex-tab2">pokedex-tab2</a> · <a href="#pokedex">pokedex</a> · <a href="#team">team</a> · <a href="#team-submenu">team-submenu</a> · <a href="#team-summary-info">team-summary-info</a> · <a href="#team-summary-moves">team-summary-moves</a> · <a href="#team-summary-stats">team-summary-stats</a> · <a href="#bag-items">bag-items</a> · <a href="#bag-keyItems">bag-keyItems</a> · <a href="#bag-medicine">bag-medicine</a> · <a href="#bag-pokeballs">bag-pokeballs</a> · <a href="#bag-tms">bag-tms</a> · <a href="#bag-key-item-menu">bag-key-item-menu</a> · <a href="#bag-team-pick">bag-team-pick</a> · <a href="#user">user</a> · <a href="#option">option</a> · <a href="#online">online</a> · <a href="#debug">debug</a> · <a href="#shop-prompt">shop-prompt</a> · <a href="#shop">shop</a> · <a href="#shop-quantity">shop-quantity</a> · <a href="#pc-player">pc-player</a> · <a href="#pc-item-storage">pc-item-storage</a> · <a href="#pc-deposit-item">pc-deposit-item</a> · <a href="#pc-quantity">pc-quantity</a> · <a href="#pc-center">pc-center</a> · <a href="#pc-storage">pc-storage</a> · <a href="#pc-withdraw">pc-withdraw</a> · <a href="#battle-command">battle-command</a> · <a href="#battle-fight">battle-fight</a> · <a href="#battle-bag">battle-bag</a> · <a href="#battle-party">battle-party</a> · <a href="#battle-message">battle-message</a> · <a href="#evolution-intro">evolution-intro</a> · <a href="#evolution-morph">evolution-morph</a> · <a href="#evolution-cancelled">evolution-cancelled</a> · <a href="#title">title</a> · <a href="#title-menu">title-menu</a> · <a href="#title-options">title-options</a></nav>
+<h2>Overworld UI <small>(rows: window theme · columns: UI scale)</small></h2>
+<section id="textbox"><h3>textbox</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/01-textbox.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/01-textbox.png" alt="textbox dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/01-textbox.png"><img loading="lazy" src="1920x1080/dark/scale-1/01-textbox.png" alt="textbox dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/01-textbox.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/01-textbox.png" alt="textbox dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/01-textbox.png"><img loading="lazy" src="1920x1080/light/scale-0.8/01-textbox.png" alt="textbox light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/01-textbox.png"><img loading="lazy" src="1920x1080/light/scale-1/01-textbox.png" alt="textbox light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/01-textbox.png"><img loading="lazy" src="1920x1080/light/scale-1.5/01-textbox.png" alt="textbox light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="yes-no"><h3>yes-no</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/02-yes-no.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/02-yes-no.png" alt="yes-no dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/02-yes-no.png"><img loading="lazy" src="1920x1080/dark/scale-1/02-yes-no.png" alt="yes-no dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/02-yes-no.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/02-yes-no.png" alt="yes-no dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/02-yes-no.png"><img loading="lazy" src="1920x1080/light/scale-0.8/02-yes-no.png" alt="yes-no light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/02-yes-no.png"><img loading="lazy" src="1920x1080/light/scale-1/02-yes-no.png" alt="yes-no light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/02-yes-no.png"><img loading="lazy" src="1920x1080/light/scale-1.5/02-yes-no.png" alt="yes-no light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="toast"><h3>toast</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/03-toast.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/03-toast.png" alt="toast dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/03-toast.png"><img loading="lazy" src="1920x1080/dark/scale-1/03-toast.png" alt="toast dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/03-toast.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/03-toast.png" alt="toast dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/03-toast.png"><img loading="lazy" src="1920x1080/light/scale-0.8/03-toast.png" alt="toast light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/03-toast.png"><img loading="lazy" src="1920x1080/light/scale-1/03-toast.png" alt="toast light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/03-toast.png"><img loading="lazy" src="1920x1080/light/scale-1.5/03-toast.png" alt="toast light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="menu"><h3>menu</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/04-menu.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/04-menu.png" alt="menu dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/04-menu.png"><img loading="lazy" src="1920x1080/dark/scale-1/04-menu.png" alt="menu dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/04-menu.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/04-menu.png" alt="menu dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/04-menu.png"><img loading="lazy" src="1920x1080/light/scale-0.8/04-menu.png" alt="menu light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/04-menu.png"><img loading="lazy" src="1920x1080/light/scale-1/04-menu.png" alt="menu light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/04-menu.png"><img loading="lazy" src="1920x1080/light/scale-1.5/04-menu.png" alt="menu light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="pokedex-tab1"><h3>pokedex-tab1</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/05-pokedex-tab1.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/05-pokedex-tab1.png" alt="pokedex-tab1 dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/05-pokedex-tab1.png"><img loading="lazy" src="1920x1080/dark/scale-1/05-pokedex-tab1.png" alt="pokedex-tab1 dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/05-pokedex-tab1.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/05-pokedex-tab1.png" alt="pokedex-tab1 dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/05-pokedex-tab1.png"><img loading="lazy" src="1920x1080/light/scale-0.8/05-pokedex-tab1.png" alt="pokedex-tab1 light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/05-pokedex-tab1.png"><img loading="lazy" src="1920x1080/light/scale-1/05-pokedex-tab1.png" alt="pokedex-tab1 light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/05-pokedex-tab1.png"><img loading="lazy" src="1920x1080/light/scale-1.5/05-pokedex-tab1.png" alt="pokedex-tab1 light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="pokedex-tab2"><h3>pokedex-tab2</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/05-pokedex-tab2.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/05-pokedex-tab2.png" alt="pokedex-tab2 dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/05-pokedex-tab2.png"><img loading="lazy" src="1920x1080/dark/scale-1/05-pokedex-tab2.png" alt="pokedex-tab2 dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/05-pokedex-tab2.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/05-pokedex-tab2.png" alt="pokedex-tab2 dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/05-pokedex-tab2.png"><img loading="lazy" src="1920x1080/light/scale-0.8/05-pokedex-tab2.png" alt="pokedex-tab2 light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/05-pokedex-tab2.png"><img loading="lazy" src="1920x1080/light/scale-1/05-pokedex-tab2.png" alt="pokedex-tab2 light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/05-pokedex-tab2.png"><img loading="lazy" src="1920x1080/light/scale-1.5/05-pokedex-tab2.png" alt="pokedex-tab2 light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="pokedex"><h3>pokedex</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/05-pokedex.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/05-pokedex.png" alt="pokedex dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/05-pokedex.png"><img loading="lazy" src="1920x1080/dark/scale-1/05-pokedex.png" alt="pokedex dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/05-pokedex.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/05-pokedex.png" alt="pokedex dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/05-pokedex.png"><img loading="lazy" src="1920x1080/light/scale-0.8/05-pokedex.png" alt="pokedex light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/05-pokedex.png"><img loading="lazy" src="1920x1080/light/scale-1/05-pokedex.png" alt="pokedex light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/05-pokedex.png"><img loading="lazy" src="1920x1080/light/scale-1.5/05-pokedex.png" alt="pokedex light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="team"><h3>team</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/06-team.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/06-team.png" alt="team dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/06-team.png"><img loading="lazy" src="1920x1080/dark/scale-1/06-team.png" alt="team dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/06-team.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/06-team.png" alt="team dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/06-team.png"><img loading="lazy" src="1920x1080/light/scale-0.8/06-team.png" alt="team light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/06-team.png"><img loading="lazy" src="1920x1080/light/scale-1/06-team.png" alt="team light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/06-team.png"><img loading="lazy" src="1920x1080/light/scale-1.5/06-team.png" alt="team light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="team-submenu"><h3>team-submenu</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/07-team-submenu.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/07-team-submenu.png" alt="team-submenu dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/07-team-submenu.png"><img loading="lazy" src="1920x1080/dark/scale-1/07-team-submenu.png" alt="team-submenu dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/07-team-submenu.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/07-team-submenu.png" alt="team-submenu dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/07-team-submenu.png"><img loading="lazy" src="1920x1080/light/scale-0.8/07-team-submenu.png" alt="team-submenu light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/07-team-submenu.png"><img loading="lazy" src="1920x1080/light/scale-1/07-team-submenu.png" alt="team-submenu light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/07-team-submenu.png"><img loading="lazy" src="1920x1080/light/scale-1.5/07-team-submenu.png" alt="team-submenu light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="team-summary-info"><h3>team-summary-info</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/08-team-summary-info.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/08-team-summary-info.png" alt="team-summary-info dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/08-team-summary-info.png"><img loading="lazy" src="1920x1080/dark/scale-1/08-team-summary-info.png" alt="team-summary-info dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/08-team-summary-info.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/08-team-summary-info.png" alt="team-summary-info dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/08-team-summary-info.png"><img loading="lazy" src="1920x1080/light/scale-0.8/08-team-summary-info.png" alt="team-summary-info light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/08-team-summary-info.png"><img loading="lazy" src="1920x1080/light/scale-1/08-team-summary-info.png" alt="team-summary-info light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/08-team-summary-info.png"><img loading="lazy" src="1920x1080/light/scale-1.5/08-team-summary-info.png" alt="team-summary-info light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="team-summary-moves"><h3>team-summary-moves</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/08-team-summary-moves.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/08-team-summary-moves.png" alt="team-summary-moves dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/08-team-summary-moves.png"><img loading="lazy" src="1920x1080/dark/scale-1/08-team-summary-moves.png" alt="team-summary-moves dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/08-team-summary-moves.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/08-team-summary-moves.png" alt="team-summary-moves dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/08-team-summary-moves.png"><img loading="lazy" src="1920x1080/light/scale-0.8/08-team-summary-moves.png" alt="team-summary-moves light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/08-team-summary-moves.png"><img loading="lazy" src="1920x1080/light/scale-1/08-team-summary-moves.png" alt="team-summary-moves light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/08-team-summary-moves.png"><img loading="lazy" src="1920x1080/light/scale-1.5/08-team-summary-moves.png" alt="team-summary-moves light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="team-summary-stats"><h3>team-summary-stats</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/08-team-summary-stats.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/08-team-summary-stats.png" alt="team-summary-stats dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/08-team-summary-stats.png"><img loading="lazy" src="1920x1080/dark/scale-1/08-team-summary-stats.png" alt="team-summary-stats dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/08-team-summary-stats.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/08-team-summary-stats.png" alt="team-summary-stats dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/08-team-summary-stats.png"><img loading="lazy" src="1920x1080/light/scale-0.8/08-team-summary-stats.png" alt="team-summary-stats light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/08-team-summary-stats.png"><img loading="lazy" src="1920x1080/light/scale-1/08-team-summary-stats.png" alt="team-summary-stats light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/08-team-summary-stats.png"><img loading="lazy" src="1920x1080/light/scale-1.5/08-team-summary-stats.png" alt="team-summary-stats light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="bag-items"><h3>bag-items</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/09-bag-items.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/09-bag-items.png" alt="bag-items dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/09-bag-items.png"><img loading="lazy" src="1920x1080/dark/scale-1/09-bag-items.png" alt="bag-items dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/09-bag-items.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/09-bag-items.png" alt="bag-items dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/09-bag-items.png"><img loading="lazy" src="1920x1080/light/scale-0.8/09-bag-items.png" alt="bag-items light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/09-bag-items.png"><img loading="lazy" src="1920x1080/light/scale-1/09-bag-items.png" alt="bag-items light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/09-bag-items.png"><img loading="lazy" src="1920x1080/light/scale-1.5/09-bag-items.png" alt="bag-items light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="bag-keyItems"><h3>bag-keyItems</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/09-bag-keyItems.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/09-bag-keyItems.png" alt="bag-keyItems dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/09-bag-keyItems.png"><img loading="lazy" src="1920x1080/dark/scale-1/09-bag-keyItems.png" alt="bag-keyItems dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/09-bag-keyItems.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/09-bag-keyItems.png" alt="bag-keyItems dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/09-bag-keyItems.png"><img loading="lazy" src="1920x1080/light/scale-0.8/09-bag-keyItems.png" alt="bag-keyItems light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/09-bag-keyItems.png"><img loading="lazy" src="1920x1080/light/scale-1/09-bag-keyItems.png" alt="bag-keyItems light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/09-bag-keyItems.png"><img loading="lazy" src="1920x1080/light/scale-1.5/09-bag-keyItems.png" alt="bag-keyItems light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="bag-medicine"><h3>bag-medicine</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/09-bag-medicine.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/09-bag-medicine.png" alt="bag-medicine dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/09-bag-medicine.png"><img loading="lazy" src="1920x1080/dark/scale-1/09-bag-medicine.png" alt="bag-medicine dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/09-bag-medicine.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/09-bag-medicine.png" alt="bag-medicine dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/09-bag-medicine.png"><img loading="lazy" src="1920x1080/light/scale-0.8/09-bag-medicine.png" alt="bag-medicine light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/09-bag-medicine.png"><img loading="lazy" src="1920x1080/light/scale-1/09-bag-medicine.png" alt="bag-medicine light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/09-bag-medicine.png"><img loading="lazy" src="1920x1080/light/scale-1.5/09-bag-medicine.png" alt="bag-medicine light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="bag-pokeballs"><h3>bag-pokeballs</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/09-bag-pokeballs.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/09-bag-pokeballs.png" alt="bag-pokeballs dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/09-bag-pokeballs.png"><img loading="lazy" src="1920x1080/dark/scale-1/09-bag-pokeballs.png" alt="bag-pokeballs dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/09-bag-pokeballs.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/09-bag-pokeballs.png" alt="bag-pokeballs dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/09-bag-pokeballs.png"><img loading="lazy" src="1920x1080/light/scale-0.8/09-bag-pokeballs.png" alt="bag-pokeballs light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/09-bag-pokeballs.png"><img loading="lazy" src="1920x1080/light/scale-1/09-bag-pokeballs.png" alt="bag-pokeballs light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/09-bag-pokeballs.png"><img loading="lazy" src="1920x1080/light/scale-1.5/09-bag-pokeballs.png" alt="bag-pokeballs light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="bag-tms"><h3>bag-tms</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/09-bag-tms.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/09-bag-tms.png" alt="bag-tms dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/09-bag-tms.png"><img loading="lazy" src="1920x1080/dark/scale-1/09-bag-tms.png" alt="bag-tms dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/09-bag-tms.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/09-bag-tms.png" alt="bag-tms dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/09-bag-tms.png"><img loading="lazy" src="1920x1080/light/scale-0.8/09-bag-tms.png" alt="bag-tms light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/09-bag-tms.png"><img loading="lazy" src="1920x1080/light/scale-1/09-bag-tms.png" alt="bag-tms light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/09-bag-tms.png"><img loading="lazy" src="1920x1080/light/scale-1.5/09-bag-tms.png" alt="bag-tms light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="bag-key-item-menu"><h3>bag-key-item-menu</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/10-bag-key-item-menu.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/10-bag-key-item-menu.png" alt="bag-key-item-menu dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/10-bag-key-item-menu.png"><img loading="lazy" src="1920x1080/dark/scale-1/10-bag-key-item-menu.png" alt="bag-key-item-menu dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/10-bag-key-item-menu.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/10-bag-key-item-menu.png" alt="bag-key-item-menu dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/10-bag-key-item-menu.png"><img loading="lazy" src="1920x1080/light/scale-0.8/10-bag-key-item-menu.png" alt="bag-key-item-menu light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/10-bag-key-item-menu.png"><img loading="lazy" src="1920x1080/light/scale-1/10-bag-key-item-menu.png" alt="bag-key-item-menu light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/10-bag-key-item-menu.png"><img loading="lazy" src="1920x1080/light/scale-1.5/10-bag-key-item-menu.png" alt="bag-key-item-menu light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="bag-team-pick"><h3>bag-team-pick</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/11-bag-team-pick.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/11-bag-team-pick.png" alt="bag-team-pick dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/11-bag-team-pick.png"><img loading="lazy" src="1920x1080/dark/scale-1/11-bag-team-pick.png" alt="bag-team-pick dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/11-bag-team-pick.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/11-bag-team-pick.png" alt="bag-team-pick dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/11-bag-team-pick.png"><img loading="lazy" src="1920x1080/light/scale-0.8/11-bag-team-pick.png" alt="bag-team-pick light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/11-bag-team-pick.png"><img loading="lazy" src="1920x1080/light/scale-1/11-bag-team-pick.png" alt="bag-team-pick light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/11-bag-team-pick.png"><img loading="lazy" src="1920x1080/light/scale-1.5/11-bag-team-pick.png" alt="bag-team-pick light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="user"><h3>user</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/12-user.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/12-user.png" alt="user dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/12-user.png"><img loading="lazy" src="1920x1080/dark/scale-1/12-user.png" alt="user dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/12-user.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/12-user.png" alt="user dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/12-user.png"><img loading="lazy" src="1920x1080/light/scale-0.8/12-user.png" alt="user light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/12-user.png"><img loading="lazy" src="1920x1080/light/scale-1/12-user.png" alt="user light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/12-user.png"><img loading="lazy" src="1920x1080/light/scale-1.5/12-user.png" alt="user light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="option"><h3>option</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/13-option.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/13-option.png" alt="option dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/13-option.png"><img loading="lazy" src="1920x1080/dark/scale-1/13-option.png" alt="option dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/13-option.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/13-option.png" alt="option dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/13-option.png"><img loading="lazy" src="1920x1080/light/scale-0.8/13-option.png" alt="option light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/13-option.png"><img loading="lazy" src="1920x1080/light/scale-1/13-option.png" alt="option light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/13-option.png"><img loading="lazy" src="1920x1080/light/scale-1.5/13-option.png" alt="option light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="online"><h3>online</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/14-online.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/14-online.png" alt="online dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/14-online.png"><img loading="lazy" src="1920x1080/dark/scale-1/14-online.png" alt="online dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/14-online.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/14-online.png" alt="online dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/14-online.png"><img loading="lazy" src="1920x1080/light/scale-0.8/14-online.png" alt="online light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/14-online.png"><img loading="lazy" src="1920x1080/light/scale-1/14-online.png" alt="online light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/14-online.png"><img loading="lazy" src="1920x1080/light/scale-1.5/14-online.png" alt="online light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="debug"><h3>debug</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/15-debug.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/15-debug.png" alt="debug dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/15-debug.png"><img loading="lazy" src="1920x1080/dark/scale-1/15-debug.png" alt="debug dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/15-debug.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/15-debug.png" alt="debug dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/15-debug.png"><img loading="lazy" src="1920x1080/light/scale-0.8/15-debug.png" alt="debug light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/15-debug.png"><img loading="lazy" src="1920x1080/light/scale-1/15-debug.png" alt="debug light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/15-debug.png"><img loading="lazy" src="1920x1080/light/scale-1.5/15-debug.png" alt="debug light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="shop-prompt"><h3>shop-prompt</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/16-shop-prompt.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/16-shop-prompt.png" alt="shop-prompt dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/16-shop-prompt.png"><img loading="lazy" src="1920x1080/dark/scale-1/16-shop-prompt.png" alt="shop-prompt dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/16-shop-prompt.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/16-shop-prompt.png" alt="shop-prompt dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/16-shop-prompt.png"><img loading="lazy" src="1920x1080/light/scale-0.8/16-shop-prompt.png" alt="shop-prompt light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/16-shop-prompt.png"><img loading="lazy" src="1920x1080/light/scale-1/16-shop-prompt.png" alt="shop-prompt light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/16-shop-prompt.png"><img loading="lazy" src="1920x1080/light/scale-1.5/16-shop-prompt.png" alt="shop-prompt light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="shop"><h3>shop</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/17-shop.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/17-shop.png" alt="shop dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/17-shop.png"><img loading="lazy" src="1920x1080/dark/scale-1/17-shop.png" alt="shop dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/17-shop.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/17-shop.png" alt="shop dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/17-shop.png"><img loading="lazy" src="1920x1080/light/scale-0.8/17-shop.png" alt="shop light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/17-shop.png"><img loading="lazy" src="1920x1080/light/scale-1/17-shop.png" alt="shop light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/17-shop.png"><img loading="lazy" src="1920x1080/light/scale-1.5/17-shop.png" alt="shop light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="shop-quantity"><h3>shop-quantity</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/18-shop-quantity.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/18-shop-quantity.png" alt="shop-quantity dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/18-shop-quantity.png"><img loading="lazy" src="1920x1080/dark/scale-1/18-shop-quantity.png" alt="shop-quantity dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/18-shop-quantity.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/18-shop-quantity.png" alt="shop-quantity dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/18-shop-quantity.png"><img loading="lazy" src="1920x1080/light/scale-0.8/18-shop-quantity.png" alt="shop-quantity light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/18-shop-quantity.png"><img loading="lazy" src="1920x1080/light/scale-1/18-shop-quantity.png" alt="shop-quantity light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/18-shop-quantity.png"><img loading="lazy" src="1920x1080/light/scale-1.5/18-shop-quantity.png" alt="shop-quantity light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="pc-player"><h3>pc-player</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/19-pc-player.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/19-pc-player.png" alt="pc-player dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/19-pc-player.png"><img loading="lazy" src="1920x1080/dark/scale-1/19-pc-player.png" alt="pc-player dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/19-pc-player.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/19-pc-player.png" alt="pc-player dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/19-pc-player.png"><img loading="lazy" src="1920x1080/light/scale-0.8/19-pc-player.png" alt="pc-player light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/19-pc-player.png"><img loading="lazy" src="1920x1080/light/scale-1/19-pc-player.png" alt="pc-player light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/19-pc-player.png"><img loading="lazy" src="1920x1080/light/scale-1.5/19-pc-player.png" alt="pc-player light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="pc-item-storage"><h3>pc-item-storage</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/20-pc-item-storage.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/20-pc-item-storage.png" alt="pc-item-storage dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/20-pc-item-storage.png"><img loading="lazy" src="1920x1080/dark/scale-1/20-pc-item-storage.png" alt="pc-item-storage dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/20-pc-item-storage.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/20-pc-item-storage.png" alt="pc-item-storage dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/20-pc-item-storage.png"><img loading="lazy" src="1920x1080/light/scale-0.8/20-pc-item-storage.png" alt="pc-item-storage light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/20-pc-item-storage.png"><img loading="lazy" src="1920x1080/light/scale-1/20-pc-item-storage.png" alt="pc-item-storage light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/20-pc-item-storage.png"><img loading="lazy" src="1920x1080/light/scale-1.5/20-pc-item-storage.png" alt="pc-item-storage light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="pc-deposit-item"><h3>pc-deposit-item</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/21-pc-deposit-item.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/21-pc-deposit-item.png" alt="pc-deposit-item dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/21-pc-deposit-item.png"><img loading="lazy" src="1920x1080/dark/scale-1/21-pc-deposit-item.png" alt="pc-deposit-item dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/21-pc-deposit-item.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/21-pc-deposit-item.png" alt="pc-deposit-item dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/21-pc-deposit-item.png"><img loading="lazy" src="1920x1080/light/scale-0.8/21-pc-deposit-item.png" alt="pc-deposit-item light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/21-pc-deposit-item.png"><img loading="lazy" src="1920x1080/light/scale-1/21-pc-deposit-item.png" alt="pc-deposit-item light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/21-pc-deposit-item.png"><img loading="lazy" src="1920x1080/light/scale-1.5/21-pc-deposit-item.png" alt="pc-deposit-item light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="pc-quantity"><h3>pc-quantity</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/22-pc-quantity.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/22-pc-quantity.png" alt="pc-quantity dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/22-pc-quantity.png"><img loading="lazy" src="1920x1080/dark/scale-1/22-pc-quantity.png" alt="pc-quantity dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/22-pc-quantity.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/22-pc-quantity.png" alt="pc-quantity dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/22-pc-quantity.png"><img loading="lazy" src="1920x1080/light/scale-0.8/22-pc-quantity.png" alt="pc-quantity light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/22-pc-quantity.png"><img loading="lazy" src="1920x1080/light/scale-1/22-pc-quantity.png" alt="pc-quantity light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/22-pc-quantity.png"><img loading="lazy" src="1920x1080/light/scale-1.5/22-pc-quantity.png" alt="pc-quantity light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="pc-center"><h3>pc-center</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/23-pc-center.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/23-pc-center.png" alt="pc-center dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/23-pc-center.png"><img loading="lazy" src="1920x1080/dark/scale-1/23-pc-center.png" alt="pc-center dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/23-pc-center.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/23-pc-center.png" alt="pc-center dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/23-pc-center.png"><img loading="lazy" src="1920x1080/light/scale-0.8/23-pc-center.png" alt="pc-center light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/23-pc-center.png"><img loading="lazy" src="1920x1080/light/scale-1/23-pc-center.png" alt="pc-center light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/23-pc-center.png"><img loading="lazy" src="1920x1080/light/scale-1.5/23-pc-center.png" alt="pc-center light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="pc-storage"><h3>pc-storage</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/24-pc-storage.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/24-pc-storage.png" alt="pc-storage dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/24-pc-storage.png"><img loading="lazy" src="1920x1080/dark/scale-1/24-pc-storage.png" alt="pc-storage dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/24-pc-storage.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/24-pc-storage.png" alt="pc-storage dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/24-pc-storage.png"><img loading="lazy" src="1920x1080/light/scale-0.8/24-pc-storage.png" alt="pc-storage light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/24-pc-storage.png"><img loading="lazy" src="1920x1080/light/scale-1/24-pc-storage.png" alt="pc-storage light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/24-pc-storage.png"><img loading="lazy" src="1920x1080/light/scale-1.5/24-pc-storage.png" alt="pc-storage light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<section id="pc-withdraw"><h3>pc-withdraw</h3>
+<table><thead><tr><th></th><th>×0.8</th><th>×1</th><th>×1.5</th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/scale-0.8/25-pc-withdraw.png"><img loading="lazy" src="1920x1080/dark/scale-0.8/25-pc-withdraw.png" alt="pc-withdraw dark scale-0.8"></a></td><td><a href="1920x1080/dark/scale-1/25-pc-withdraw.png"><img loading="lazy" src="1920x1080/dark/scale-1/25-pc-withdraw.png" alt="pc-withdraw dark scale-1"></a></td><td><a href="1920x1080/dark/scale-1.5/25-pc-withdraw.png"><img loading="lazy" src="1920x1080/dark/scale-1.5/25-pc-withdraw.png" alt="pc-withdraw dark scale-1.5"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/scale-0.8/25-pc-withdraw.png"><img loading="lazy" src="1920x1080/light/scale-0.8/25-pc-withdraw.png" alt="pc-withdraw light scale-0.8"></a></td><td><a href="1920x1080/light/scale-1/25-pc-withdraw.png"><img loading="lazy" src="1920x1080/light/scale-1/25-pc-withdraw.png" alt="pc-withdraw light scale-1"></a></td><td><a href="1920x1080/light/scale-1.5/25-pc-withdraw.png"><img loading="lazy" src="1920x1080/light/scale-1.5/25-pc-withdraw.png" alt="pc-withdraw light scale-1.5"></a></td></tr>
+</tbody></table></section>
+<h2>Battle and evolution <small>(rows: window theme · the UI scale option does not reach them)</small></h2>
+<section id="battle-command"><h3>battle-command</h3>
+<table><thead><tr><th></th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/battle/01-battle-command.png"><img loading="lazy" src="1920x1080/dark/battle/01-battle-command.png" alt="battle-command dark battle"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/battle/01-battle-command.png"><img loading="lazy" src="1920x1080/light/battle/01-battle-command.png" alt="battle-command light battle"></a></td></tr>
+</tbody></table></section>
+<section id="battle-fight"><h3>battle-fight</h3>
+<table><thead><tr><th></th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/battle/02-battle-fight.png"><img loading="lazy" src="1920x1080/dark/battle/02-battle-fight.png" alt="battle-fight dark battle"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/battle/02-battle-fight.png"><img loading="lazy" src="1920x1080/light/battle/02-battle-fight.png" alt="battle-fight light battle"></a></td></tr>
+</tbody></table></section>
+<section id="battle-bag"><h3>battle-bag</h3>
+<table><thead><tr><th></th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/battle/03-battle-bag.png"><img loading="lazy" src="1920x1080/dark/battle/03-battle-bag.png" alt="battle-bag dark battle"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/battle/03-battle-bag.png"><img loading="lazy" src="1920x1080/light/battle/03-battle-bag.png" alt="battle-bag light battle"></a></td></tr>
+</tbody></table></section>
+<section id="battle-party"><h3>battle-party</h3>
+<table><thead><tr><th></th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/battle/04-battle-party.png"><img loading="lazy" src="1920x1080/dark/battle/04-battle-party.png" alt="battle-party dark battle"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/battle/04-battle-party.png"><img loading="lazy" src="1920x1080/light/battle/04-battle-party.png" alt="battle-party light battle"></a></td></tr>
+</tbody></table></section>
+<section id="battle-message"><h3>battle-message</h3>
+<table><thead><tr><th></th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/battle/05-battle-message.png"><img loading="lazy" src="1920x1080/dark/battle/05-battle-message.png" alt="battle-message dark battle"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/battle/05-battle-message.png"><img loading="lazy" src="1920x1080/light/battle/05-battle-message.png" alt="battle-message light battle"></a></td></tr>
+</tbody></table></section>
+<section id="evolution-intro"><h3>evolution-intro</h3>
+<table><thead><tr><th></th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/battle/06-evolution-intro.png"><img loading="lazy" src="1920x1080/dark/battle/06-evolution-intro.png" alt="evolution-intro dark battle"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/battle/06-evolution-intro.png"><img loading="lazy" src="1920x1080/light/battle/06-evolution-intro.png" alt="evolution-intro light battle"></a></td></tr>
+</tbody></table></section>
+<section id="evolution-morph"><h3>evolution-morph</h3>
+<table><thead><tr><th></th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/battle/07-evolution-morph.png"><img loading="lazy" src="1920x1080/dark/battle/07-evolution-morph.png" alt="evolution-morph dark battle"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/battle/07-evolution-morph.png"><img loading="lazy" src="1920x1080/light/battle/07-evolution-morph.png" alt="evolution-morph light battle"></a></td></tr>
+</tbody></table></section>
+<section id="evolution-cancelled"><h3>evolution-cancelled</h3>
+<table><thead><tr><th></th></tr></thead><tbody>
+<tr><th scope="row">dark</th><td><a href="1920x1080/dark/battle/08-evolution-cancelled.png"><img loading="lazy" src="1920x1080/dark/battle/08-evolution-cancelled.png" alt="evolution-cancelled dark battle"></a></td></tr>
+<tr><th scope="row">light</th><td><a href="1920x1080/light/battle/08-evolution-cancelled.png"><img loading="lazy" src="1920x1080/light/battle/08-evolution-cancelled.png" alt="evolution-cancelled light battle"></a></td></tr>
+</tbody></table></section>
+<h2>Title screen <small>(neither themed nor scaled)</small></h2>
+<section id="title"><h3>title</h3>
+<table><thead><tr><th></th></tr></thead><tbody>
+<tr><th scope="row">—</th><td><a href="1920x1080/title/01-title.png"><img loading="lazy" src="1920x1080/title/01-title.png" alt="title — title"></a></td></tr>
+</tbody></table></section>
+<section id="title-menu"><h3>title-menu</h3>
+<table><thead><tr><th></th></tr></thead><tbody>
+<tr><th scope="row">—</th><td><a href="1920x1080/title/02-title-menu.png"><img loading="lazy" src="1920x1080/title/02-title-menu.png" alt="title-menu — title"></a></td></tr>
+</tbody></table></section>
+<section id="title-options"><h3>title-options</h3>
+<table><thead><tr><th></th></tr></thead><tbody>
+<tr><th scope="row">—</th><td><a href="1920x1080/title/03-title-options.png"><img loading="lazy" src="1920x1080/title/03-title-options.png" alt="title-options — title"></a></td></tr>
+</tbody></table></section>
+</div>
+<script>
+  const vp = document.getElementById('vp'), w = document.getElementById('w');
+  vp.onchange = () => document.querySelectorAll('.vp').forEach(d => { d.hidden = d.dataset.vp !== vp.value; });
+  w.oninput = () => document.body.style.setProperty('--w', w.value + 'px');
+</script>
+</body></html>

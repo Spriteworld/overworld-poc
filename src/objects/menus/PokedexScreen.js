@@ -4,7 +4,7 @@ import PokedexList from '../ui/PokedexList.js';
 import {
   SX, SY, SW, SH,
   DEX_LIST_W, DEX_DETAIL_X, DEX_DETAIL_W,
-  TEXT_STYLE_BOLD, TEXT_STYLE_HINT,
+  TEXT_STYLE_BOLD, TEXT_STYLE_HINT, UI_COLORS,
 } from './layout.js';
 import { drawMonDetail, getMonDetailTabs } from './MonDetail.js';
 
@@ -52,7 +52,7 @@ export default class PokedexScreen {
 
     // ── Divider ────────────────────────────────────────────────────────
     const div = scene.add.graphics();
-    div.lineStyle(1, 0xcccccc, 1);
+    div.lineStyle(1, UI_COLORS.rule, 1);
     div.lineBetween(SX + DEX_LIST_W + 16, SY + 36, SX + DEX_LIST_W + 16, SY + SH - 30);
     reg(div);
 

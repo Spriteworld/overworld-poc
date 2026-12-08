@@ -4,7 +4,7 @@ export default {
   play_sound(runner, cmd) {
     const channel = cmd.channel ?? 'sfx';
     if (channel === 'bgm') {
-      playBgm(runner._scene, cmd.key, cmd.loop ?? true);
+      playBgm(runner._scene, cmd.key, cmd.loop ?? true, { fade: cmd.fade });
     } else {
       playSfx(runner._scene, cmd.key, cmd.loop ?? false);
     }
@@ -21,7 +21,7 @@ export default {
   },
 
   bgm_start(runner, cmd) {
-    lazyLoadBgm(runner._scene, cmd.key, cmd.loop ?? true);
+    lazyLoadBgm(runner._scene, cmd.key, cmd.loop ?? true, { fade: cmd.fade });
     runner._step();
   },
 

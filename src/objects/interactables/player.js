@@ -4,6 +4,10 @@ import { safeSetPosition } from '@Utilities/safeSetPosition.js';
 import { gameState } from '@Data/gameState.js';
 import store from '../../store/index.js';
 import TimeOverlayDebug from '@Objects/TimeOverlayDebug.js';
+import { fovZoom, installPixelSnap, FOV_MIN, FOV_MAX, FOV_DEFAULT } from '@Utilities/fovZoom.js';
+
+/** Wheel delta that counts as one FOV step (one mouse notch is ~100). */
+const WHEEL_STEP = 100;
 
 export default class {
   constructor(scene) {
@@ -88,9 +92,21 @@ export default class {
     const lerp = smoothCam ? 0.3 : 1;
     this.scene.cameras.main.startFollow(this.player, true, lerp, lerp);
     this.scene.cameras.main.setFollowOffset(-(this.player.width/2), -(this.player.height/2));
+    // Keep tiles on whole screen pixels at the fractional zooms of smaller FOVs.
+    this._pixelSnapOff = installPixelSnap(this.scene.cameras.main);
     this._updateCameraZoom();
     this._resizeHandler = () => this._updateCameraZoom();
     this.scene.scale.on('resize', this._resizeHandler);
+    // Re-zoom live when the FOV option changes (pause menu or title options).
+    this._fovUnsub = store.subscribe((m) => {
+      if (m.type === 'game/SET_FOV' || (m.type === 'game/APPLY_OPTIONS' && m.payload?.fov != null)) {
+        this._updateCameraZoom();
+      }
+    });
+    // Mouse wheel steps the FOV: up zooms in (towards GBA), down zooms out.
+    this._wheelAcc = 0;
+    this._wheelHandler = (pointer, over, dx, dy) => this._onWheel(dy, pointer?.event?.deltaMode);
+    this.scene.input.on('wheel', this._wheelHandler);
     if (smoothCam) {
       // Snap to the player on scene entry so the lerp doesn't pan in from (0,0).
       // `this.player.x/y` are still tile indices here — GridEngine moves the sprite to
@@ -115,17 +131,40 @@ export default class {
 
   }
 
+  /**
+   * Step the FOV from wheel input. The first event of a gesture steps at
+   * once; after that delta accumulates and steps every WHEEL_STEP, so a
+   * trackpad's stream of small deltas behaves like mouse notches. Ignored
+   * while player input is off (menus, dialogue, cutscenes).
+   * @param {number} dy - wheel deltaY (negative = scroll up = zoom in)
+   * @param {number} [mode] - WheelEvent.deltaMode (0 px, 1 lines, 2 pages)
+   */
+  _onWheel(dy, mode = 0) {
+    if (this.scene.registry.get('player_input') === false || !dy) return;
+    if (mode === 1) dy *= 40;        // Firefox reports lines (3 per notch)
+    else if (mode === 2) dy *= 800;  // pages
+    const now = Date.now();
+    const dir = Math.sign(dy);
+    let steps;
+    if (now - (this._wheelAt ?? 0) > 250 || dir !== this._wheelDir) {
+      this._wheelAcc = 0;
+      steps = dir;
+    } else {
+      this._wheelAcc += dy;
+      steps = Math.trunc(this._wheelAcc / WHEEL_STEP);
+      this._wheelAcc -= steps * WHEEL_STEP;
+    }
+    this._wheelAt = now;
+    this._wheelDir = dir;
+    if (!steps) return;
+    const cur = store.state.game.fov ?? FOV_DEFAULT;
+    const next = Math.min(FOV_MAX, Math.max(FOV_MIN, cur + steps));
+    if (next !== cur) store.commit('game/SET_FOV', next);
+  }
+
   _updateCameraZoom() {
-    const w = this.scene.scale.width;
-    let targetTiles;
-    if (w >= 2560) targetTiles = 42;
-    else if (w >= 1920) targetTiles = 32;
-    else if (w >= 1366) targetTiles = 26;
-    else if (w >= 1024) targetTiles = 20;
-    else if (w >= 768) targetTiles = 16;
-    else targetTiles = 12;
-    const rawZoom = w / (targetTiles * Tile.WIDTH);
-    const zoom = Math.max(1, Math.round(rawZoom));
+    const { width, height } = this.scene.scale;
+    const zoom = fovZoom(width, height, store.state.game.fov, Tile.WIDTH);
     this.scene.cameras.main.setZoom(zoom);
   }
 
@@ -350,18 +389,27 @@ export default class {
         return;
       }
 
-      const layer = this.scene.gridEngine.getCharLayer?.('player');
-      console.log('[layerTransition] player layer:', layer);
-      if (layer === from) {
-        this.scene.gridEngine.setTransition({ x, y }, from, to);
-      }
-      if (layer === to) {
-        this.scene.gridEngine.setTransition({ x, y }, to, from);
-      }
+      // GridEngine: a character stepping onto (x, y) while on `from` is put on `to` (and the tile must be walkable
+      // on `to`). One object is one direction; a two-way crossing is a pair of objects, e.g. skyland's bridge:
+      // ground->bridge on the first bridge tile, bridge->ground on the ground tile beside it. Registered as written
+      // whatever layer the player starts on (a reversed copy for the start layer made the stairs unusable).
+      this.scene.gridEngine.setTransition({ x, y }, from, to);
     });
   }
 
   destroy() {
+    if (this._fovUnsub) {
+      this._fovUnsub();
+      this._fovUnsub = null;
+    }
+    if (this._wheelHandler) {
+      this.scene.input?.off('wheel', this._wheelHandler);
+      this._wheelHandler = null;
+    }
+    if (this._pixelSnapOff) {
+      this._pixelSnapOff();
+      this._pixelSnapOff = null;
+    }
     if (this._resizeHandler) {
       this.scene.scale.off('resize', this._resizeHandler);
       this._resizeHandler = null;

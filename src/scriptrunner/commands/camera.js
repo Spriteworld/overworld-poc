@@ -25,8 +25,7 @@ export default {
   },
 
   camera_follow_npc(runner, cmd) {
-    const npc = runner._scene.characters?.get(cmd.name)
-             ?? runner._scene.characters?.get('npc_' + cmd.name);
+    const npc = runner._scene.characters?.get(cmd.name);
     const ge  = runner._scene.gridEngine;
     if (npc && (!ge || ge.hasCharacter(npc.config.id))) {
       runner._scene.cameras.main.startFollow(npc, true, 1);

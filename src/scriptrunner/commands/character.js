@@ -2,8 +2,9 @@ import { safeSetPosition } from '../../utilities/safeSetPosition.js';
 
 const EXCLAIM_ANIM_KEY = 'trainer-spotted';
 
+/** Look up a character by its exact id (Tiled object name, spawn name or 'player'); no prefix guessing. */
 function resolveChar(scene, name) {
-  return scene.characters?.get(name) ?? scene.characters?.get('npc_' + name);
+  return scene.characters?.get(name);
 }
 
 /**
@@ -16,7 +17,7 @@ function geKnows(scene, id) {
   return !ge || ge.hasCharacter(id);
 }
 
-export default {
+const commands = {
   look(runner, cmd) {
     const char = resolveChar(runner._scene, cmd.target ?? 'player');
     if (char && geKnows(runner._scene, char.config.id)) {
@@ -30,12 +31,7 @@ export default {
   face_char(runner, cmd) {
     const char1 = resolveChar(runner._scene, cmd.character1);
     const ge    = runner._scene.gridEngine;
-    // Resolve char2's id for position lookup (with or without npc_ prefix).
-    const char2Id = !ge
-      ? cmd.character2
-      : (ge.hasCharacter(cmd.character2)
-        ? cmd.character2
-        : (ge.hasCharacter('npc_' + cmd.character2) ? 'npc_' + cmd.character2 : null));
+    const char2Id = !ge || ge.hasCharacter(cmd.character2) ? cmd.character2 : null;
     const char1Ok = char1 && geKnows(runner._scene, char1.config.id);
     if (char1Ok && char2Id && ge) {
       const char1pos = ge.getPosition(char1.config.id);
@@ -53,7 +49,6 @@ export default {
   },
 
   movement_behavior(runner, cmd) {
-    console.log('movement_behavior command:', cmd);
     const npc = resolveChar(runner._scene, cmd.character1);
     if (npc) {
       const target = cmd.value === 'follow'
@@ -68,8 +63,7 @@ export default {
 
   show_exclamation(runner, cmd) {
     const targetId = cmd.target ?? 'player';
-    const char = runner._scene.characters?.get(targetId)
-              ?? runner._scene.characters?.get('npc_' + targetId);
+    const char = resolveChar(runner._scene, targetId);
     if (!char || !geKnows(runner._scene, char.config.id)) { runner._step(); return; }
     if (!runner._scene.anims.exists(EXCLAIM_ANIM_KEY)) {
       runner._scene.anims.create({
@@ -93,14 +87,20 @@ export default {
 
   knockback(runner, cmd) {
     const targetId = cmd.target ?? 'player';
+    const char     = resolveChar(runner._scene, targetId);
     if (!runner._scene.gridEngine || !geKnows(runner._scene, targetId)) { runner._step(); return; }
     const pos = runner._scene.gridEngine.getPosition(targetId);
     if (!pos) { runner._step(); return; }
     const { dx, dy } = runner._resolveKnockbackDirection(cmd.direction ?? 'away_from_player', targetId, cmd.source);
     const tiles = cmd.tiles ?? 1;
     const dest  = { x: pos.x + dx * tiles, y: pos.y + dy * tiles };
-    const char = resolveChar(runner._scene, targetId);
     safeSetPosition(runner._scene, targetId, dest, undefined, { sprite: char })
-      .then(() => runner._step());
+      .catch(e => console.warn(`[ScriptRunner] knockback: teleport of "${targetId}" failed:`, e))
+      .finally(() => runner._step());
   },
 };
+
+// The Tiled/editor schema names this command `look-npc` (cmd-look-npc); same fields as `look`.
+commands['look-npc'] = commands.look;
+
+export default commands;

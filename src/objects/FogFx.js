@@ -1,4 +1,5 @@
 import { SHADER_KEYS } from '@Worlds/_base/shaders/keys.js';
+import { attachPostPipeline } from '@Objects/fxFade.js';
 import { SHADER_ASSET_KEYS } from '@/asset-key.js';
 
 /** Cloud-noise textures FogFx randomly picks from when no explicit
@@ -29,6 +30,30 @@ export const FOG_VARIANTS = {
   light_fog: { intensity: 0.30, color: [0.90, 0.93, 0.96], drift: 2, lightRadiusBoost: 1.5 },
 };
 
+/**
+ * Scale every pointlight's radius by the strongest boost among the scene's
+ * live fog controllers, each scaled by its fade (1 + (boost − 1) × fade).
+ * The multiplier currently applied is stored on the light as `_fogBoosted`
+ * (0 = none), so this can be called any number of times and always lands on
+ * the right radius.
+ */
+function applyFogLightBoost(scene) {
+  let target = 1;
+  for (const fog of scene?._fogLightBoosters ?? []) {
+    target = Math.max(target, 1 + (fog._lightRadiusBoost - 1) * (fog.fade ?? 1));
+  }
+  const lights = scene?.mapPlugins?.light?.getLights?.() ?? [];
+  for (const l of lights) {
+    if (!l) continue;
+    const applied = l._fogBoosted || 1;
+    if (applied === target) continue;
+    const ratio = target / applied;
+    l.radius *= ratio;
+    if (l._darknessBase) l._darknessBase.radius *= ratio;
+    l._fogBoosted = target === 1 ? 0 : target;
+  }
+}
+
 export default class FogFx {
   constructor(scene, opts = {}) {
     this.scene  = scene;
@@ -37,9 +62,9 @@ export default class FogFx {
 
     if (!this.camera) { this._dead = true; return; }
 
-    this.camera.setPostPipeline(SHADER_KEYS.FOG);
-    this.pipeline = this.camera.getPostPipeline(SHADER_KEYS.FOG);
+    this.pipeline = attachPostPipeline(this.camera, SHADER_KEYS.FOG);
     if (!this.pipeline) { this._dead = true; return; }
+    this.setFade(opts.fade ?? 1);
 
     this.pipeline.setCamera?.(this.camera);
     this.pipeline.setIntensity?.(opts.intensity ?? 0.55);
@@ -52,15 +77,27 @@ export default class FogFx {
     this._textureKey = opts.texture ?? FOG_TEXTURES[Math.floor(Math.random() * FOG_TEXTURES.length)];
     this.pipeline.setTexture?.(this._textureKey);
 
-    // Pointlight radius scaling — applied on first update() because lights
-    // are created during plugin.init() AFTER FogFx itself is constructed.
+    // Pointlight radius scaling — applied from update() because lights are
+    // created during plugin.init() AFTER FogFx itself is constructed. The
+    // boost follows the fade, and the scene keeps a set of fog controllers
+    // so two fogs cross-fading share the lights (see applyFogLightBoost).
     this._lightRadiusBoost = opts.lightRadiusBoost ?? 1.0;
-    this._lightsBoosted    = false;
+    this._lightsDirty      = true;
+    if (this._lightRadiusBoost !== 1.0) {
+      (scene._fogLightBoosters ??= new Set()).add(this);
+    }
     this._timeSec = 0;
   }
 
   /** The cloud-noise texture key currently active on this fog instance. */
   getTextureKey() { return this._textureKey; }
+
+  /** 0..1 — how much of the effect shows; tweened by fadeWeatherFx when weather changes. */
+  setFade(v) {
+    this.fade = v;
+    this.pipeline?.setFade?.(v);
+    this._lightsDirty = true;
+  }
 
   /**
    * Per-frame uniform refresh. Time drives the noise drift; scroll keeps
@@ -78,19 +115,11 @@ export default class FogFx {
     this.pipeline.setResolution?.(this.camera.width / zoom, this.camera.height / zoom);
     this.pipeline.setScroll?.(this.camera.scrollX, this.camera.scrollY);
 
-    // Apply the radius boost on the first tick — by now plugin.init() has
-    // run and the pointlights exist. We also tag the light so the boost
-    // isn't double-applied (defensive against future re-entry).
-    if (!this._lightsBoosted && this._lightRadiusBoost !== 1.0) {
-      const lights = this.scene?.mapPlugins?.light?.getLights?.() ?? [];
-      const m = this._lightRadiusBoost;
-      for (const l of lights) {
-        if (!l || l._fogBoosted) continue;
-        l.radius *= m;
-        if (l._darknessBase) l._darknessBase.radius *= m;
-        l._fogBoosted = m;   // flag holds the multiplier for clean restore
-      }
-      this._lightsBoosted = true;
+    // Re-apply the light boost on the first tick (by now plugin.init() has
+    // run and the pointlights exist) and whenever the fade has moved.
+    if (this._lightsDirty && this._lightRadiusBoost !== 1.0) {
+      applyFogLightBoost(this.scene);
+      this._lightsDirty = false;
     }
   }
 
@@ -98,23 +127,18 @@ export default class FogFx {
     if (this._destroyed) return;
     this._destroyed = true;
 
+    // Always leave the set: the scene object is reused when the map restarts.
+    this.scene?._fogLightBoosters?.delete(this);
+
     const status = this.scene?.sys?.settings?.status;
     const sceneDown = typeof status === 'number' && status >= 8;
     if (!sceneDown) {
-      // Restore each light's radius to its pre-fog value. Read the stored
-      // multiplier off the light itself rather than this._lightRadiusBoost
-      // so a different fog instance with a different boost can hand off
-      // cleanly during a per-zone weather swap.
-      const lights = this.scene?.mapPlugins?.light?.getLights?.() ?? [];
-      for (const l of lights) {
-        if (!l?._fogBoosted) continue;
-        l.radius /= l._fogBoosted;
-        if (l._darknessBase) l._darknessBase.radius /= l._fogBoosted;
-        l._fogBoosted = 0;
-      }
+      // Hand the lights back: with no other fog left they return to their
+      // pre-fog radius, otherwise they take the remaining fog's boost.
+      applyFogLightBoost(this.scene);
 
       this.pipeline?.setCamera?.(null);
-      try { this.camera?.removePostPipeline(SHADER_KEYS.FOG); } catch (_) {}
+      try { if (this.pipeline) this.camera?.removePostPipeline(this.pipeline); } catch (_) {}
     }
 
     this.scene    = null;

@@ -11,24 +11,6 @@ export const MW     = 170;
 export const ITEM_H = 28;
 export const PAD    = 12;
 
-// ─── Team screen ───────────────────────────────────────────────────────────
-export const TEAM_PAD_X    = 16;
-export const TEAM_START_Y  = 42;
-
-// Split point between the list column (left, ~40%) and info panel (right, ~60%).
-export const TEAM_SPLIT_X  = 320;
-
-// Left column — vertical list of all 6 slots.
-export const TEAM_LIST_X   = SX + TEAM_PAD_X;
-export const TEAM_LIST_W   = TEAM_SPLIT_X - TEAM_PAD_X * 2;
-export const TEAM_SLOT_H   = 80;
-export const TEAM_SLOT_GAP = 8;
-export const TEAM_SPRITE   = 68;
-
-// Right column — info panel for the cursor slot.
-export const TEAM_INFO_X   = TEAM_SPLIT_X + TEAM_PAD_X;
-export const TEAM_INFO_W   = SW - TEAM_INFO_X - TEAM_PAD_X;
-
 // ─── Pokédex screen ────────────────────────────────────────────────────────
 export const DEX_LIST_W   = 200;
 export const DEX_ITEM_H   = 32;
@@ -39,6 +21,11 @@ export const DEX_DETAIL_W = SW - DEX_LIST_W - 44;
 // ─── Text styles ───────────────────────────────────────────────────────────
 // Vertical padding on every style — fallback-font glyphs (♂ / ♀ / ✦ / …) are
 // taller than the Gen3 line box and get clipped by Phaser without padding.
+//
+// These objects are recoloured IN PLACE from the window theme by
+// `applyMenuTheme` (utilities/windowTheme.js), so screens that build text from
+// them follow the theme. Spread them (`{ ...TEXT_STYLE_BODY, … }`) when
+// building, never keep a copy across rebuilds.
 const TEXT_PAD = { padding: { y: 3 } };
 
 export const TEXT_STYLE      = { fontFamily: 'Gen3', fontSize: '14px', color: '#181818', ...TEXT_PAD };
@@ -46,3 +33,18 @@ export const TEXT_STYLE_BOLD = { fontFamily: 'Gen3', fontSize: '14px', color: '#
 export const TEXT_STYLE_BODY = { fontFamily: 'Gen3', fontSize: '13px', color: '#181818', ...TEXT_PAD };
 export const TEXT_STYLE_HINT = { fontFamily: 'Gen3', fontSize: '12px', color: '#888888', ...TEXT_PAD };
 export const TEXT_STYLE_SM   = { fontFamily: 'Gen3', fontSize: '11px', color: '#181818', ...TEXT_PAD };
+
+/**
+ * Colours for things drawn straight on a menu window (not on a card with its
+ * own fill). Also recoloured in place by `applyMenuTheme`.
+ *   text — body text (CSS)       dim  — headers, hints, unusable rows (CSS)
+ *   selected — the cursor row in lists drawn without a kit Menu (CSS)
+ *   line — strong rules (number) rule — separators and dividers (number)
+ */
+export const UI_COLORS = {
+  text: '#181818',
+  dim:  '#888888',
+  selected: '#181818',
+  line: 0x181818,
+  rule: 0xaaaaaa,
+};
