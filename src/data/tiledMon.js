@@ -1,4 +1,4 @@
-import { GENDERS, NATURE_ORDER } from '@spriteworld/pokemon-data';
+import { GENDERS, NATURE_ORDER } from '@spriteworld/data';
 
 /**
  * Reading a `trainer-pokemon` map entry (trainer teams and `start_battle` teams) into buildMon overrides.

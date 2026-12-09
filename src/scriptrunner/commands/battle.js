@@ -1,4 +1,4 @@
-import { buildStoredMon, buildMovePool, resolveSpecies, getMoveMaxPP } from '@spriteworld/pokemon-data';
+import { buildStoredMon, buildMovePool, resolveSpecies, getMoveMaxPP } from '@spriteworld/data';
 import { getGameDef, battleFeatures } from '../../data/gameDef.js';
 import { dexSpec } from '../../data/dex.js';
 import { resolveAiType, DEFAULT_WILD_AI, DEFAULT_TRAINER_AI } from '../../data/aiTypes.js';

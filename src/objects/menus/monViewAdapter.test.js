@@ -1,4 +1,4 @@
-import { Pokedex } from '@spriteworld/pokemon-data';
+import { Pokedex } from '@spriteworld/data';
 import { storedToMonView, partyToMonViews } from './monViewAdapter.js';
 import { getGameDef } from '@Data/gameDef.js';
 

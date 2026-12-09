@@ -1,5 +1,5 @@
 import { defaultParty } from '@Data/party.js';
-import { EXPERIENCE_TABLES, GROWTH, buildStoredMon, pokerusDayTick } from '@spriteworld/pokemon-data';
+import { EXPERIENCE_TABLES, GROWTH, buildStoredMon, pokerusDayTick } from '@spriteworld/data';
 import { getGameDef } from '@Data/gameDef.js';
 import { rng } from '@Utilities/rng.js';
 import { gameGeneration, movePp, newMoveSlot, sameMove } from '@Utilities/monInfo.js';

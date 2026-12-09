@@ -3,8 +3,8 @@ jest.mock('../../utilities/rng.js', () => ({
   initRng: jest.fn(),
 }));
 
-// Mock @spriteworld/pokemon-data before any imports that depend on it
-jest.mock('@spriteworld/pokemon-data', () => {
+// Mock @spriteworld/data before any imports that depend on it
+jest.mock('@spriteworld/data', () => {
   const STATS = {
     HP: 'hp', ATTACK: 'attack', DEFENSE: 'defense',
     SPECIAL_ATTACK: 'special_attack', SPECIAL_DEFENSE: 'special_defense', SPEED: 'speed',

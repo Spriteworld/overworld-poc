@@ -12,7 +12,7 @@ function _normalize(name) {
  * @param {object}   config
  * @param {Array<{instance: BaseItem, label?, category?, price?, description?}>} config.items
  *        Item entries. Each is keyed by `instance.getId()` (e.g. 'potion' — see
- *        ITEM_IDS in @spriteworld/pokemon-data); overrides replace the instance's values.
+ *        ITEM_IDS in @spriteworld/data); overrides replace the instance's values.
  * @param {string[]} [config.defaultMartItems] - Item ids stocked by marts with no explicit list.
  */
 export function registerItemDefs({ items, defaultMartItems }) {

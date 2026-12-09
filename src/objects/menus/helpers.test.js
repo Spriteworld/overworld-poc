@@ -3,7 +3,7 @@ jest.mock('@Utilities/monInfo.js', () => {
   return { ...actual, monHp: jest.fn(actual.monHp) };
 });
 
-import { EXPERIENCE_TABLES, GROWTH } from '@spriteworld/pokemon-data';
+import { EXPERIENCE_TABLES, GROWTH } from '@spriteworld/data';
 import { monHp } from '@Utilities/monInfo.js';
 import { STATUS_ICON_W, STATUS_ICON_H } from '../common/iconSheets.js';
 import TypeBadge from '../common/TypeBadge.js';

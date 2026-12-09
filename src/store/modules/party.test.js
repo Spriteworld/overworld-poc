@@ -1,4 +1,4 @@
-import { getMoveDef, isShiny, maxPp, GENDERS } from '@spriteworld/pokemon-data';
+import { getMoveDef, isShiny, maxPp, GENDERS } from '@spriteworld/data';
 import party from './party.js';
 
 const fresh = () => party.state();

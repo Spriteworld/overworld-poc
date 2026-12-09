@@ -9,8 +9,8 @@
  *
  * See docs/BattleWiring.md ("Tests").
  */
-import { buildStoredMon, getMoveDef, GAMES, Pokedex, EXPERIENCE_TABLES } from '@spriteworld/pokemon-data';
-import { Battle } from '../../../battle-pr/src/engine/index.js';
+import { buildStoredMon, getMoveDef, GAMES, Pokedex, EXPERIENCE_TABLES } from '@spriteworld/data';
+import { Battle } from '../../../battle/src/engine/index.js';
 import store from '../store/index.js';
 import { setGameDef, getGameDef } from '@Data/gameDef.js';
 import { registerItemDefs } from '@Data/itemDefs.js';

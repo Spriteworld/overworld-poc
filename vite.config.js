@@ -112,6 +112,9 @@ export default defineConfig(({ mode }) => ({
       // and Text instances created by one copy crash inside Frame methods
       // from the other (null `frame.data.drawImage`).
       phaser: resolve(__dirname, 'node_modules/phaser'),
+      // worlds/* are symlinks to ../worlds/<repo>; vite resolves them to their real path, where no
+      // node_modules sits above, so bare imports from a world must be pointed at ours.
+      '@spriteworld/data': resolve(__dirname, 'node_modules/@spriteworld/data'),
       '@': resolve(__dirname, 'src'),
       '@Data': resolve(__dirname, 'src/data/'),
       '@Maps': resolve(__dirname, 'src/maps/'),

@@ -2,7 +2,7 @@
  * Stored Pokémon → battle-pr's **mon view**, the plain data its shared party widgets read (PartyScreen,
  * SummaryScreen; battle-pr docs/SharedPartyUI.md). Everything takes the world's generation.
  */
-import { EXPERIENCE_TABLES, GROWTH, getSpeciesDisplayName, heldItemName } from '@spriteworld/pokemon-data';
+import { EXPERIENCE_TABLES, GROWTH, getSpeciesDisplayName, heldItemName } from '@spriteworld/data';
 import { getGameDef } from '@Data/gameDef.js';
 import {
   gameGeneration, monIsShiny, pokerusState, abilityName, moveDef, moveName, movePp, monStats, monHp,

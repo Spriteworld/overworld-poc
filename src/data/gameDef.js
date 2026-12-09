@@ -1,5 +1,5 @@
 import { WORLD_GAME_DEFS } from '@/worlds/registry.js';
-import { GAMES } from '@spriteworld/pokemon-data';
+import { GAMES } from '@spriteworld/data';
 
 /**
  * @typedef {object} GameDef

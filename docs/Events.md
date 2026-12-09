@@ -6,7 +6,7 @@ Two event channels are used in this project:
 - **`game.events`** — cross-scene Phaser communication (global Phaser EventEmitter); almost every game event uses it
 
 battle-pr's own scene events (`battle:start`, `move:pp-change`, …) are in
-[battle-pr docs/Events.md](../../battle-pr/docs/Events.md); the game only sees its `battle-complete`.
+[battle-pr docs/Events.md](../../battle/docs/Events.md); the game only sees its `battle-complete`.
 
 ## EventBus Events
 
@@ -65,7 +65,7 @@ These are emitted on `this.game.events` / `scene.game.events` so all running sce
 
 ### battle-start payload
 
-The BattleScene launch data (`../battle-pr/docs/Scene.md`) plus character's `meta`. Built by `wildBattle`,
+The BattleScene launch data (`../battle/docs/Scene.md`) plus character's `meta`. Built by `wildBattle`,
 `trainerBattle` or `scriptBattle` in `src/battle/toBattleConfig.js` (see `docs/BattleWiring.md`).
 
 ```js
@@ -90,7 +90,7 @@ adapter over the Vuex bag: items are removed (`bag/USE_ITEM`) as they're used.
 
 ### battle-complete payload
 
-battle-pr's `BattleResult` (`../battle-pr/docs/Integration.md`):
+battle-pr's `BattleResult` (`../battle/docs/Integration.md`):
 
 ```js
 {

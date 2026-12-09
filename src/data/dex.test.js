@@ -1,4 +1,4 @@
-import { GAMES, buildStoredMon, getMoveDef, storedStats } from '@spriteworld/pokemon-data';
+import { GAMES, buildStoredMon, getMoveDef, storedStats } from '@spriteworld/data';
 import { getGameDef, setGameDef } from './gameDef.js';
 import { dexSpec, getDex, gameRules, evolutionLabel } from './dex.js';
 import { applyRareCandy } from './items/rareCandyEffect.js';

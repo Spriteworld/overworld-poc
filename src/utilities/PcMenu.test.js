@@ -14,7 +14,7 @@ jest.mock('./QuantityPrompt.js', () => {
   return Q;
 });
 
-import { ITEM_IDS } from '@spriteworld/pokemon-data';
+import { ITEM_IDS } from '@spriteworld/data';
 import store from '../store/index.js';
 import { registerItemDefs } from '../data/itemDefs.js';
 import itemDefsFixture from '../testing/itemDefsFixture.js';

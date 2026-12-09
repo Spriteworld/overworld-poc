@@ -210,7 +210,7 @@ This is shape, not code — the real version lives alongside `worlds/_mapbuild/`
 - `src/scenes/misc/TownMap.js` (proposed in `fly.md`) — loads the PNG + meta at scene create.
 - `src/objects/menus/` — any future Pokédex-area or pause-menu map screen can reuse the same asset.
 
-No sibling-package rebuild (`@spriteworld/battle` / `@spriteworld/pokemon-data`) — this is purely a character-package concern.
+No sibling-package rebuild (`@spriteworld/battle` / `@spriteworld/data`) — this is purely a character-package concern.
 
 ---
 

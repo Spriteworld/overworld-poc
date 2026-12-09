@@ -4,7 +4,7 @@ Status: **proposal**, not yet implemented.
 
 > **Status (2026-12-07):** still not implemented. Line numbers below were updated to the current code. There is no
 > `src/store/plugins/` folder yet. `battle-complete` is emitted by battle-pr's `BattleScene` with a BattleResult
-> (`result.outcome`, `result.catches`; battle-pr [Integration.md](../../../battle-pr/docs/Integration.md)).
+> (`result.outcome`, `result.catches`; battle-pr [Integration.md](../../../battle/docs/Integration.md)).
 
 This doc describes how achievements could be bolted onto the existing systems without invasive changes: one new Vuex mutation, one new store plugin, one new registry module, and one new pause-menu screen.
 

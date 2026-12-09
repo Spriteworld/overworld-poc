@@ -7,7 +7,7 @@
  */
 import {
   GENDERS, generationForGame, isShiny, getMoveDef, maxPp, toStoredMove, pokerusState as dataPokerusState, storedStats,
-} from '@spriteworld/pokemon-data';
+} from '@spriteworld/data';
 import { getGameDef } from '@Data/gameDef.js';
 import { gameRules } from '@Data/dex.js';
 

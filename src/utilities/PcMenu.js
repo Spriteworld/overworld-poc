@@ -1,4 +1,4 @@
-import { getSpeciesDisplayName } from '@spriteworld/pokemon-data';
+import { getSpeciesDisplayName } from '@spriteworld/data';
 import ChoicePrompt from './ChoicePrompt.js';
 import QuantityPrompt from './QuantityPrompt.js';
 import { isKeyItem } from '../data/itemDefs.js';

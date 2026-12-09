@@ -105,7 +105,7 @@ gameState.pokedex    → store.state.pokedex.entries
 gameState.currentMap → store.state.game.currentMap  (writable)
 ```
 
-**One bag for the overworld and battle** (as in the Gen 3 decomps). A battle doesn't own an inventory. battle-pr reads this bag through a `{ list, remove }` adapter (see `../battle-pr/docs/Integration.md`) and removes each item (`bag/USE_ITEM`) at the moment it's used. There's no copy and nothing to sync at the end. Items used in battle aren't refunded on a run or loss. Whether an item can be picked in battle is its `battleUsage` flag in `@spriteworld/pokemon-data`; its effect is the same entry in or out of battle (see `../data/docs/items.md`). Held items live on the party Pokémon and come back in the battle's result party.
+**One bag for the overworld and battle** (as in the Gen 3 decomps). A battle doesn't own an inventory. battle-pr reads this bag through a `{ list, remove }` adapter (see `../battle/docs/Integration.md`) and removes each item (`bag/USE_ITEM`) at the moment it's used. There's no copy and nothing to sync at the end. Items used in battle aren't refunded on a run or loss. Whether an item can be picked in battle is its `battleUsage` flag in `@spriteworld/data`; its effect is the same entry in or out of battle (see `../data/docs/items.md`). Held items live on the party Pokémon and come back in the battle's result party.
 
 Save/load dispatches `store.dispatch('saveGame' | 'loadGame')`, which serialises/deserialises the active save slot (1–3) to `localStorage` across six keys: `sw_game_slot<n>`, `sw_party_slot<n>`, `sw_box_slot<n>`, `sw_bag_slot<n>`, `sw_pokedex_slot<n>`, `sw_overworld_slot<n>`. `sw_active_slot` holds the slot; the global options (text speed, volumes, UI scale, FOV, window theme…) are in `sw_options`. `sw_game` carries `saveFormat` (`SAVE_FORMAT`); a slot saved with another format shows as empty and isn't loaded — old saves are dropped, not migrated.
 
@@ -223,7 +223,7 @@ Interaction objects are defined in Tiled maps on the `interactions` object layer
 
 Battles run in battle-pr's `BattleScene` (`@spriteworld/battle`, key `SCENE_KEY`). The full wiring — the stored
 Pokémon shape, the adapter, the result handling — is in `docs/BattleWiring.md`; event payloads in `docs/Events.md`;
-the battle-pr side in [battle-pr docs/Integration.md](../../battle-pr/docs/Integration.md).
+the battle-pr side in [battle-pr docs/Integration.md](../../battle/docs/Integration.md).
 
 Wild encounters are triggered by the `encounter` plugin. On a tile-step roll it builds the wild Pokémon
 (`buildStoredMon`), commits `pokedex/SEE`, and emits `game.events.emit('battle-start', wildBattle(scene, mon,
@@ -338,7 +338,7 @@ Toggling a DEBUG or FLAGS entry re-renders the screen immediately so multiple fl
 ### Team Screen Flow
 
 The POKéMON screen is the same widget as the battle's party menu: battle-pr's `PartyScreen` and `SummaryScreen`
-(`@spriteworld/battle`; [battle-pr SharedPartyUI.md](../../battle-pr/docs/SharedPartyUI.md)), themed by the Window Theme option. `TeamScreen` builds it
+(`@spriteworld/battle`; [battle-pr SharedPartyUI.md](../../battle/docs/SharedPartyUI.md)), themed by the Window Theme option. `TeamScreen` builds it
 in the sub panel (a 392×292 rect drawn at `KIT_SCALE`) from `monViewAdapter.partyToMonViews` (stored Pokémon →
 mon views, with the world's generation) and has no `InputController`: PauseMenu passes each action to `handle`,
 which returns false when X on the cards asks to leave. The `team-detail` route (`PauseMenu.showSubScreen`) opens the

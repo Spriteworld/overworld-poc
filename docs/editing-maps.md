@@ -33,8 +33,8 @@ pip install -r worlds/_mapbuild/requirements.txt     # Pillow: PNG composition f
 
 Sibling packages the app depends on (must exist alongside this repo):
 
-- `@spriteworld/pokemon-data` at `../data/`
-- `@spriteworld/battle` (battle-pr, the battle engine) at `../battle-pr/`
+- `@spriteworld/data` at `../data/`
+- `@spriteworld/battle` (battle-pr, the battle engine) at `../battle/`
 
 ---
 

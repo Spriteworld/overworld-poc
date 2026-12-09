@@ -1,8 +1,8 @@
-// Item table for tests: every item class in @spriteworld/pokemon-data plus one key item, in the
+// Item table for tests: every item class in @spriteworld/data plus one key item, in the
 // shape a world's items.js exports ({ items, defaultMartItems }), for registerItemDefs.
 // Character's own tests use it instead of a world's items, so they pass without any world checked out.
 // Each world tests its own items.js (worlds/<world>/items.test.js).
-import { BaseItem, Items, ITEM_IDS } from '@spriteworld/pokemon-data';
+import { BaseItem, Items, ITEM_IDS } from '@spriteworld/data';
 
 /** A key item no world defines: data has none, they are all world-specific (Oak's Parcel, S.S. Ticket …). */
 export class TestParcel extends BaseItem {

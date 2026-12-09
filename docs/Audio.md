@@ -5,7 +5,7 @@ All game sound goes through `src/utilities/AudioManager.js`. It has two channels
 - **BGM:** one music track at a time (`playBgm`, `lazyLoadBgm`), at the *BGM volume* option.
 - **SFX:** any number of sound effects (`playSfx`), at the *SFX volume* option.
 
-Both options run 0–20. At 0 nothing on that channel loads or plays. Battle music belongs to battle-pr's battle scene (`@spriteworld/battle`; [Scene.md](../../battle-pr/docs/Scene.md)), which gets its volumes from `src/battle/toBattleConfig.js`.
+Both options run 0–20. At 0 nothing on that channel loads or plays. Battle music belongs to battle-pr's battle scene (`@spriteworld/battle`; [Scene.md](../../battle/docs/Scene.md)), which gets its volumes from `src/battle/toBattleConfig.js`.
 
 ## Where the music comes from
 

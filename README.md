@@ -5,7 +5,7 @@ A POC recreation of Gen3 Pokemon overworld and battle mechanics using Phaser 3 a
 - **Worlds:** each region is a self-contained world under `worlds/`, each its own repo checked out as a git submodule
   (clone with `--recurse-submodules`; see [docs/worlds.md](docs/worlds.md) and [docs/world-repos.md](docs/world-repos.md)). Kanto
   is the playable world.
-- **Battles** run on [`../battle-pr`](../battle-pr) (`@spriteworld/battle`). Each world's `gameDef.js` picks its game
+- **Battles** run on [`../battle`](../battle) (`@spriteworld/battle`). Each world's `gameDef.js` picks its game
   (which sets the battle generation) and lists its battle features: ability versions, modern status rules, later weather rules and the rest
   ([docs/gameDef.md](docs/gameDef.md), [docs/BattleWiring.md](docs/BattleWiring.md)).
 - **Overworld:** Tiled maps, scriptable events, overworld weather and lighting effects, day/night, multiplayer.
@@ -15,7 +15,7 @@ A POC recreation of Gen3 Pokemon overworld and battle mechanics using Phaser 3 a
 ## Getting Started
 
 ```bash
-npm install        # installs deps — requires ../data and ../battle-pr sibling dirs
+npm install        # installs deps — requires ../data and ../battle sibling dirs
 npm run dev        # dev server at http://localhost:8085
 npm run build      # production build → dist/
 npx jest           # run tests
@@ -59,8 +59,8 @@ e2e/, shots/       # Playwright tests and screenshot specs
 ```
 
 Two sibling packages are required:
-- `../data` (`@spriteworld/pokemon-data`) — Pokédex, moves, abilities, items, battle rules
-- `../battle-pr` (`@spriteworld/battle`) — battle engine, battle scene and the shared party / summary screens
+- `../data` (`@spriteworld/data`) — Pokédex, moves, abilities, items, battle rules
+- `../battle` (`@spriteworld/battle`) — battle engine, battle scene and the shared party / summary screens
 
 The world editor (`../worldeditor`) edits `worlds/` in the browser or as a desktop app: see
 [docs/world-editor.md](docs/world-editor.md).

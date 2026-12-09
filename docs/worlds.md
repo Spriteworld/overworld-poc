@@ -71,12 +71,12 @@ Default values for this world's progression flags (e.g. `has_pokemon`, `has_cut`
 
 Where an item's class lives depends on whether it's specific to one world:
 
-- **Generic items** (medicine, balls, TMs/HMs, rods, Bicycle, fossils, …) come from `Items` in `@spriteworld/pokemon-data`. Refer to them in code with `ITEM_IDS`, e.g. `ITEM_IDS.POTION === 'potion'`.
+- **Generic items** (medicine, balls, TMs/HMs, rods, Bicycle, fossils, …) come from `Items` in `@spriteworld/data`. Refer to them in code with `ITEM_IDS`, e.g. `ITEM_IDS.POTION === 'potion'`.
 - **World/story items** (Oak's Parcel, S.S. Ticket, Silph Scope, Devon Goods, Red Scale, …) belong to the world that uses them, in `worlds/<world>/items/<Name>.js`. Each subclasses `BaseItem` and **always sets an explicit `id`**, so renaming the display name can't break saves. The id must not clash with `ITEM_IDS` or with another world's items; each world's `items.test.js` checks the first (see [world-repos.md](world-repos.md#rules)). Nothing checks across worlds any more, so pick ids that name the world's story (`oaks_parcel`, `devon_goods`).
 
 ```js
 // worlds/kanto/items/OaksParcel.js
-import { BaseItem } from '@spriteworld/pokemon-data';
+import { BaseItem } from '@spriteworld/data';
 export default class OaksParcel extends BaseItem {
   constructor() {
     super({ id: 'oaks_parcel', name: "Oak's Parcel", category: 'key', description: '…' });
@@ -84,7 +84,7 @@ export default class OaksParcel extends BaseItem {
 }
 
 // worlds/kanto/items.js
-import { Items, ITEM_IDS } from '@spriteworld/pokemon-data';
+import { Items, ITEM_IDS } from '@spriteworld/data';
 import OaksParcel from './items/OaksParcel.js';
 
 const entries = [

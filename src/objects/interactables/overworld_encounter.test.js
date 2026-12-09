@@ -1,5 +1,5 @@
 jest.mock('@Objects', () => ({ Tile: { WIDTH: 32, HEIGHT: 32 } }));
-jest.mock('@spriteworld/pokemon-data', () => ({
+jest.mock('@spriteworld/data', () => ({
   buildStoredMon: jest.fn((species, level) => ({ species, level })),
 }));
 jest.mock('@Data/gameState.js', () => ({ gameState: { party: [] } }));
@@ -55,7 +55,7 @@ jest.mock('@Data/dex.js', () => ({
 
 import Phaser from 'phaser';
 import OverworldEncounter from './overworld_encounter.js';
-import { buildStoredMon } from '@spriteworld/pokemon-data';
+import { buildStoredMon } from '@spriteworld/data';
 import { gameState } from '@Data/gameState.js';
 import { __def, filterByAvailablePokemon, seededRng } from '@Data/gameDef.js';
 import { rng } from '@Utilities/rng.js';

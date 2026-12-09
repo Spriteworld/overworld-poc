@@ -24,7 +24,10 @@ module.exports = {
     '^@Utilities(.*)$': '<rootDir>/src/utilities$1',
     '^@Worlds/(.*)$': '<rootDir>/worlds/$1',
   },
-  // Transform all files including ESM node_modules (@spriteworld/pokemon-data etc.)
+  // worlds/* are symlinks to ../worlds/<repo>; jest resolves them to their real path, where no
+  // node_modules sits above, so bare imports from a world (@spriteworld/data) fall back to ours.
+  modulePaths: ['<rootDir>/node_modules'],
+  // Transform all files including ESM node_modules (@spriteworld/data etc.)
   transformIgnorePatterns: [],
   // worlds/: each world repo keeps tests of its own content (items.test.js, gameDef.test.js) beside it.
   roots: ['<rootDir>/src', '<rootDir>/worlds'],

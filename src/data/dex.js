@@ -4,7 +4,7 @@
  * `dex` holds the spec (worlds/<world>/pokedex.js); everything that looks up species, evolutions or
  * learnsets goes through here so a custom world's changes reach menus, encounters, trainers and battles.
  */
-import { createDex, Mechanics, generationForGame } from '@spriteworld/pokemon-data';
+import { createDex, Mechanics, generationForGame } from '@spriteworld/data';
 import { getGameDef, battleFeatures } from '@Data/gameDef.js';
 
 // Spec objects by the definition's `dex` object (then game), or by game when it has none: the same spec
@@ -15,7 +15,7 @@ const _plain = new Map();
 /**
  * The dex spec of a definition: its `dex`, with `game` defaulting to the definition's.
  * @param {object} [def] - Defaults to the active definition.
- * @returns {import('@spriteworld/pokemon-data').DexSpec}
+ * @returns {import('@spriteworld/data').DexSpec}
  */
 export function dexSpec(def = getGameDef()) {
   const own = def?.dex;

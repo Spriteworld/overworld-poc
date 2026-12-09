@@ -35,7 +35,7 @@ Recommendation: **Hall of Fame**. Matches the spirit of the feature (post-game t
 Pokémon in `gameState.party.list[]` already carry everything needed:
 - `mon.ivs` — `{ hp, attack, defense, 'special-attack', 'special-defense', speed }`, range 0–31
 - `mon.evs` — same stat keys, per-stat 0–252, party total 0–510
-- `mon.nature` — uppercase name string (e.g. `'ADAMANT'`), looked up in `NATURES` from `@spriteworld/pokemon-data`
+- `mon.nature` — uppercase name string (e.g. `'ADAMANT'`), looked up in `NATURES` from `@spriteworld/data`
 
 The stat panel at `src/objects/common/pokemonStats.js:27` already reads these and computes the live final stat using the Gen 3 formula, so edits made via the tuner immediately flow through to any `drawStatsPanel()` call (team screen, mon detail, party picker) with no extra wiring.
 

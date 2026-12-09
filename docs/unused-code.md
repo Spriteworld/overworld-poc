@@ -6,7 +6,7 @@
 
 ## Unused Imports
 
-- `GENDERS` in `src/scenes/misc/OverworldUI.js:11` — imported from `@spriteworld/pokemon-data` but never referenced in the file.
+- `GENDERS` in `src/scenes/misc/OverworldUI.js:11` — imported from `@spriteworld/data` but never referenced in the file.
 - `TEXT_STYLE` (non-bold base style) in `src/objects/menus/BagTeamPickScreen.js:9` — imported from `src/objects/menus/layout.js` but never used; the file uses only `TEXT_STYLE_BOLD`, `TEXT_STYLE_BODY`, `TEXT_STYLE_HINT`, and `TEXT_STYLE_SM`.
 
 ## Unused Methods / Variables

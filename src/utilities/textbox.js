@@ -1,6 +1,6 @@
 import { getInputManager, getKeybindLabel, Action } from './InputManager.js';
 import store from '../store/index.js';
-import { getSpeciesDisplayName } from '@spriteworld/pokemon-data';
+import { getSpeciesDisplayName } from '@spriteworld/data';
 import { getGameDef } from '../data/gameDef.js';
 import { Window } from '@spriteworld/battle';
 import { currentWindowTheme } from './windowTheme.js';

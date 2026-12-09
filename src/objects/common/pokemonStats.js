@@ -1,4 +1,4 @@
-import { NATURES, STATS } from '@spriteworld/pokemon-data';
+import { NATURES, STATS } from '@spriteworld/data';
 import { TEXT_STYLE_SM } from './constants.js';
 import { monStats } from '@Utilities/monInfo.js';
 

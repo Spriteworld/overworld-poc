@@ -8,7 +8,7 @@ import { PauseMenu } from '@Objects';
 import { gameState, saveGame } from '@Data/gameState.js';
 import store from '../../store/index.js';
 import { resolveItemId, isKeyItem } from '../../data/itemDefs.js';
-import { GENDERS, getSpeciesDisplayName, ITEM_IDS } from '@spriteworld/pokemon-data';
+import { GENDERS, getSpeciesDisplayName, ITEM_IDS } from '@spriteworld/data';
 import { getStartPauseScreen, clearStartPauseScreen } from '@Data/startPauseScreen.js';
 import { multiplayerClient } from '@/multiplayer/Client.js';
 import { SCENE_KEY, EVOLUTION_SCENE_KEY } from '@spriteworld/battle';

@@ -1,7 +1,7 @@
 import {
   EVOLUTION_METHOD, EXPERIENCE_TABLES, GROWTH,
   getEvolutions, getLevelUpMoves, holdEffectOf,
-} from '@spriteworld/pokemon-data';
+} from '@spriteworld/data';
 import { getGameDef } from '../gameDef.js';
 import { getDex, gameRules } from '../dex.js';
 import { gameGeneration, newMoveSlot, sameMove } from '@Utilities/monInfo.js';

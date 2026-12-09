@@ -19,7 +19,7 @@ Per-map atmospheric effects driven by post-FX shader pipelines. Each weather typ
 Defaults live in each Fx controller's `*_VARIANTS` table — copy a row and tweak to define a new variant.
 
 This is overworld weather only. It is not passed into battles (`src/battle/toBattleConfig.js` sets no `field.weather`).
-Battle weather belongs to battle-pr ([Generations.md](../../battle-pr/docs/Generations.md)).
+Battle weather belongs to battle-pr ([Generations.md](../../battle/docs/Generations.md)).
 
 ## File layout
 

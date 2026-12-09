@@ -1,4 +1,4 @@
-jest.mock('@spriteworld/pokemon-data', () => ({
+jest.mock('@spriteworld/data', () => ({
   buildStoredMon: jest.fn((id, level, overrides) => ({ speciesId: id, level, ...overrides })),
   buildMovePool:  jest.fn(() => ['mock-pool']),
   resolveSpecies: jest.fn(species => ({
@@ -33,7 +33,7 @@ jest.mock('../../battle/toBattleConfig.js', () => ({
 
 import Phaser from 'phaser';
 import battleCmds, { overrideBag } from './battle.js';
-import { buildStoredMon } from '@spriteworld/pokemon-data';
+import { buildStoredMon } from '@spriteworld/data';
 import { tiledMonOverrides } from '@Data/tiledMon.js';
 import { __def as gameDef } from '@Data/gameDef.js';
 import { rng } from '@Utilities/rng.js';

@@ -1,4 +1,4 @@
-jest.mock('@spriteworld/pokemon-data', () => {
+jest.mock('@spriteworld/data', () => {
   const STATS = {
     HP: 'hp', ATTACK: 'attack', DEFENSE: 'defense',
     SPECIAL_ATTACK: 'special_attack', SPECIAL_DEFENSE: 'special_defense', SPEED: 'speed',

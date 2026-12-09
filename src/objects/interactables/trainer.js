@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import * as Tile from '@Objects/Tile.js';
-import { buildStoredMon, buildMovePool, resolveSpecies, getMoveMaxPP } from '@spriteworld/pokemon-data';
+import { buildStoredMon, buildMovePool, resolveSpecies, getMoveMaxPP } from '@spriteworld/data';
 import { getPropertyValue, remapProps, Vector2, checkOnlyIf, assertNotReservedId, loadOverworldSpritesheet } from '@Utilities';
 import { getGameDef, battleFeatures } from '@Data/gameDef.js';
 import { dexSpec } from '@Data/dex.js';

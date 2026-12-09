@@ -1,6 +1,6 @@
 jest.mock('@Utilities/monInfo.js', () => ({ monStats: jest.fn() }));
 
-import { STATS } from '@spriteworld/pokemon-data';
+import { STATS } from '@spriteworld/data';
 import { monStats } from '@Utilities/monInfo.js';
 import { drawStatsPanel } from './pokemonStats.js';
 

@@ -3,7 +3,7 @@ import store from '../../store/index.js';
 import { applyRareCandy } from '@Data/items/rareCandyEffect.js';
 import {
   getSpeciesDisplayName, ITEM_IDS, VITAMIN_STATS, applyVitamin, applyPpUp,
-} from '@spriteworld/pokemon-data';
+} from '@spriteworld/data';
 import {
   SX, SY, SW, SH, PAD,
   TEXT_STYLE, TEXT_STYLE_BOLD, TEXT_STYLE_BODY, TEXT_STYLE_HINT, TEXT_STYLE_SM,

@@ -1,4 +1,4 @@
-import { getSpeciesDisplayName } from '@spriteworld/pokemon-data';
+import { getSpeciesDisplayName } from '@spriteworld/data';
 import { getDex } from '@Data/dex.js';
 import { gameState } from '@Data/gameState.js';
 import { drawMiniBall } from '@Objects/menus/helpers.js';

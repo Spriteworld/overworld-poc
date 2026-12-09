@@ -3,7 +3,7 @@
  * battle engine and its Phaser scenes; character tests only need the UI theme
  * registry (real, from battle-pr) and inert widgets.
  */
-const themes = require('../../battle-pr/src/scenes/ui/themes.js');
+const themes = require('../../battle/src/scenes/ui/themes.js');
 
 const noop = function () { return this; };
 const inert = {

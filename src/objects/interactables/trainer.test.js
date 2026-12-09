@@ -45,7 +45,7 @@ jest.mock('../../battle/toBattleConfig.js', () => ({
   legacyOutcome:     jest.fn(result => ({ win: 'won', lose: 'lost', run: 'run' })[result?.outcome] ?? null),
 }));
 
-jest.mock('@spriteworld/pokemon-data', () => ({
+jest.mock('@spriteworld/data', () => ({
   buildStoredMon: jest.fn((id, level, overrides) => ({ speciesId: id, level, ...overrides })),
   buildMovePool:  jest.fn(() => []),
   resolveSpecies: jest.fn(species => ({
@@ -73,7 +73,7 @@ import Trainer from '@Objects/characters/Trainer.js';
 import ScriptRunner from '../../utilities/ScriptRunner.js';
 import store from '../../store/index.js';
 import { trainerBattle } from '../../battle/toBattleConfig.js';
-import { buildStoredMon } from '@spriteworld/pokemon-data';
+import { buildStoredMon } from '@spriteworld/data';
 import { __def as gameDef } from '@Data/gameDef.js';
 
 // ─── Factories ────────────────────────────────────────────────────────────────

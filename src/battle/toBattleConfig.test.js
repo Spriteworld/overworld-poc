@@ -1,4 +1,4 @@
-import { buildStoredMon } from '@spriteworld/pokemon-data';
+import { buildStoredMon } from '@spriteworld/data';
 import store from '../store/index.js';
 import { setGameDef, getGameDef } from '@Data/gameDef.js';
 import {

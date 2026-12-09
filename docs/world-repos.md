@@ -15,7 +15,7 @@ world editor (`worldeditor/worlds/`) each check them out as git submodules at th
 ## Rules
 
 - **The worlds are not standalone packages.** World code imports the game through character's aliases (`@Objects`,
-  `@Data`, `@Utilities`, `@Tileset`, `@`) and `@spriteworld/pokemon-data`, so a world only builds when it is checked out
+  `@Data`, `@Utilities`, `@Tileset`, `@`) and `@spriteworld/data`, so a world only builds when it is checked out
   at `character/worlds/<id>`. A world on its own is content, not something you can run.
 - **No relative imports from one repo into another.** Reach another world or `_base` through `@Worlds/<id>/...` (or
   `@Tileset`), never `../../../kanto/...`.

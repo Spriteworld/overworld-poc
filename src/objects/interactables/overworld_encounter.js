@@ -1,5 +1,5 @@
 import { Tile } from '@Objects';
-import { buildStoredMon } from '@spriteworld/pokemon-data';
+import { buildStoredMon } from '@spriteworld/data';
 import { gameState } from '@Data/gameState.js';
 import { getPropertyValue } from '@Utilities';
 import { monIsShiny } from '@Utilities/monInfo.js';

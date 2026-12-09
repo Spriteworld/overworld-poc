@@ -4,7 +4,7 @@ Archipelago (https://archipelago.gg) is an open-source multiworld randomizer pla
 
 > **Status (2026-12-07):** not implemented. Notes for when it is: battles run on battle-pr, whose `BattleScene` emits
 > `game.events` `'battle-complete'` with a BattleResult (`result.outcome` is `'win'` / `'lose'` / `'run'` / `'fled'` /
-> `'caught'` / `'draw'`; battle-pr [Integration.md](../../../battle-pr/docs/Integration.md)), not `{ result, trainerId }`.
+> `'caught'` / `'draw'`; battle-pr [Integration.md](../../../battle/docs/Integration.md)), not `{ result, trainerId }`.
 > A white-out (`'lose'` / `'draw'`) heals the party (`party/RESTORE_ALL` in `src/battle/applyBattleResult.js`) and
 > warps to the last heal location. The HM items exist in `worlds/kanto/items.js`, but field use still checks the
 > `has_*` flags.

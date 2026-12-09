@@ -342,7 +342,7 @@ For a free POC, skip signing and accept the SmartScreen warning in the README.
 - Vue components — zero changes.
 - Tilemap loading (Vite import → JSON) — zero changes.
 - Audio, input, canvas rendering — zero changes.
-- `@spriteworld/battle` (`../battle-pr`) and `@spriteworld/pokemon-data` (`../data`) local packages — zero changes.
+- `@spriteworld/battle` (`../battle-pr`) and `@spriteworld/data` (`../data`) local packages — zero changes.
 - `npm run build` web deploy flow — zero changes.
 
 The abstraction is deliberately minimal. Every other part of the game continues to behave exactly as it did in the browser.
@@ -353,7 +353,7 @@ The abstraction is deliberately minimal. Every other part of the game continues 
 
 ### Workspace package build order
 
-Both local packages are consumed from source: `main` is `src/index.js` in `../data` (`@spriteworld/pokemon-data`)
+Both local packages are consumed from source: `main` is `src/index.js` in `../data` (`@spriteworld/data`)
 and `../battle-pr` (`@spriteworld/battle`), so Vite bundles them straight from their `src/`. CI needs no build step
 for them before `tauri build`, only the sibling checkouts and an install in each:
 

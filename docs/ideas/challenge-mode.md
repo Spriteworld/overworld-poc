@@ -3,7 +3,7 @@
 Black 2 and White 2 introduced Challenge Mode — a harder difficulty locked behind the Key System, where gym leaders had more Pokémon, higher levels, wider coverage movesets, and held items. It was the first time a mainline game acknowledged that experienced players wanted a real fight.
 
 > **Status (2026-12-07):** not implemented (no difficulty setting in any gameDef). The AI ladder below now lives in
-> battle-pr: the `deviation` preset in `src/engine/ai/presets.js` (battle-pr [AI.md](../../../battle-pr/docs/AI.md)),
+> battle-pr: the `deviation` preset in `src/engine/ai/presets.js` (battle-pr [AI.md](../../../battle/docs/AI.md)),
 > with the same deviations per `use-ai` class. `trainer.js` resolves `use-ai` through `src/data/aiTypes.js` and passes
 > it as `ai` to `trainerBattle()` in `src/battle/toBattleConfig.js`, which is where an override would go.
 > `attackWithAI()` and the `*AI` classes were in the old battle engine.
@@ -449,7 +449,7 @@ Assist Mode reduces friction rather than just lowering levels. Beyond the number
 ## Open Questions
 
 - **Mid-game difficulty lock:** Should players be able to change difficulty after starting? BW2 locked it. Allowing mid-game changes makes testing easier but feels like cheating. Simplest answer: lock it, but display it on the pause/status screen.
-- **`coverage` movesMode in the data package:** `buildMon()` lives in `@spriteworld/pokemon-data`, a compiled external package. Modifying it requires either building from source (symlinked in the workspace) or adding a `movesMode` override hook. Since the data package is a local symlink at `data/`, editing it directly is viable.
+- **`coverage` movesMode in the data package:** `buildMon()` lives in `@spriteworld/data`, a compiled external package. Modifying it requires either building from source (symlinked in the workspace) or adding a `movesMode` override hook. Since the data package is a local symlink at `data/`, editing it directly is viable.
 - **Set vs Shift format:** Where in the battle engine is the pre-switch prompt handled? This needs investigation before Assist Mode can hardcode Shift.
 - **Elite Four scaling:** At ×1.5, a Lv 54 Lorelei Dewgong becomes Lv 81. Does the player realistically have Lv 80+ Pokémon at that point in the game? Challenge Mode may need a separate level cap floor rather than a flat multiplier for post-game trainers.
 - **Gym leader extra slots and save size:** `challengeTeams.js` becomes a maintenance file — every new map with a gym leader needs entries. A code-gen script that reads Tiled files and scaffolds missing entries would reduce that burden.

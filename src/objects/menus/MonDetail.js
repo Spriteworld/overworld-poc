@@ -1,4 +1,4 @@
-import { getSpeciesDisplayName } from '@spriteworld/pokemon-data';
+import { getSpeciesDisplayName } from '@spriteworld/data';
 import { drawStatsPanel } from '../common/pokemonStats.js';
 import { gameState } from '@Data/gameState.js';
 import { getDex, evolutionLabel } from '@Data/dex.js';

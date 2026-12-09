@@ -6,7 +6,7 @@
 > `moveUse` step (the attacker's `lunge`) and `move:hit` into a `hit` step (flash and shake), both drawn by
 > `src/scenes/battle/BattleFieldView.js` and run in `src/scenes/BattleScene.js`. The `move:use` event carries
 > `moveType`, so a per-move / per-type animation registry would hook in there (battle-pr
-> [Scene.md](../../../battle-pr/docs/Scene.md), [Events.md](../../../battle-pr/docs/Events.md)).
+> [Scene.md](../../../battle/docs/Scene.md), [Events.md](../../../battle/docs/Events.md)).
 
 Gen 3 Pokémon battles had per-move sprite animations that played between the move announcement and the damage/HP update. Spriteworld has a placeholder implementation (`playAttackAnimation` in `Scene2.js`) that does a generic lunge + flash for every damaging move. This doc covers how to replace it with a proper layered animation system.
 
@@ -105,7 +105,7 @@ export function resolveAnimation(move) {
 }
 ```
 
-`TYPE_ANIMATIONS` and `CATEGORY_ANIMATIONS` are plain objects keyed by the `TYPES.*` and `MOVE_CATEGORIES.*` constants from `@spriteworld/pokemon-data`.
+`TYPE_ANIMATIONS` and `CATEGORY_ANIMATIONS` are plain objects keyed by the `TYPES.*` and `MOVE_CATEGORIES.*` constants from `@spriteworld/data`.
 
 ---
 

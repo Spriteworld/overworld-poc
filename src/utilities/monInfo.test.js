@@ -1,4 +1,4 @@
-import { getMoveDef, maxPp, GENDERS } from '@spriteworld/pokemon-data';
+import { getMoveDef, maxPp, GENDERS } from '@spriteworld/data';
 import {
   genderSymbol, pokerusState, abilityName, moveName, movePp, newMoveSlot, sameMove, monHp, monStats,
 } from './monInfo.js';

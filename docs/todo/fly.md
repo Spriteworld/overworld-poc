@@ -6,7 +6,7 @@ Status: **proposal**, not yet implemented.
 > item exists (`worlds/kanto/items.js`). Paths below were updated: `KantoWorld` is `worlds/kanto/scenes/KantoWorld.js`,
 > the Kanto master is `worlds/kanto/master/maps/kanto.json`, object types are in `worlds/_base/tileset/objecttypes.json`.
 > `TeamScreen` now uses battle-pr's shared `PartyScreen` with `FIELD_PARTY_MENU` (SWITCH / SUMMARY / CANCEL); a
-> "Use Move" entry would be a new menu entry passed to it (battle-pr [SharedPartyUI.md](../../../battle-pr/docs/SharedPartyUI.md)).
+> "Use Move" entry would be a new menu entry passed to it (battle-pr [SharedPartyUI.md](../../../battle/docs/SharedPartyUI.md)).
 
 This doc describes how Fly could be layered onto the existing HM / pause-menu / warp systems. The core idea: selecting Fly from a party Pokémon's move list opens a **TownMap** scene that shows the Kanto world with selectable markers on every **visited outdoor** town. Confirm on a marker warps the player there with a short flight transition.
 
@@ -170,4 +170,4 @@ Each step ships something usable; stopping between any two steps leaves the game
 - `worlds/_base/tileset/objecttypes.json` — nothing new required (reuses existing `warpLocation` class).
 - `docs/scriptables.md` — document `use-field-move` once implemented (and maybe a `give_hm` helper if we want scripts to hand out HMs more declaratively).
 
-**Rebuild discipline:** no `@spriteworld/battle` or `@spriteworld/pokemon-data` changes expected for v1, so no sibling-package rebuilds.
+**Rebuild discipline:** no `@spriteworld/battle` or `@spriteworld/data` changes expected for v1, so no sibling-package rebuilds.

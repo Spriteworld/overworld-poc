@@ -26,7 +26,7 @@ import shader_fog_horizontal from '@Worlds/_base/shaders/fog_horizontal.png';
 import shader_sandstorm     from '@Worlds/_base/shaders/sandstorm.png';
 import shader_snow0         from '@Worlds/_base/shaders/snow0.png';
 import shader_snow1         from '@Worlds/_base/shaders/snow1.png';
-import { ITEM_IDS } from '@spriteworld/pokemon-data';
+import { ITEM_IDS } from '@spriteworld/data';
 
 export default class extends Phaser.Scene {
   constructor() {

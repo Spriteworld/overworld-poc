@@ -6,7 +6,7 @@ Status: **proposal**, not yet implemented.
 > this page is the original plan. A MonSpec with `boss: N` (or `{ segments: N, actionsPerTurn }`) gets N HP
 > segments in the `boss` and `raid` formats (or with `options.extras.bossSegments`); each break emits
 > `boss:segment-break` and the bar is drawn per segment (`src/scenes/battle/BattleInfo.js`, `unitFrame.js`). Rules:
-> battle-pr [BattleTypes.md "Boss segments"](../../../battle-pr/docs/BattleTypes.md#boss-segments); data
+> battle-pr [BattleTypes.md "Boss segments"](../../../battle/docs/BattleTypes.md#boss-segments); data
 > `src/mechanics/bossSegments.js`. There are no `segmentTriggers`. Not done in this game: no Tiled property or
 > `start_battle` field passes `boss` (or a `boss` format) through `src/battle/toBattleConfig.js` /
 > `src/data/tiledMon.js`, and there is no overworld boss (§6). The old-engine paths below (`battle/src/…`) no longer

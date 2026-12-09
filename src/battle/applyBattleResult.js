@@ -1,4 +1,4 @@
-import { blackoutMoneyLoss, Mechanics } from '@spriteworld/pokemon-data';
+import { blackoutMoneyLoss, Mechanics } from '@spriteworld/data';
 import { getGameDef, battleFeatures } from '@Data/gameDef.js';
 import { gameGeneration } from '@Utilities/monInfo.js';
 import { rng } from '@Utilities/rng.js';

@@ -7,7 +7,7 @@ Status: **exploratory idea**, not committed to.
 > post-FX shader controllers in `src/objects/` (`RainFx.js`, `SnowFx.js`, `FogFx.js`, `SandstormFx.js`,
 > `SunlightFx.js`, `weatherFx.js`), not by an overlay scene. The overworld weather is **not** passed to battles:
 > `src/battle/toBattleConfig.js` sets only `field.timeOfDay`. Battles now run on battle-pr, whose own weather view is
-> `battle-pr/src/scenes/battle/WeatherView.js`; the `WeatherDisplay` paths below were in the old battle engine.
+> `battle/src/scenes/battle/WeatherView.js`; the `WeatherDisplay` paths below were in the old battle engine.
 
 Rough thought: the battle scene already has a simple, graphics-based weather system (`../battle/src/objects/ui/WeatherDisplay.js`) covering the four Gen 3 weathers — rain, hail, sandstorm, sun. The overworld has nothing. A small, scene-scoped weather overlay modelled on `TimeOverlay` would let us reuse that pattern, attach a default weather per-map via the existing `map-settings` Tiled property, and hand the current weather to the battle payload that already ships a `field.weather` slot (`docs/Events.md:58`). The interesting questions aren't mechanical — they're what catalogue of weathers is worth doing, and how far we take gameplay tie-ins before this stops being a POC flourish.
 

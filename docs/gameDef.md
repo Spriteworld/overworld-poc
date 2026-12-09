@@ -34,7 +34,7 @@ Human-readable display name shown in menus.
 ---
 
 ### `game` · `GAMES` constant
-Pokémon-data game identifier. It drives the movedex and move pool selection, and is the default base data for `dex`. Must be one of the `GAMES` constants from `@spriteworld/pokemon-data` (e.g. `GAMES.POKEMON_FIRE_RED`).
+Pokémon-data game identifier. It drives the movedex and move pool selection, and is the default base data for `dex`. Must be one of the `GAMES` constants from `@spriteworld/data` (e.g. `GAMES.POKEMON_FIRE_RED`).
 
 ---
 

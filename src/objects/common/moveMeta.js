@@ -1,4 +1,4 @@
-import { Moves } from '@spriteworld/pokemon-data';
+import { Moves } from '@spriteworld/data';
 import { getGameDef } from '@Data/gameDef.js';
 
 let _cache = null;

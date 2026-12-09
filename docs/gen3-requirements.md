@@ -2,7 +2,7 @@
 
 Comparison of the current character project against a Generation 3 Pokémon game (FireRed/LeafGreen target, Emerald secondary). Organised by system, with status and implementation notes for each requirement.
 
-> **Status (2026-12-07):** spot-checked against the code: §9, §16 and §17 updated for the shared party / summary screens (battle-pr `src/scenes/party/`, [SharedPartyUI.md](../../battle-pr/docs/SharedPartyUI.md)), the ball and met level kept on caught Pokémon, and data's decomp level-up learnsets; data paths fixed. Other marks still hold.
+> **Status (2026-12-07):** spot-checked against the code: §9, §16 and §17 updated for the shared party / summary screens (battle-pr `src/scenes/party/`, [SharedPartyUI.md](../../battle/docs/SharedPartyUI.md)), the ball and met level kept on caught Pokémon, and data's decomp level-up learnsets; data paths fixed. Other marks still hold.
 
 Last full audit: 2026-12-04, covering §1–13 and §15 re-verified against the code, plus the new §16 (menus), §17 (Pokémon systems), §18 (social / post-game) and §19 (battle engine). World content (maps, scenes, flags, `gameDef`) lives in `worlds/<world>/` (Kanto: `worlds/kanto/`, 224 maps). The battle engine is `../battle-pr`, wired in through `src/battle/toBattleConfig.js` and `src/battle/applyBattleResult.js`.
 
@@ -137,7 +137,7 @@ Last full audit: 2026-12-04, covering §1–13 and §15 re-verified against the 
 | Rival battles | ⚠️ | First rival fight wired; later ones not yet |
 | Elite Four / Champion | ⚠️ | E4 placed with `use-ai: elite_four`; no Champion fight; no "no healing between rooms" enforcement / League gate |
 | Rematch trainers | ❌ | See §3 |
-| Double battles | ❌ | battle-pr **supports** doubles (`../battle-pr/docs/BattleTypes.md`), but `baseConfig` in `src/battle/toBattleConfig.js` never sets `format`, and trainers have no "double" property — every game battle is single |
+| Double battles | ❌ | battle-pr **supports** doubles (`../battle/docs/BattleTypes.md`), but `baseConfig` in `src/battle/toBattleConfig.js` never sets `format`, and trainers have no "double" property — every game battle is single |
 
 ---
 
@@ -510,7 +510,7 @@ battle-pr itself is broad. Per its coverage tests, every Gen 1–3 move has an e
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Safari Zone battle (Bait / Rock / Safari Ball) | ❌ | "Not supported" in `../battle-pr/docs/BattleTypes.md`; Safari Ball missing from `../data/src/items/battle/balls.js` |
+| Safari Zone battle (Bait / Rock / Safari Ball) | ❌ | "Not supported" in `../battle/docs/BattleTypes.md`; Safari Ball missing from `../data/src/items/battle/balls.js` |
 | Ghost Marowak / unidentified ghosts | ❌ | Only `options.canCatch:false`; no "GHOST" identity, "too scared to move", "Get out… get out…" (needs Silph Scope check in game) |
 | Double battles in game | ❌ | Engine ✅ (`trainerDouble` golden test); game never sets `format` |
 | Partner doubles (Steven) | ❌ | Engine supports `player.trainers` with `controller:'ai'`; not wired |
@@ -540,7 +540,7 @@ battle-pr itself is broad. Per its coverage tests, every Gen 1–3 move has an e
 | `result.alsoCreates` | Shedinja never created |
 | `result.trainers` | Unused |
 
-Also: the trainer AI is PokeRogue-style scoring (`../battle-pr/docs/AI.md`), not a port of the FRLG / Emerald `battle_ai_scripts.s` flags (CHECK_VIABILITY, SETUP_FIRST_TURN, RISKY, HP_AWARE…), so trainers behave differently from the cartridge.
+Also: the trainer AI is PokeRogue-style scoring (`../battle/docs/AI.md`), not a port of the FRLG / Emerald `battle_ai_scripts.s` flags (CHECK_VIABILITY, SETUP_FIRST_TURN, RISKY, HP_AWARE…), so trainers behave differently from the cartridge.
 
 ---
 

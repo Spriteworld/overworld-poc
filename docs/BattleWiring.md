@@ -1,9 +1,9 @@
 # Battle wiring (battle-pr M12) and the stored Pokémon shape
 
 Status: **done and play-tested** (2026-12-03; planned 2026-12-02). The play-test is `e2e/battles.spec.js` (docs/E2E.md). This is battle-pr's milestone M12, "Character wiring"
-([battle-pr ImplementationPlan.md](../../battle-pr/docs/ImplementationPlan.md)). The engine side of the contract
-is [battle-pr Integration.md](../../battle-pr/docs/Integration.md); the shared party / summary screens are
-[battle-pr SharedPartyUI.md](../../battle-pr/docs/SharedPartyUI.md).
+([battle-pr ImplementationPlan.md](../../battle/docs/ImplementationPlan.md)). The engine side of the contract
+is [battle-pr Integration.md](../../battle/docs/Integration.md); the shared party / summary screens are
+[battle-pr SharedPartyUI.md](../../battle/docs/SharedPartyUI.md).
 
 ## Why
 

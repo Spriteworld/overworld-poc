@@ -21,8 +21,8 @@
     "server:dev": "node --env-file-if-exists=.env.local --watch server/index.js"
   },
   "dependencies": {
-    "@spriteworld/battle": "../battle-pr",
-    "@spriteworld/pokemon-data": "../data",
+    "@spriteworld/battle": "../battle",
+    "@spriteworld/data": "../data",
     "@tailwindcss/vite": "^4.2.2",
     "baseline-browser-mapping": "^2.10.25",
     "caniuse-lite": "^1.0.30001791",

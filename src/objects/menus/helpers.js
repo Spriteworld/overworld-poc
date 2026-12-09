@@ -1,4 +1,4 @@
-import { EXPERIENCE_TABLES, GROWTH } from '@spriteworld/pokemon-data';
+import { EXPERIENCE_TABLES, GROWTH } from '@spriteworld/data';
 import { monHp, monIsShiny, pokerusState } from '@Utilities/monInfo.js';
 import TypeBadge from '../common/TypeBadge.js';
 import { makeStatusIcon, STATUS_ICON_W, STATUS_ICON_H } from '../common/iconSheets.js';

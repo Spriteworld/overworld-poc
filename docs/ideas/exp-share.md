@@ -5,7 +5,7 @@
 > `worlds/<world>/gameDef.js` (Kanto: `'hold-item'`; see [gameDef.md](../gameDef.md)). Its values are
 > `'hold-item'` (Gen 2–5 split), `'key-item'` / `'toggle'` (the Gen 6+ party-wide share while it is on) and
 > `'always-on'`; there is no `'none'` mode. The EXP split is data's `splitExp` (`src/mechanics/exp.js`), run by
-> battle-pr's `ExpPhase` (battle-pr [BattleFeatures.md](../../../battle-pr/docs/BattleFeatures.md)). Still missing:
+> battle-pr's `ExpPhase` (battle-pr [BattleFeatures.md](../../../battle/docs/BattleFeatures.md)). Still missing:
 > the player's on/off switch for `'key-item'` / `'toggle'` — `src/battle/toBattleConfig.js` never sets
 > `player.expShare`. `applyExperienceGains.js` below was in the old battle engine.
 

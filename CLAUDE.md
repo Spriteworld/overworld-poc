@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Proof-of-concept recreation of Gen3 Pokemon overworld and battle mechanics using Phaser 3. Things change frequently — it's a POC. Each region is a world under `worlds/` (kanto is the playable one) plus random test maps. Every world, `worlds/_base` and `worlds/_mapbuild` is a separate repo checked out as a git submodule (`docs/world-repos.md`): commit world changes inside the submodule, and never import across repos with relative paths (use `@Worlds/<id>/...`). Battles run on `../battle-pr` (`src/battle/`, docs/BattleWiring.md).
+Proof-of-concept recreation of Gen3 Pokemon overworld and battle mechanics using Phaser 3. Things change frequently — it's a POC. Each region is a world under `worlds/` (kanto is the playable one) plus random test maps. Every world, `worlds/_base` and `worlds/_mapbuild` is a separate repo checked out as a git submodule (`docs/world-repos.md`): commit world changes inside the submodule, and never import across repos with relative paths (use `@Worlds/<id>/...`). Battles run on `../battle` (`src/battle/`, docs/BattleWiring.md).
 
 ## Commands
 
@@ -73,5 +73,5 @@ All characters use `StateMachine` (`src/objects/StateMachine.js`) for state tran
 Tiled Editor JSON. Required layers: `sky`, `top`, `ground`, `floor`. Interaction objects go on an "interactions" object layer. World maps are generated from Tiled masters by `python3 worlds/_mapbuild/update_maps.py <world> [stage]` (see `docs/editing-maps.md`). The random test maps in `src/maps/random/` are generated too: edit `src/maps/random/master/` and run `python3 worlds/_mapbuild/update_maps.py kanto extras`.
 
 ### Local Dependency
-`@spriteworld/pokemon-data` is a local package at `../data` (sibling directory) — must exist for install to succeed.
-`@spriteworld/battle` is a local package at `../battle-pr` (sibling directory; not `../battle`) — must exist for install to succeed.
+`@spriteworld/data` is a local package at `../data` (sibling directory) — must exist for install to succeed.
+`@spriteworld/battle` is a local package at `../battle` (sibling directory) — must exist for install to succeed.

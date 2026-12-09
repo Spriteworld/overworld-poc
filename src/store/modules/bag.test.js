@@ -1,4 +1,4 @@
-import { ITEM_IDS } from '@spriteworld/pokemon-data';
+import { ITEM_IDS } from '@spriteworld/data';
 import bag, { pcItemRoom, bagItemCount, PC_ITEM_SLOTS, MAX_ITEM_STACK } from './bag.js';
 import { registerItemDefs, resolveItemId, getDefaultMartItems } from '../../data/itemDefs.js';
 import itemDefsFixture from '../../testing/itemDefsFixture.js';

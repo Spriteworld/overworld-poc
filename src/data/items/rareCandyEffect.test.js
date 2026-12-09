@@ -1,4 +1,4 @@
-import { getLevelUpMoves, getMoveDef, buildStoredMon, EXPERIENCE_TABLES, GROWTH, GAMES } from '@spriteworld/pokemon-data';
+import { getLevelUpMoves, getMoveDef, buildStoredMon, EXPERIENCE_TABLES, GROWTH, GAMES } from '@spriteworld/data';
 import { applyRareCandy } from './rareCandyEffect.js';
 
 const mon = (species, level, extra = {}) => ({

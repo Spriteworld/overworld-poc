@@ -1,7 +1,7 @@
 # Menus and window themes
 
 The pause menu, its sub-screens, the dialogue textbox and the YES/NO prompt draw their windows and lists with
-battle-pr's UI kit (`Window`, `Menu`, the theme registry; see [battle-pr UI.md](../../battle-pr/docs/UI.md)). One option, **Options →
+battle-pr's UI kit (`Window`, `Menu`, the theme registry; see [battle-pr UI.md](../../battle/docs/UI.md)). One option, **Options →
 Window Theme**, picks the theme for all of them and for battles.
 
 ## The option
@@ -55,7 +55,7 @@ scrolled by the screen (it passes the visible slice), so the scroll position sur
 
 - **The POKéMON screen** is battle-pr's `PartyScreen` (cards, detail pane, prompt, action sub-menu, summary pages),
   the same widget as the battle's party menu, so all of it follows the theme (Architecture.md "Team Screen Flow";
-  [battle-pr SharedPartyUI.md](../../battle-pr/docs/SharedPartyUI.md)).
+  [battle-pr SharedPartyUI.md](../../battle/docs/SharedPartyUI.md)).
 - **Windows:** the main menu panel, the sub-screen panel, the bag key-item sub-menu,
   the textbox (the theme's `message` window: the Emerald frame for `light`, a drawn frame for `dark`) and the YES/NO
   prompt.
@@ -84,5 +84,5 @@ up in the option's cycle. A theme can reuse a character window skin: `registerTh
 ## Tests
 
 Jest maps `@spriteworld/battle` to `__mocks__/spriteworldBattle.js`: the real theme registry
-(`battle-pr/src/scenes/ui/themes.js`) plus inert `Window` / `Menu` / `addText`, so suites that import the textbox or
+(`battle/src/scenes/ui/themes.js`) plus inert `Window` / `Menu` / `addText`, so suites that import the textbox or
 the YES/NO prompt don't load the battle engine.
