@@ -221,6 +221,16 @@ describe('scene launch data', () => {
     expect(launchPayload(scene(), {}, {}).volume).toEqual({ music: 0.25, sfx: 0.5 });
   });
 
+  test('the Damage Numbers option turns the battle\'s damage numbers on and off', () => {
+    expect(launchPayload(scene(), {}, {}).damageNumbers).toBe(true);
+    store.commit('game/SET_DAMAGE_NUMBERS', false);
+    try {
+      expect(launchPayload(scene(), {}, {}).damageNumbers).toBe(false);
+    } finally {
+      store.commit('game/SET_DAMAGE_NUMBERS', true);
+    }
+  });
+
   test('evolutionPayload carries the options volume, the nickname and the asset base', () => {
     store.commit('game/SET_BGM_VOLUME', 4);
     store.commit('game/SET_SFX_VOLUME', 20);

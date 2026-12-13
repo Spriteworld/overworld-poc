@@ -262,7 +262,7 @@ async function overworldScreens(page, s) {
   const BAG_TABS = ['items', 'medicine', 'pokeballs', 'tms', 'keyItems'];
   await s.screen('bag', async () => {
     await openMenu(page, 'bag');
-    const tab = () => ui(page, 'return ui.pauseMenu.bagScreen._tabIndex');
+    const tab = () => ui(page, 'return ui.pauseMenu.bagScreen.tabs.tab');
     for (let t = 0; t < BAG_TABS.length; t++) {
       if (t > 0) await pressUntilChanged(page, 'ArrowRight', tab);
       await s.shot(9, `bag-${BAG_TABS[t]}`);
@@ -284,7 +284,7 @@ async function overworldScreens(page, s) {
       }
       return null`);
     if (!where) throw new Error('no RARE CANDY in the bag');
-    const tab = () => ui(page, 'return ui.pauseMenu.bagScreen._tabIndex');
+    const tab = () => ui(page, 'return ui.pauseMenu.bagScreen.tabs.tab');
     for (let t = 0; t < where.t; t++) await pressUntilChanged(page, 'ArrowRight', tab);
     for (let i = 0; i < where.i; i++) await press(page, 'ArrowDown');
     await press(page, 'z');
@@ -292,7 +292,18 @@ async function overworldScreens(page, s) {
     await s.shot(11, 'bag-team-pick');
   }, back);
 
-  for (const [n, key] of [[12, 'user'], [13, 'option'], [14, 'online'], [15, 'debug']]) {
+  // OPTION opens with the cursor on its tab strip: ◄► step through the tabs.
+  const OPTION_TABS = ['game', 'battle', 'graphics', 'sound'];
+  await s.screen('option', async () => {
+    await openMenu(page, 'option');
+    const tab = () => ui(page, 'return ui.pauseMenu.optionScreen.tabs.tab');
+    for (let t = 0; t < OPTION_TABS.length; t++) {
+      if (t > 0) await pressUntilChanged(page, 'ArrowRight', tab);
+      await s.shot(13, `option-${OPTION_TABS[t]}`);
+    }
+  }, back);
+
+  for (const [n, key] of [[12, 'user'], [14, 'online'], [15, 'debug']]) {
     await s.screen(key, async () => {
       const present = await ui(page, 'return ui.pauseMenu._activeItems().some(i => i.key === arg)', key);
       if (!present) return; // DEBUG only shows with VITE_DEBUG

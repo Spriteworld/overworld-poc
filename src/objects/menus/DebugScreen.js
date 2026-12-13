@@ -1,6 +1,8 @@
 import Scenes from '@Scenes';
+import { PARTY_METRICS } from '@spriteworld/battle';
 import { WORLD_FILES, WORLD_MAP_KEYS, INSIDE_MAP_SCENE_KEYS } from '@/worlds/registry.js';
-import { KitPanel, PANEL, columnLayout, mapLabel } from './kitPanel.js';
+import { KitPanel, PANEL, TAB_H, columnLayout, mapLabel } from './kitPanel.js';
+import TabCursor from './TabCursor.js';
 import { safeSetPosition } from '@Utilities/safeSetPosition.js';
 import store from '../../store/index.js';
 
@@ -23,17 +25,17 @@ const ON_COLOR = '#309030';
 const OFF_COLOR = '#c03030';
 
 /**
- * Debug screen for the pause menu, in battle's UI kit as the bag: the tab as a pager (◄ WARP ►), the cursor entry on
- * a card, the keys, the tab's entries in a list on the right and what the tab does in the message box.
+ * Debug screen for the pause menu, in battle's UI kit: a tab strip (`KitPanel.tabs`, as OPTION's) over the cursor
+ * entry on a card, the keys, the tab's entries in a list on the right and what the tab does in the message box.
  *
  * Tabs:
  *   WARP  — teleport to any zone in kanto.world (dynamic list)
  *   DEBUG — toggle game.config.debug booleans; reloads the map in-place
  *   FLAGS — toggle the game flags (store.state.game.gameFlags) booleans; reloads the map in-place
  *
- * Navigation:
- *   ◀/▶  switch tabs
- *   ▲/▼  scroll items within a tab
+ * Navigation (a `TabCursor`, `sidesInList`):
+ *   ◀/▶  switch tabs, on the strip or in the list
+ *   ▲/▼  scroll items within a tab, the strip between the last and the first
  *   Z    confirm (warp / toggle)
  *   X    back to main pause menu
  */
@@ -41,17 +43,18 @@ export default class DebugScreen {
   constructor(menu) {
     this._menu     = menu;
     this._scene    = menu.scene; // OverworldUI scene
-    this._tabIndex = 0;
-    this._cursor   = 0;
+    /** The open tab and the cursor entry in it, or on the strip. */
+    this.tabs      = new TabCursor(TABS.length, tab => this._itemsOf(tab).length, { sidesInList: true });
     this._top      = 0;
     this._items    = [];
+    /** The tab `_items` is for. */
+    this._itemsTab = null;
     this._dirty    = false;
   }
 
   /** Called by PauseMenu._transitionTo — resets to first tab. */
   build() {
-    this._tabIndex = 0;
-    this._cursor   = 0;
+    this.tabs.reset();
     this._top      = 0;
     this._dirty    = false;
     this._loadTab();
@@ -61,11 +64,21 @@ export default class DebugScreen {
   // ─── Tab item construction ────────────────────────────────────────────────
 
   _loadTab() {
-    const key = TABS[this._tabIndex];
-    switch (key) {
-      case 'WARP':  this._items = this._warpItems();  break;
-      case 'DEBUG': this._items = this._debugItems(); break;
-      case 'FLAGS': this._items = this._flagItems();  break;
+    this._items = this._itemsFor(this.tabs.tab);
+    this._itemsTab = this.tabs.tab;
+  }
+
+  /** A tab's entries: the loaded ones for the loaded tab. */
+  _itemsOf(tab) {
+    return tab === this._itemsTab ? this._items : this._itemsFor(tab);
+  }
+
+  _itemsFor(tab) {
+    switch (TABS[tab]) {
+      case 'WARP':  return this._warpItems();
+      case 'DEBUG': return this._debugItems();
+      case 'FLAGS': return this._flagItems();
+      default:      return [];
     }
   }
 
@@ -120,18 +133,22 @@ export default class DebugScreen {
 
     // Snapshot the Vuex flags into a plain object once per render so that
     // _read() calls don't hit the reactive proxy repeatedly.
-    this._flagsSnapshot = TABS[this._tabIndex] === 'FLAGS'
+    this._flagsSnapshot = TABS[this.tabs.tab] === 'FLAGS'
       ? Object.assign({}, store.state.game.gameFlags)
       : null;
 
     const kit = new KitPanel(this._menu);
-    const L = columnLayout(PANEL);
-    const tab = TABS[this._tabIndex];
-    kit.pager(L.pager, tab, this._tabIndex, TABS.length);
+    this.tabs.clamp();
+    const { cursor, onTabs } = this.tabs;
+    const tab = TABS[this.tabs.tab];
+    kit.tabs({ x: PANEL.x, y: PANEL.y, width: PANEL.width, height: TAB_H }, TABS, { open: this.tabs.tab, focused: onTabs });
+    const { pad } = PARTY_METRICS;
+    const below = PANEL.y + TAB_H + pad;
+    const L = columnLayout({ ...PANEL, y: below, height: PANEL.y + PANEL.height - below }, { pagerHeight: 0 });
     this._card(kit, L.card);
     kit.hints(L.hints, ['◄ ►  TAB', '▲▼  CHOOSE', `Z  ${tab === 'WARP' ? 'WARP' : 'SWITCH'}    X  BACK`]);
     this._top = kit.list(L.list, this._items, {
-      cursor: this._cursor, top: this._top, rowHeight: ROW, empty: 'NOTHING HERE',
+      cursor: onTabs ? -1 : cursor, top: this._top, rowHeight: ROW, empty: 'NOTHING HERE',
       draw: (item, row) => {
         const isWarp = item.type === 'warp' || item.type === 'warp-world';
         kit.textOn(row.x, row.cy, isWarp ? mapLabel(item.label) : item.label, row.style, { size: isWarp ? 12 : 11 });
@@ -148,10 +165,13 @@ export default class DebugScreen {
     return t;
   }
 
-  /** The cursor entry: where a warp goes, or a setting's name and whether it is on. */
+  /**
+   * The cursor entry (on the tab strip, the tab's first): where a warp goes, or a setting's name and whether it is
+   * on.
+   */
   _card(kit, r) {
     const inner = kit.window(r, 'info').inner;
-    const item = this._items[this._cursor];
+    const item = this._items[Math.max(0, this.tabs.cursor)];
     if (!item) return;
     const cx = r.x + r.width / 2;
     const cy = r.y + inner.y + inner.height / 2;
@@ -195,23 +215,29 @@ export default class DebugScreen {
 
   // ─── Navigation / interaction ─────────────────────────────────────────────
 
+  /** ◄►: the next tab, from the strip or the list (the cursor on its first entry). */
   tabNav(dir) {
-    this._tabIndex = (this._tabIndex + dir + TABS.length) % TABS.length;
-    this._cursor   = 0;
-    this._top      = 0;
+    this.tabs.tabNav(dir);
+    this._top = 0;
     this._loadTab();
     this._render();
   }
 
+  /** ▲▼: the next entry, the tab strip between the last and the first. */
   nav(dir) {
-    if (!this._items.length) return;
-    this._cursor = (this._cursor + dir + this._items.length) % this._items.length;
+    this.tabs.nav(dir);
+    if (this.tabs.onTabs) this._top = 0;
     this._render(); // the list scrolls to keep the cursor in view
   }
 
+  /** Z: on the strip, into the tab; on an entry, warp or switch it. */
   confirm() {
-    if (!this._items.length) return;
-    const item = this._items[this._cursor];
+    if (this.tabs.onTabs) {
+      if (this.tabs.enter()) this._render();
+      return;
+    }
+    const item = this._items[this.tabs.cursor];
+    if (!item) return;
 
     if (item.type === 'warp-world') {
       const mapName  = this._scene.registry.get('map');

@@ -61,7 +61,7 @@ wild Pokémon that wander the map are removed, so a screen looks the same on eve
 | Group | Screens |
 |---|---|
 | Text | `textbox`, `yes-no` (the save prompt), `toast` |
-| Pause menu | `menu`, `pokedex` and each `pokedex-tab<n>`, `team` (the shared party screen), `team-submenu` (SWITCH / SUMMARY / CANCEL), `team-summary-moves`, `team-summary-stats`, `team-summary-info`, `bag-items`, `bag-medicine`, `bag-pokeballs`, `bag-tms`, `bag-keyItems`, `bag-key-item-menu`, `bag-team-pick` (using a Rare Candy), `user`, `option`, `online`, `debug` (when the debug screen exists) |
+| Pause menu | `menu`, `pokedex` and each `pokedex-tab<n>`, `team` (the shared party screen), `team-submenu` (SWITCH / SUMMARY / CANCEL), `team-summary-moves`, `team-summary-stats`, `team-summary-info`, `bag-items`, `bag-medicine`, `bag-pokeballs`, `bag-tms`, `bag-keyItems`, `bag-key-item-menu`, `bag-team-pick` (using a Rare Candy), `user`, `option-game`, `option-battle`, `option-graphics`, `option-sound`, `online`, `debug` (when the debug screen exists) |
 | Shop | `shop-prompt` (the clerk's BUY / SELL / CANCEL), `shop`, `shop-quantity` |
 | Bedroom PC | `pc-player`, `pc-item-storage`, `pc-deposit-item`, `pc-quantity` |
 | Pokémon Center PC | `pc-center`, `pc-storage`, `pc-withdraw` |

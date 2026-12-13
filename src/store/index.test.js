@@ -180,6 +180,7 @@ describe('global options', () => {
     ['game/SET_AUTO_SURF', true, 'autoSurf'],
     ['game/SET_NICKNAME_MODE', 'always', 'nicknameMode'],
     ['game/SET_BATTLE_STYLE', 'set', 'battleStyle'],
+    ['game/SET_DAMAGE_NUMBERS', false, 'damageNumbers'],
     ['game/SET_WINDOW_THEME', 'light', 'windowTheme'],
   ])('%s is persisted to sw_options and survives a reload', (type, value, field) => {
     loadStore().store.commit(type, value);
@@ -190,7 +191,7 @@ describe('global options', () => {
   test('sw_options holds every option field and nothing per-slot', () => {
     loadStore().store.commit('game/SET_TEXT_SPEED', 'fast');
     expect(Object.keys(read('sw_options')).sort()).toEqual(
-      ['alwaysRun', 'autoSurf', 'battleStyle', 'bgmVolume', 'fov', 'nicknameMode', 'sfxVolume', 'textSpeed', 'uiScale', 'windowTheme'],
+      ['alwaysRun', 'autoSurf', 'battleStyle', 'bgmVolume', 'damageNumbers', 'fov', 'nicknameMode', 'sfxVolume', 'textSpeed', 'uiScale', 'windowTheme'],
     );
   });
 
@@ -241,7 +242,7 @@ describe('saveGame', () => {
     const { store } = loadStore();
     store.dispatch('saveGame');
     const game = read('sw_game_slot1');
-    for (const k of ['textSpeed', 'bgmVolume', 'sfxVolume', 'alwaysRun', 'autoSurf', 'nicknameMode', 'battleStyle', 'uiScale', 'fov', 'windowTheme', 'activeSlot']) {
+    for (const k of ['textSpeed', 'bgmVolume', 'sfxVolume', 'alwaysRun', 'autoSurf', 'nicknameMode', 'battleStyle', 'damageNumbers', 'uiScale', 'fov', 'windowTheme', 'activeSlot']) {
       expect(game).not.toHaveProperty(k);
     }
   });

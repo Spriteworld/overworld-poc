@@ -35,7 +35,8 @@ slice sizes, before adding it.
 |---|---|
 | `src/utilities/windowTheme.js` | `currentWindowTheme()` (the resolved theme), `windowThemeChoices()`, `windowThemeLabel()`, `battleThemeSpec()`, `applyMenuTheme()` |
 | `src/objects/menus/kit.js` | `kitWindow` / `kitMenu`: battle widgets scaled into the menu's 800×600 authored space |
-| `src/objects/menus/kitPanel.js` | `KitPanel`, the pieces the bag, TRAINER, OPTION, ONLINE and DEBUG are drawn from (pager, list, keys box, message box, pixel art, bars), and `columnLayout` |
+| `src/objects/menus/kitPanel.js` | `KitPanel`, the pieces the bag, TRAINER, OPTION, ONLINE and DEBUG are drawn from (pager, tab strip, list, keys box, message box, pixel art, bars), and `columnLayout` |
+| `src/objects/menus/TabCursor.js` | `TabCursor`, a tabbed screen's cursor: the open tab and the cursor row in its list. With a strip (`KitPanel.tabs`; OPTION, DEBUG) the strip is a stop of its own: ▲▼ go through the rows and the strip, ◄► change the tab on it (from the list too with `sidesInList`, as DEBUG), A goes in. Without one (`strip: false`; the bag's pockets, on `KitPanel.pager`) the cursor is always in the list, ▲▼ stop at its ends and ◄► change the tab |
 | `src/objects/common/constants.js` | `TEXT_STYLE*` and `UI_COLORS`: recoloured in place from the theme by `applyMenuTheme` |
 
 ### Scale
@@ -70,12 +71,15 @@ scrolled by the screen (it passes the visible slice), so the scroll position sur
   - **TRAINER** (`UserScreen`) is a trainer card: the player's battle picture, name and ID No. on the left; rival,
     money, Pokédex (once `has_pokedex` is set), play time, place and a pip per badge (`badgeFlags`) on the right;
     CHANGE NAME / CHANGE RIVAL'S NAME under them.
-  - **OPTION** (`OptionScreen`) is one list across the panel, each group's name a dim header over its options, the
-    value at the right with ◄ ► round the cursor row's, the volumes as bars.
+  - **OPTION** (`OptionScreen`) has a tab strip (`KitPanel.tabs`, its cursor a `TabCursor`) across the top (GAME, BATTLE, GRAPHICS, SOUND), the open tab on the
+    cursor bar, over the open tab's options: the value at the right with ◄ ► round the cursor row's, the volumes as
+    bars. It opens on the strip, where ◄ ► change the tab and ▼ or A go into it; ▲ from the first option goes back
+    up.
   - **ONLINE** (`OnlineScreen`) has the connection on a card (a light, the room, a private room's code), the
     choices and keys under it and the room's players on the right.
-  - **DEBUG** (`DebugScreen`) is laid out as the bag: the tab as the pager, the cursor entry on the card (where a
-    warp goes, or a setting and ON / OFF) and the tab's entries in the list.
+  - **DEBUG** (`DebugScreen`) has OPTION's tab strip across the top (WARP, DEBUG, FLAGS) over the bag's columns:
+    the cursor entry on the card (where a warp goes, or a setting and ON / OFF; the tab's first entry with the cursor
+    on the strip) and the tab's entries in the list. ◄ ► change the tab from the list too.
 - **Windows:** the main menu panel, the sub-screen panel, the textbox (the theme's `message` window: the Emerald
   frame for `light`, a drawn frame for `dark`), the YES/NO prompt, the item-get box (`itemGet.js`) and the toast
   (`toast.js`: a location's name, "Progress saved!", a pad connected; one line in a `window` window in the top-left

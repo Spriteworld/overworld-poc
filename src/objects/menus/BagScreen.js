@@ -3,6 +3,7 @@ import { gameState } from '@Data/gameState.js';
 import { getGameDef } from '@Data/gameDef.js';
 import { getItemDescription } from '@Data/itemDefs.js';
 import { KitPanel, PANEL, columnLayout, gen3Caps } from './kitPanel.js';
+import TabCursor from './TabCursor.js';
 import { isPartyItem } from './BagTeamPickScreen.js';
 import { itemIcon, markIconMissing } from './itemIcon.js';
 
@@ -67,9 +68,9 @@ export function bagName(label) {
 export default class BagScreen {
   constructor(menu) {
     this.menu       = menu;
-    this._tabIndex  = 0;
+    /** The open pocket and the cursor entry in it (no strip: the pocket's pager, ◄► from the list). */
+    this.tabs       = new TabCursor(POCKETS.length, tab => this._entries(tab).length, { strip: false });
     this._scrollTop = 0;
-    this._cursor    = 0;
     this._subMenu   = false; // the key-item sub-menu is open
     this._subCursor = 0;
     this._subItem   = null;
@@ -78,21 +79,20 @@ export default class BagScreen {
 
   /** Opened from the main menu: the first pocket, from the top. */
   show() {
-    this._tabIndex  = 0;
+    this.tabs.reset();
     this._scrollTop = 0;
-    this._cursor    = 0;
     this._subMenu   = false;
     this.build();
   }
 
-  /** The cursor pocket's entries. */
-  _entries() {
-    return gameState.bag[POCKETS[this._tabIndex].key] ?? [];
+  /** A pocket's entries (the open one's by default). */
+  _entries(tab = this.tabs.tab) {
+    return gameState.bag[POCKETS[tab].key] ?? [];
   }
 
   /** The cursor entry, or null in an empty pocket. */
   get selected() {
-    return this._entries()[this._cursor] ?? null;
+    return this._entries()[this.tabs.cursor] ?? null;
   }
 
   rebuild() {
@@ -104,11 +104,11 @@ export default class BagScreen {
 
   build() {
     // Using up the last of an item shortens the pocket under the cursor.
-    this._cursor = Math.max(0, Math.min(this._entries().length - 1, this._cursor));
+    this.tabs.clamp();
     const kit = new KitPanel(this.menu);
     this._kit = kit;
     const L = bagLayout(PANEL);
-    kit.pager(L.pocket, POCKETS[this._tabIndex].label, this._tabIndex, POCKETS.length, {
+    kit.pager(L.pocket, POCKETS[this.tabs.tab].label, this.tabs.tab, POCKETS.length, {
       icons: (i, open) => pocketIcon(POCKETS[i].icon, open),
     });
     this._card(kit, L.card);
@@ -131,7 +131,7 @@ export default class BagScreen {
 
   /** Whether the cursor pocket's counts are hidden: key items, and TMs when they are never used up. */
   _hideQty() {
-    const { key } = POCKETS[this._tabIndex];
+    const { key } = POCKETS[this.tabs.tab];
     return key === 'keyItems' || (key === 'tms' && !!getGameDef().infiniteTMs);
   }
 
@@ -153,7 +153,7 @@ export default class BagScreen {
 
   /** The keys, for the cursor item. */
   _hintLines() {
-    const { key } = POCKETS[this._tabIndex];
+    const { key } = POCKETS[this.tabs.tab];
     const entry = this.selected;
     const z = !entry ? null
       : key === 'keyItems' ? 'Z  OPTIONS'
@@ -165,7 +165,7 @@ export default class BagScreen {
     const hideQty = this._hideQty();
     const registered = gameState.bag.registeredItem;
     this._scrollTop = kit.list(r, this._entries(), {
-      cursor: this._cursor, top: this._scrollTop, rowHeight: ROW, idle: this._subMenu, empty: 'NO ITEMS',
+      cursor: this.tabs.cursor, top: this._scrollTop, rowHeight: ROW, idle: this._subMenu, empty: 'NO ITEMS',
       draw: (entry, row) => {
         this._icon(kit, entry.id, row.x + 6, row.cy, 18);
         kit.textOn(row.x + 20, row.cy, bagName(entry.label), row.style, { size: 12 });
@@ -180,9 +180,8 @@ export default class BagScreen {
   /** Switch to an adjacent pocket (delta = ±1). */
   tabNav(delta) {
     if (this._subMenu) return;
-    this._tabIndex  = (this._tabIndex + delta + POCKETS.length) % POCKETS.length;
+    this.tabs.tabNav(delta);
     this._scrollTop = 0;
-    this._cursor    = 0;
     this.rebuild();
   }
 
@@ -193,17 +192,12 @@ export default class BagScreen {
       this.rebuild();
       return;
     }
-    const entries = this._entries();
-    if (entries.length === 0) return;
-    const next = Math.max(0, Math.min(entries.length - 1, this._cursor + delta));
-    if (next === this._cursor) return;
-    this._cursor = next;
-    this.rebuild();
+    if (this.tabs.nav(delta)) this.rebuild();
   }
 
   /** Z: the sub-menu's choice; on a key item, open the sub-menu; on a usable item, pick a Pokémon for it. */
   confirm() {
-    const { key } = POCKETS[this._tabIndex];
+    const { key } = POCKETS[this.tabs.tab];
 
     if (this._subMenu) {
       const option = KEY_ITEM_MENU[this._subCursor].value;

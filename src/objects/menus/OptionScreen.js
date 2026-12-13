@@ -1,7 +1,8 @@
 import store from '../../store/index.js';
 import { stopSfx, resumeBgm } from '@Utilities/AudioManager.js';
 import { PARTY_METRICS } from '@spriteworld/battle';
-import { KitPanel, PANEL, MESSAGE_H, gen3Caps } from './kitPanel.js';
+import { KitPanel, PANEL, MESSAGE_H, TAB_H, gen3Caps } from './kitPanel.js';
+import TabCursor from './TabCursor.js';
 import { windowThemeChoices, windowThemeKey, windowThemeLabel } from '@Utilities/windowTheme.js';
 import { playerSprites } from '../../data/gameDef.js';
 import { FOV_MIN, FOV_MAX, FOV_DEFAULT } from '@Utilities/fovZoom.js';
@@ -26,27 +27,46 @@ function cycleValue(list, current, delta) {
   return list[(idx + delta + list.length) % list.length];
 }
 
-const GROUPS = [
+/**
+ * The tabs, left to right, and their options. `help` is what the message box says about a tab while the tab strip
+ * has the cursor, and about an option while it has. An option with `requires` shows once that game flag is set.
+ */
+export const TABS = [
   {
     label: 'Game',
+    help: 'How you look, the text and getting around.',
     options: [
       { key: 'character',       label: 'Character',        help: 'How you look, out walking and in battle.' },
       { key: 'textSpeed',       label: 'Text Speed',       help: 'How fast the text in message boxes appears.' },
       { key: 'followerPokemon', label: 'Follower Pokémon', help: 'Your lead POKéMON follows you around.' },
       { key: 'nicknameMode',    label: 'Nicknames',        help: 'Whether to ask for a nickname when you get a POKéMON.' },
-      { key: 'battleStyle',     label: 'Battle Style',     help: 'SHIFT offers a switch when a foe faints. SET does not.' },
       { key: 'alwaysRun',       label: 'Always Run',       help: 'Run without holding the B Button.', requires: 'has_running_shoes' },
       { key: 'autoSurf',        label: 'Auto Surf',        help: 'Walk onto water to SURF, without being asked.', requires: 'has_surf' },
     ],
   },
   {
-    label: 'Graphics & Sound',
+    label: 'Battle',
+    help: 'How battles play and what they show.',
     options: [
-      { key: 'bgmVolume',   label: 'BGM Vol',      help: 'How loud the music is.' },
-      { key: 'sfxVolume',   label: 'SFX Vol',      help: 'How loud the sound effects are.' },
+      { key: 'battleStyle',   label: 'Battle Style',   help: 'SHIFT offers a switch when a foe faints. SET does not.' },
+      { key: 'damageNumbers', label: 'Damage Numbers', help: 'Show the HP each POKéMON loses or gains on it in battle.' },
+    ],
+  },
+  {
+    label: 'Graphics',
+    help: 'The menus, the windows and how much of the map you see.',
+    options: [
       { key: 'uiScale',     label: 'UI Scale',     help: 'How big the menus and message boxes are.' },
       { key: 'windowTheme', label: 'Window Theme', help: 'The look of every window and message box.' },
       { key: 'fov',         label: 'FOV',          help: 'How much of the map you see around you.' },
+    ],
+  },
+  {
+    label: 'Sound',
+    help: 'How loud the music and the sound effects are.',
+    options: [
+      { key: 'bgmVolume', label: 'BGM Vol', help: 'How loud the music is.' },
+      { key: 'sfxVolume', label: 'SFX Vol', help: 'How loud the sound effects are.' },
     ],
   },
 ];
@@ -58,70 +78,61 @@ const VALUE_W = 132;
 /** The volumes' bar (logical px). */
 const BAR_W = 80;
 
+/**
+ * OPTION: a tab strip over the open tab's options, and the message box saying what the cursor tab or option is
+ * about. ▲▼ move through the options and up onto the tab strip (from the first option, or round from the last); on
+ * the strip ◄► change the tab and ▼ or A go into it. On an option ◄► (or A) change its value.
+ */
 export default class OptionScreen {
   constructor(menu) {
-    this.menu    = menu;
-    this._cursor = 0;
+    this.menu = menu;
+    /** The open tab (TABS index) and the cursor option in it, or on the strip. */
+    this.tabs = new TabCursor(TABS.length, tab => this._visibleOptions(tab).length);
     /** The first list row shown. */
-    this._top    = 0;
+    this._top = 0;
+  }
+
+  /** Opened from the main menu: the first tab, the cursor on the tab strip. */
+  reset() {
+    this.tabs.reset();
+    this._top = 0;
   }
 
   show() {
-    this._cursor = 0;
-    this._top = 0;
+    this.reset();
     this.build();
   }
 
-  _visibleOptions() {
+  /** A tab's options the player has earned (the open tab's by default). */
+  _visibleOptions(tab = this.tabs.tab) {
     const flags = store.state.game.gameFlags ?? {};
-    const flat = [];
-    for (const group of GROUPS) {
-      for (const o of group.options) {
-        if (!o.requires || flags[o.requires]) flat.push(o);
-      }
-    }
-    return flat;
+    return TABS[tab].options.filter(o => !o.requires || flags[o.requires]);
   }
 
-  /**
-   * The list rows: a dim, unselectable header per group, then its options.
-   * `optionRow[i]` is the list row of visible option i.
-   */
+  /** The list rows: the open tab's options, each with its value. */
   _rows() {
-    const flags = store.state.game.gameFlags ?? {};
-    const items = [];
-    const optionRow = [];
-    for (const group of GROUPS) {
-      items.push({ label: gen3Caps(group.label), header: true });
-      for (const o of group.options) {
-        if (o.requires && !flags[o.requires]) continue;
-        optionRow.push(items.length);
-        items.push({ label: o.label, value: o.key, help: o.help, detail: this._getValue(o.key) });
-      }
-    }
-    return { items, optionRow };
+    return this._visibleOptions().map(o => ({ label: o.label, value: o.key, help: o.help, detail: this._getValue(o.key) }));
   }
 
-  /**
-   * The options in one list across the panel, a group's dim header over its rows: the option's label on the left,
-   * its value at the right (the volumes as a bar), ◄ ► round the cursor row's value. The message box says what the
-   * cursor option does.
-   */
   build() {
     const kit = new KitPanel(this.menu);
     const { pad } = PARTY_METRICS;
-    const { items, optionRow } = this._rows();
-    this._cursor = Math.max(0, Math.min(this._cursor, optionRow.length - 1));
+    const items = this._rows();
+    this.tabs.clamp();
+    const { tab, cursor, onTabs } = this.tabs;
+    kit.tabs({ x: PANEL.x, y: PANEL.y, width: PANEL.width, height: TAB_H }, TABS.map(t => gen3Caps(t.label)),
+      { open: tab, focused: onTabs });
+    const listY = PANEL.y + TAB_H + pad;
     const list = {
-      x: PANEL.x, y: PANEL.y,
-      width: PANEL.width, height: PANEL.height - MESSAGE_H - pad,
+      x: PANEL.x, y: listY,
+      width: PANEL.width, height: PANEL.y + PANEL.height - MESSAGE_H - pad - listY,
     };
     this._top = kit.list(list, items, {
-      cursor: optionRow[this._cursor], top: this._top, rowHeight: ROW,
+      cursor: onTabs ? -1 : cursor, top: this._top, rowHeight: ROW,
       draw: (item, row) => this._row(kit, item, row),
     });
     const message = { x: PANEL.x, y: PANEL.y + PANEL.height - MESSAGE_H, width: PANEL.width, height: MESSAGE_H };
-    kit.message(message, items[optionRow[this._cursor]]?.help ?? '');
+    kit.message(message, onTabs ? TABS[tab].help : items[cursor]?.help ?? '');
   }
 
   /** One option's row (KitPanel.list's `draw`). */
@@ -178,6 +189,9 @@ export default class OptionScreen {
     if (key === 'battleStyle') {
       return BATTLE_STYLE_LABELS[store.state.game.battleStyle] ?? BATTLE_STYLE_LABELS.shift;
     }
+    if (key === 'damageNumbers') {
+      return store.state.game.damageNumbers !== false ? 'On' : 'Off';
+    }
     if (key === 'alwaysRun') {
       return store.state.game.alwaysRun ? 'On' : 'Off';
     }
@@ -187,16 +201,29 @@ export default class OptionScreen {
     return '';
   }
 
+  /**
+   * ▲▼: the next option, the tab strip coming between the last option and the first. The list scrolls back to
+   * the top with the cursor on the strip.
+   */
   nav(delta) {
-    const len = this._visibleOptions().length;
-    this._cursor = (this._cursor + delta + len) % len;
+    this.tabs.nav(delta);
+    if (this.tabs.onTabs) this._top = 0;
+    this._rebuild();
+  }
+
+  _rebuild() {
     this.menu._clearSubTexts();
     this.build();
   }
 
+  /** ◄►: on the tab strip the next tab, wrapping; on an option its next value. */
   cycle(delta) {
-    const visible = this._visibleOptions();
-    const { key } = visible[this._cursor];
+    if (this.tabs.tabNav(delta)) {
+      this._top = 0;
+      this._rebuild();
+      return;
+    }
+    const { key } = this._visibleOptions()[this.tabs.cursor];
     if (key === 'character') {
       const sprites = Object.keys(playerSprites());
       if (sprites.length) {
@@ -247,16 +274,19 @@ export default class OptionScreen {
       store.commit('game/SET_NICKNAME_MODE', cycleValue(NICKNAME_MODES, store.state.game.nicknameMode, delta));
     } else if (key === 'battleStyle') {
       store.commit('game/SET_BATTLE_STYLE', cycleValue(BATTLE_STYLES, store.state.game.battleStyle, delta));
+    } else if (key === 'damageNumbers') {
+      store.commit('game/SET_DAMAGE_NUMBERS', store.state.game.damageNumbers === false);
     } else if (key === 'alwaysRun') {
       store.commit('game/SET_ALWAYS_RUN', !store.state.game.alwaysRun);
     } else if (key === 'autoSurf') {
       store.commit('game/SET_AUTO_SURF', !store.state.game.autoSurf);
     }
-    this.menu._clearSubTexts();
-    this.build();
+    this._rebuild();
   }
 
+  /** A: on the tab strip, into the tab's options; on an option, its next value. */
   confirm() {
-    this.cycle(1);
+    if (!this.tabs.onTabs) this.cycle(1);
+    else if (this.tabs.enter()) this._rebuild();
   }
 }

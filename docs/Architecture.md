@@ -298,7 +298,7 @@ Confirm or Cancel advances to the next page. On the last page, a second Confirm/
 | `'bag'` | The bag, drawn with battle's UI kit (MenuThemes.md "What uses the kit"): ◄► change the pocket, ▲▼ the item; the item's icon, count and description show beside and below the list. Z on an item used on a Pokémon sets `pendingUseItem` and transitions to `'bag-team-pick'`; on a key item it opens USE / REGISTER / CANCEL |
 | `'bag-team-pick'` | Party picker for overworld item use: battle's `PartyScreen`, rendered by `BagTeamPickScreen` (PP items then pick a move). Confirm applies the item effect, commits Vuex mutations, and emits `overworld-item-result` if evolution is triggered; X, or the item used, returns to the bag where it was |
 | `'user'` | The trainer card (`UserScreen`, MenuThemes.md "What uses the kit"): battle picture, name, ID No., rival, money, Pokédex, play time, place and badges; CHANGE NAME / CHANGE RIVAL'S NAME open the naming screen |
-| `'option'` | Options screen, in the kit (◄► change the cursor option; the message box says what it does) — Game: Character (the gameDef's `playerSprites`), Text Speed (Normal / Fast / Instant), Follower Pokémon, Nicknames, Battle Style, Always Run, Auto Surf; Graphics & Sound: BGM Vol, SFX Vol, UI Scale, Window Theme ([MenuThemes.md](MenuThemes.md)), FOV |
+| `'option'` | Options screen, in the kit, in tabs (`OptionScreen.TABS`). It opens on the tab strip: ◄► change the tab, ▼ or A go into it, ▲ from the first option goes back up; on an option ◄► (or A) change it. The message box says what the cursor tab or option is about. Game: Character (the gameDef's `playerSprites`), Text Speed (Normal / Fast / Instant), Follower Pokémon, Nicknames, Always Run, Auto Surf; Battle: Battle Style, Damage Numbers; Graphics: UI Scale, Window Theme ([MenuThemes.md](MenuThemes.md)), FOV; Sound: BGM Vol, SFX Vol |
 | `'online'` | Multiplayer connection screen (`OnlineScreen`, in the kit): status, room and code, the choices, the room's players |
 | `'debug'` | Debug screen (below) |
 
@@ -327,7 +327,7 @@ Currently supported overworld items: **Rare Candy** (levels up by 1, triggers le
 
 ### Debug Screen
 
-`src/objects/menus/DebugScreen.js` — three-tab utility screen reachable from the pause menu, drawn in the kit as the bag (the tab as its pager, the cursor entry on the card).
+`src/objects/menus/DebugScreen.js` — three-tab utility screen reachable from the pause menu, drawn in the kit: OPTION's tab strip (`KitPanel.tabs`, a `TabCursor`) over the bag's columns (the cursor entry on the card).
 
 | Tab | Contents | Confirm action |
 |-----|----------|----------------|
@@ -335,7 +335,7 @@ Currently supported overworld items: **Rare Candy** (levels up by 1, triggers le
 | `DEBUG` | Boolean flags from `game.config.debug` | Toggles value; stays open |
 | `FLAGS` | Boolean game flags (`store.state.game.gameFlags`) | Toggles value; stays open |
 
-Navigation: `◄/►` switch tabs, `▲/▼` scroll, `Z` confirm, `X` back.
+Navigation: it opens on the tab strip; `◄/►` switch tabs (on the strip or in the list), `▲/▼` scroll (the strip between the last entry and the first), `Z` confirm (on the strip, into the tab), `X` back.
 
 Toggling a DEBUG or FLAGS entry re-renders the screen immediately so multiple flags can be changed in one session. DEBUG changes are persisted to `localStorage` (`spriteworld_debug`); FLAGS changes go to the store and are saved with the game. A toggle doesn't reload the map; leaving the screen (X) after one reloads it in place (`_reloadMap`), so the changes take effect.
 

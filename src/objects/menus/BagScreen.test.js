@@ -29,20 +29,20 @@ describe('BagScreen navigation', () => {
   test('◄► change the pocket, wrapping, and start it from the top', () => {
     const { bag } = screen();
     bag.nav(1);
-    expect(bag._cursor).toBe(1);
+    expect(bag.tabs.cursor).toBe(1);
     bag.tabNav(1);
-    expect(POCKETS[bag._tabIndex].key).toBe('medicine');
-    expect(bag._cursor).toBe(0);
+    expect(POCKETS[bag.tabs.tab].key).toBe('medicine');
+    expect(bag.tabs.cursor).toBe(0);
     bag.tabNav(-1); bag.tabNav(-1);
-    expect(POCKETS[bag._tabIndex].key).toBe('keyItems');
+    expect(POCKETS[bag.tabs.tab].key).toBe('keyItems');
   });
 
   test('▲▼ stop at the ends of the pocket', () => {
     const { bag } = screen();
     bag.nav(-1);
-    expect(bag._cursor).toBe(0);
+    expect(bag.tabs.cursor).toBe(0);
     bag.nav(1); bag.nav(1); bag.nav(1);
-    expect(bag._cursor).toBe(1);
+    expect(bag.tabs.cursor).toBe(1);
     expect(bag.selected.id).toBe('rare_candy');
   });
 
@@ -67,7 +67,7 @@ describe('BagScreen navigation', () => {
     bag.confirm();
     expect(bag._subMenu).toBe(true);
     bag.tabNav(1); // the pocket stays while the menu is open
-    expect(POCKETS[bag._tabIndex].key).toBe('keyItems');
+    expect(POCKETS[bag.tabs.tab].key).toBe('keyItems');
     bag.nav(-1);
     expect(bag._subCursor).toBe(2);
     expect(bag.back()).toBe(true);

@@ -155,6 +155,7 @@ export function launchPayload(scene, battle, meta) {
     speed: TEXT_SPEED[g.textSpeed] ?? 1,
     volume: sceneVolume(g),
     fov: g.fov,
+    damageNumbers: g.damageNumbers !== false,
     // The battle's message box fills in the same placeholders as the overworld text box ({rival}, {player}, {e}, …).
     formatText: expandText,
     meta: { writeBack: true, nuzlockeFlag: null, ...meta },

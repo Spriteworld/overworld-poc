@@ -21,6 +21,8 @@ export const PANEL = Object.freeze({ x: INSET, y: INSET, width: SW / KIT_SCALE -
 export const ICON_ROW_OPEN = 14;
 /** The message box: two lines of the prompt's text. */
 export const MESSAGE_H = 42;
+/** A tab strip's height (`KitPanel.tabs`). */
+export const TAB_H = 24;
 
 /**
  * The column layout (logical px): a pager, a card and a keys box down the left, as wide as the POKéMON screen's
@@ -38,7 +40,8 @@ export function columnLayout(rect = PANEL, { menuRows = 3, hintsHeight = 44, pag
   const x = rect.x;
   const pager = { x, y: top, width: left, height: pagerHeight };
   const hints = { x, y: bottom - hintsHeight, width: left, height: hintsHeight };
-  const cardY = pager.y + pager.height + pad;
+  // pagerHeight 0: no pager (a tab strip over the whole layout instead), the card from the top.
+  const cardY = pagerHeight ? pager.y + pager.height + pad : top;
   const card = { x, y: cardY, width: left, height: hints.y - pad - cardY };
   const listX = x + left + pad;
   const list = { x: listX, y: top, width: rect.x + rect.width - listX, height: bottom - top };
@@ -210,6 +213,36 @@ export class KitPanel {
     this.textOn(r.x + r.width / 2, line, label, 'window', { size: 12, originX: 0.5 });
     if (icons) this.iconRow(r.x + r.width / 2, r.y + inner.y + inner.height - ICON_ROW_OPEN / 2, count, index, icons);
     else this.pips(r.x + r.width / 2, r.y + inner.y + inner.height - 7, count, index);
+  }
+
+  /**
+   * A tab strip (`TAB_H` tall): each label in an equal cell, the open one on the cursor bar. `focused` (the cursor
+   * on the strip, `TabCursor.onTabs`) puts the theme's cursor before the open tab and ◄ ► at the strip's ends;
+   * without it the other tabs are dim.
+   * @param {object} r
+   * @param {string[]} labels - drawn as they are (pass them through gen3Caps first)
+   * @param {{open: number, focused: boolean}} opts
+   */
+  tabs(r, labels, { open, focused }) {
+    const inner = this.window(r).inner;
+    const cy = r.y + inner.y + inner.height / 2;
+    const left = r.x + inner.x + 12;
+    const cell = (inner.width - 24) / labels.length;
+    const g = this.graphics();
+    labels.forEach((name, i) => {
+      const isOpen = i === open;
+      const mid = left + cell * (i + 0.5);
+      if (isOpen) this.cursorBar(g, Math.round(left + cell * i + 2), r.y + inner.y + 1, Math.round(cell - 4), inner.height - 2);
+      const style = isOpen ? 'windowSelected' : focused ? 'window' : 'windowDim';
+      const label = this.textOn(mid, cy, name, style, { size: 12, originX: 0.5 });
+      if (isOpen && focused) {
+        this.textOn(Math.round(mid - label.displayWidth / 2 - 10), cy, this.theme.cursor.char, 'window', { size: 10, own: true });
+      }
+    });
+    if (focused) {
+      this.textOn(r.x + inner.x + 2, cy, '◄', 'window', { size: 10, own: true });
+      this.textOn(r.x + inner.x + inner.width - 2, cy, '►', 'window', { size: 10, own: true, originX: 1 });
+    }
   }
 
   /** The keys, a line each, dim. */

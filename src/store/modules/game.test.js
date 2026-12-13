@@ -111,6 +111,15 @@ describe('setters', () => {
     expect(s.autoSurf).toBe(false);
   });
 
+  test('damage numbers are on by default; SET_DAMAGE_NUMBERS stores a boolean', () => {
+    const s = fresh();
+    expect(s.damageNumbers).toBe(true);
+    m.SET_DAMAGE_NUMBERS(s, 0);
+    expect(s.damageNumbers).toBe(false);
+    m.APPLY_OPTIONS(s, { damageNumbers: 1 });
+    expect(s.damageNumbers).toBe(true);
+  });
+
   test('SET_NICKNAME_MODE and SET_BATTLE_STYLE keep a known value, else the default', () => {
     const s = fresh();
     expect(s.nicknameMode).toBe('ask');

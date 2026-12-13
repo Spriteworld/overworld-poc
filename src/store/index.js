@@ -17,7 +17,7 @@ export const SLOT_COUNT = 3;
 export const SAVE_FORMAT = 2;
 const SLOT_KEYS = ['sw_game', 'sw_party', 'sw_box', 'sw_bag', 'sw_pokedex', 'sw_overworld'];
 const OPTIONS_KEY = 'sw_options';
-const OPTION_FIELDS = ['textSpeed', 'bgmVolume', 'sfxVolume', 'alwaysRun', 'autoSurf', 'nicknameMode', 'battleStyle', 'uiScale', 'fov', 'windowTheme'];
+const OPTION_FIELDS = ['textSpeed', 'bgmVolume', 'sfxVolume', 'alwaysRun', 'autoSurf', 'nicknameMode', 'battleStyle', 'damageNumbers', 'uiScale', 'fov', 'windowTheme'];
 
 const keyFor = (base, slot) => `${base}_slot${slot}`;
 
@@ -249,6 +249,7 @@ const PERSISTING_MUTATIONS = new Set([
   'game/SET_AUTO_SURF',
   'game/SET_NICKNAME_MODE',
   'game/SET_BATTLE_STYLE',
+  'game/SET_DAMAGE_NUMBERS',
   'game/SET_UI_SCALE',
   'game/SET_FOV',
   'game/SET_WINDOW_THEME',

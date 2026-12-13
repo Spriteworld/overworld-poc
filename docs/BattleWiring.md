@@ -143,7 +143,8 @@ The Gen 3 rules (pokeemerald `pokemon.c`):
 
 - **Adapter (`src/battle/toBattleConfig.js`):** one function per kind (`wildBattle`, `trainerBattle`,
   `scriptBattle`; overworld spawns use `wildBattle`) builds the `battle-start` payload
-  `{ battle, assets, theme, speed, volume, fov, meta }`. `meta` is character's own:
+  `{ battle, assets, theme, speed, volume, fov, damageNumbers, meta }` (`damageNumbers`: the Damage Numbers option,
+  the HP lost and gained splashed on the Pokémon; battle's docs/Scene.md). `meta` is character's own:
   `{ kind, isTrainer, writeBack, nuzlockeFlag }`; BattleScene ignores it.
   - The party is passed as stored (no copy-and-rename).
   - The bag is battle-pr's adapter over the Vuex store (`list` / `remove`), so there's no inventory sync after

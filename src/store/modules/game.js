@@ -46,6 +46,7 @@ export default {
     autoSurf:     false,       // walking into water auto-mounts surf (requires has_surf)
     nicknameMode: 'ask',       // offer a nickname for new Pokémon: 'ask' | 'off' | 'always' (NICKNAME_MODES)
     battleStyle:  'shift',     // trainer battles: 'shift' offers a switch before their next Pokémon, 'set' doesn't
+    damageNumbers: true,       // battles splash the HP lost and gained on the Pokémon
     uiScale:      1.0,         // multiplier on HUD/menu sizes — bigger value = larger UI
     fov:          FOV_DEFAULT, // overworld field of view, 0 (GBA 15x10 tiles, default) – 10 (widest)
     windowTheme:  'auto',      // battle-pr UI theme for menus, textbox and battles: 'auto' | 'light' | 'dark' (docs/MenuThemes.md)
@@ -95,6 +96,9 @@ export default {
     SET_BATTLE_STYLE(state, v) {
       state.battleStyle = oneOf(BATTLE_STYLES, v, 'shift');
     },
+    SET_DAMAGE_NUMBERS(state, v) {
+      state.damageNumbers = !!v;
+    },
     SET_UI_SCALE(state, v) {
       state.uiScale = clampUiScale(v);
     },
@@ -132,6 +136,7 @@ export default {
       if (opts.autoSurf  != null) state.autoSurf  = !!opts.autoSurf;
       if (opts.nicknameMode != null) state.nicknameMode = oneOf(NICKNAME_MODES, opts.nicknameMode, 'ask');
       if (opts.battleStyle  != null) state.battleStyle  = oneOf(BATTLE_STYLES, opts.battleStyle, 'shift');
+      if (opts.damageNumbers != null) state.damageNumbers = !!opts.damageNumbers;
       if (opts.uiScale   != null) state.uiScale   = clampUiScale(opts.uiScale);
       if (opts.fov       != null) state.fov       = clampFov(opts.fov);
       if (opts.windowTheme != null) state.windowTheme = opts.windowTheme || 'auto';

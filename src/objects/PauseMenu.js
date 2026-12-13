@@ -417,7 +417,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
   showSubScreen(type) {
     if (type === 'team' || type === 'team-detail') this.teamScreen.reset();
     if (type === 'pokedex') this.pokedexScreen.reset();
-    if (type === 'option')  this.optionScreen._cursor = 0;
+    if (type === 'option')  this.optionScreen.reset();
     if (type === 'user')    this.userScreen.cursor = 0;
     this._showSubPanel();
     this._transitionTo(type);

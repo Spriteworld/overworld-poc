@@ -1,6 +1,7 @@
 import { PANEL, MESSAGE_H, columnLayout, gen3Caps, mapLabel, mixColor } from './kitPanel.js';
 import UserScreen, { USER_ACTIONS, formatPlaytime } from './UserScreen.js';
-import OptionScreen from './OptionScreen.js';
+import OptionScreen, { TABS } from './OptionScreen.js';
+import { ON_TABS } from './TabCursor.js';
 import OnlineScreen from './OnlineScreen.js';
 import DebugScreen from './DebugScreen.js';
 import store from '../../store/index.js';
@@ -84,25 +85,88 @@ describe('UserScreen', () => {
 describe('OptionScreen', () => {
   beforeEach(() => { store.state.game.gameFlags = {}; store.commit.mockClear(); });
 
-  test('▲▼ skip the group headers and the options not yet earned', () => {
+  const tabKeys = opts => opts._visibleOptions().map(o => o.key);
+
+  test('opens on the first tab with the cursor on the tab strip', () => {
     const opts = new OptionScreen(pauseMenu());
     opts.build = jest.fn();
-    const { items, optionRow } = opts._rows();
-    expect(items.filter(i => i.header).map(i => i.label)).toEqual(['GAME', 'GRAPHICS & SOUND']);
-    expect(optionRow.every(r => !items[r].header && items[r].help)).toBe(true);
-    expect(items.some(i => i.value === 'alwaysRun')).toBe(false);
+    opts.tabs.tab = 2;
+    opts.tabs.cursor = 1;
+    opts.reset();
+    expect(opts.tabs.tab).toBe(0);
+    expect(opts.tabs.cursor).toBe(ON_TABS);
+    expect(TABS.map(t => gen3Caps(t.label))).toEqual(['GAME', 'BATTLE', 'GRAPHICS', 'SOUND']);
+    expect(TABS.every(t => t.help && t.options.every(o => o.help))).toBe(true);
+  });
+
+  test('◄► on the tab strip change the tab, wrapping, and change no option', () => {
+    const opts = new OptionScreen(pauseMenu());
+    opts.build = jest.fn();
+    opts.reset();
+    opts.cycle(1);
+    expect(opts.tabs.tab).toBe(1);
+    expect(tabKeys(opts)).toEqual(['battleStyle', 'damageNumbers']);
+    opts.cycle(-1);
+    opts.cycle(-1);
+    expect(opts.tabs.tab).toBe(TABS.length - 1);
+    expect(tabKeys(opts)).toEqual(['bgmVolume', 'sfxVolume']);
+    expect(opts.tabs.cursor).toBe(ON_TABS);
+    expect(store.commit).not.toHaveBeenCalled();
+  });
+
+  test('▲▼ go through the tab\'s options and round by the tab strip; A on the strip goes in', () => {
+    const opts = new OptionScreen(pauseMenu());
+    opts.build = jest.fn();
+    opts.reset();
+    opts.tabs.tab = 1;
+    opts.nav(1);
+    expect(opts.tabs.cursor).toBe(0);
+    opts.nav(1);
+    expect(opts.tabs.cursor).toBe(1);
+    opts.nav(1);
+    expect(opts.tabs.cursor).toBe(ON_TABS);
     opts.nav(-1);
-    expect(opts._cursor).toBe(optionRow.length - 1);
+    expect(opts.tabs.cursor).toBe(1);
+    opts.nav(-1);
+    opts.nav(-1);
+    expect(opts.tabs.cursor).toBe(ON_TABS);
+    opts.confirm();
+    expect(opts.tabs.cursor).toBe(0);
+  });
+
+  test('options not yet earned are left out of their tab', () => {
+    const opts = new OptionScreen(pauseMenu());
+    opts.build = jest.fn();
+    opts.reset();
+    expect(tabKeys(opts)).not.toContain('alwaysRun');
     store.state.game.gameFlags = { has_running_shoes: true };
-    expect(opts._rows().items.some(i => i.value === 'alwaysRun')).toBe(true);
+    expect(tabKeys(opts)).toContain('alwaysRun');
+    expect(tabKeys(opts)).not.toContain('autoSurf');
   });
 
   test('◄► change the cursor option', () => {
     const opts = new OptionScreen(pauseMenu());
     opts.build = jest.fn();
-    opts._cursor = opts._visibleOptions().findIndex(o => o.key === 'textSpeed');
+    opts.reset();
+    opts.tabs.cursor = tabKeys(opts).indexOf('textSpeed');
     opts.cycle(1);
     expect(store.commit).toHaveBeenCalledWith('game/SET_TEXT_SPEED', 'fast');
+  });
+
+  test('Damage Numbers turns off and on', () => {
+    const opts = new OptionScreen(pauseMenu());
+    opts.build = jest.fn();
+    opts.reset();
+    opts.tabs.tab = 1;
+    opts.tabs.cursor = tabKeys(opts).indexOf('damageNumbers');
+    store.state.game.damageNumbers = true;
+    expect(opts._getValue('damageNumbers')).toBe('On');
+    opts.cycle(1);
+    expect(store.commit).toHaveBeenCalledWith('game/SET_DAMAGE_NUMBERS', false);
+    store.state.game.damageNumbers = false;
+    expect(opts._getValue('damageNumbers')).toBe('Off');
+    opts.confirm();
+    expect(store.commit).toHaveBeenLastCalledWith('game/SET_DAMAGE_NUMBERS', true);
   });
 });
 
@@ -144,13 +208,27 @@ describe('DebugScreen', () => {
     expect(screen._items[1]).toMatchObject({ type: 'warp-world', tileX: 10, tileY: 10 });
   });
 
-  test('◄► change the tab from its top; ▲▼ wrap', () => {
+  test('opens on the tab strip; ▲▼ wrap through it, A goes into the tab', () => {
+    const screen = debug();
+    expect(screen.tabs.cursor).toBe(ON_TABS);
+    screen.nav(-1);
+    expect(screen.tabs.cursor).toBe(2);
+    screen.nav(1);
+    expect(screen.tabs.cursor).toBe(ON_TABS);
+    screen.confirm();
+    expect(screen.tabs.cursor).toBe(0);
+  });
+
+  test('◄► change the tab from the list too, on its first entry', () => {
     const screen = debug();
     screen.nav(-1);
-    expect(screen._cursor).toBe(2);
     screen.tabNav(1);
-    expect(screen._cursor).toBe(0);
+    expect(screen.tabs.tab).toBe(1);
+    expect(screen.tabs.cursor).toBe(0);
     expect(screen._items.map(i => i.key)).toEqual(['showFps', 'grid.lines']);
+    screen.tabNav(-1);
+    screen.tabNav(-1);
+    expect(screen.tabs.tab).toBe(2);
   });
 
   test('Z switches a debug setting and marks the map for a reload', () => {
@@ -159,6 +237,7 @@ describe('DebugScreen', () => {
     globalThis.localStorage = { setItem };
     try {
       screen.tabNav(1);
+      screen.confirm(); // into the tab
       screen.confirm();
     } finally {
       delete globalThis.localStorage;

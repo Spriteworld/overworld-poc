@@ -95,6 +95,11 @@ const OPTION_FIELDS = [
     format: (v) => ({ shift: 'Shift', set: 'Set' }[v]),
   },
   {
+    key: 'damageNumbers', label: 'Damage numbers',
+    values: [false, true],
+    format: (v) => v ? 'On' : 'Off',
+  },
+  {
     key: 'uiScale', label: 'UI scale',
     values: [0.8, 1.0, 1.25, 1.5, 1.75, 2.0], // smallest: UI_SCALE_MIN (utilities/uiScale.js)
     format: (v) => `${Math.round(v * 100)}%`,
@@ -393,6 +398,7 @@ export default class TitleScreen extends Phaser.Scene {
       autoSurf:  g.autoSurf,
       nicknameMode: g.nicknameMode,
       battleStyle:  g.battleStyle,
+      damageNumbers: g.damageNumbers,
       uiScale:   g.uiScale,
       fov:       g.fov,
     };
@@ -430,7 +436,7 @@ export default class TitleScreen extends Phaser.Scene {
     const startY  = 180;
     const spacing = 26;
     const cx = this._cx;
-    const labelX  = cx - 110;
+    const labelX  = cx - 140;
     const valueX  = cx + 40;
 
     fields.forEach((f, i) => {
