@@ -1,17 +1,9 @@
-import { EXPERIENCE_TABLES, GROWTH } from '@spriteworld/data';
-import { monHp, monIsShiny, pokerusState } from '@Utilities/monInfo.js';
-import TypeBadge from '../common/TypeBadge.js';
+import { monIsShiny, pokerusState } from '@Utilities/monInfo.js';
 import { makeStatusIcon, STATUS_ICON_W, STATUS_ICON_H } from '../common/iconSheets.js';
-import { TEXT_STYLE_SM } from './layout.js';
-import { getGameDef } from '@Data/gameDef.js';
 
 // Re-export pieces that have moved into dedicated common/ modules, so existing
 // callers importing from this file keep working.
 export { getMoveMeta } from '../common/moveMeta.js';
-export {
-  drawTypePills, measureTypePillWidth, measureTypePillsWidth,
-  TYPE_PILL_H, TYPE_PILL_GAP,
-} from '../common/TypePill.js';
 export {
   drawTypeCategoryPill, TYPE_CAT_PILL_W, TYPE_CAT_PILL_H,
 } from '../common/TypeCategoryPill.js';
@@ -27,79 +19,6 @@ export function slotColors(state) {
     case 'target':   return { bg: 0xd4f0d4, border: 0x44aa44, lw: 3 };
     default:         return { bg: 0xdce8f0, border: 0x181818, lw: 2 };
   }
-}
-
-/** Resolve species entry, current and max HP, and types from a stored party Pokémon. */
-export function resolveMonData(dex, mon) {
-  let entry = null;
-  try { entry = dex.getPokemonById(mon.species); } catch { /* unknown species id */ }
-
-  let hp = { current: 0, max: mon.level * 3 + 10 };
-  try { hp = monHp(mon); } catch { /* invalid mon — fall back */ }
-
-  return { entry, maxHp: hp.max, currentHp: hp.current, types: entry?.types ?? [] };
-}
-
-/** Draw an HP bar row into the menu container. */
-export function drawHpRow(menu, x, y, width, currentHp, maxHp, hpRatio) {
-  const { scene, reg } = menu;
-  const labelW  = 20;
-  const hpColor = hpRatio > 0.5 ? 0x48c050 : hpRatio > 0.25 ? 0xf0c040 : 0xe04040;
-
-  // Text keeps its original optical centre; the bar graphic shifts down by
-  // 3px to land on the Gen3 glyph's visual mid-line (the font has extra
-  // whitespace above the glyph).
-  const textCy = y + 7;
-  const barTop = y + 6;
-
-  const hpLabel = scene.add.text(x, textCy, 'HP', { ...TEXT_STYLE_SM, color: '#444444' });
-  hpLabel.setOrigin(0, 0.5);
-  reg(hpLabel);
-
-  const barX = x + labelW + 2;
-  const barW = width - labelW - 2 - 52;
-  const track = scene.add.graphics();
-  track.fillStyle(0xaaaaaa, 1);
-  track.fillRoundedRect(barX, barTop, barW, 8, 3);
-  track.fillStyle(hpColor, 1);
-  track.fillRoundedRect(barX, barTop, Math.max(2, barW * hpRatio), 8, 3);
-  reg(track);
-
-  const hpNums = scene.add.text(x + width, textCy, `${currentHp}/${maxHp}`, { ...TEXT_STYLE_SM, align: 'right' });
-  hpNums.setOrigin(1, 0.5);
-  reg(hpNums);
-}
-
-/** Draw an EXP bar row into the menu container. */
-export function drawExpRow(menu, x, y, width, mon, entry) {
-  const { scene, reg } = menu;
-  const growth = entry?.growth ?? GROWTH.MEDIUM_FAST;
-  const table  = EXPERIENCE_TABLES[growth] ?? EXPERIENCE_TABLES[GROWTH.MEDIUM_FAST];
-  const level  = mon.level ?? 1;
-  const exp    = mon.exp   ?? 0;
-
-  let ratio = 1;
-  if (level < (getGameDef().maxLevel ?? 100)) {
-    const lo = table[level - 1] ?? 0;
-    const hi = table[level]     ?? lo + 1;
-    // Default exp to the level floor so uninitialized mons show 0% rather than negative
-    ratio = hi > lo ? Math.max(0, Math.min(1, ((exp || lo) - lo) / (hi - lo))) : 0;
-  }
-
-  const labelW = 24;
-  const barX   = x + labelW + 2;
-  const barW   = width - labelW - 2;
-
-  reg(scene.add.text(x, y, 'EXP', { ...TEXT_STYLE_SM, color: '#444444' }));
-
-  const track = scene.add.graphics();
-  track.fillStyle(0xaaaaaa, 1);
-  track.fillRoundedRect(barX, y + 3, barW, 5, 2);
-  if (ratio > 0) {
-    track.fillStyle(0x4848f8, 1);
-    track.fillRoundedRect(barX, y + 3, Math.max(2, barW * ratio), 5, 2);
-  }
-  reg(track);
 }
 
 /** The mon's status (a data STATUS value such as 'PARALYZED'), or null. An old counter map gives its first key. */
@@ -183,26 +102,4 @@ export function drawMonIndicators(menu, x, cy, mon) {
   }
 
   return dx - x;
-}
-
-/** Draw type badge(s) into the menu container. */
-export function drawTypeBadges(menu, x, y, types, opts = {}) {
-  (types ?? []).slice(0, 2).forEach((type, ti) => {
-    menu.reg(new TypeBadge(menu.scene, x + ti * (TypeBadge.WIDTH + 4), y, type, opts));
-  });
-}
-
-/** Draw a mini Pokéball graphic centred at (cx, cy). Returns the Graphics object. */
-export function drawMiniBall(scene, cx, cy, r) {
-  const g = scene.add.graphics();
-  g.fillStyle(0xee1111, 1);
-  g.beginPath(); g.arc(cx, cy, r, Math.PI, 0, false); g.closePath(); g.fillPath();
-  g.fillStyle(0xffffff, 1);
-  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI, false); g.closePath(); g.fillPath();
-  g.lineStyle(1, 0x111111, 1);
-  g.strokeCircle(cx, cy, r);
-  g.lineBetween(cx - r, cy, cx + r, cy);
-  g.fillStyle(0xffffff, 1); g.fillCircle(cx, cy, 2);
-  g.lineStyle(1, 0x111111, 1); g.strokeCircle(cx, cy, 2);
-  return g;
 }

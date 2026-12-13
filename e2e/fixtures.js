@@ -39,7 +39,7 @@ export { expect };
  * @param {import('@playwright/test').Page} page
  * @param {string} hash
  * @param {object} [setup]
- * @param {object} [setup.flags]   game flags (store and game.config.gameFlags)
+ * @param {object} [setup.flags]   game flags (store.state.game.gameFlags)
  * @param {Array}  [setup.party]   party members, see setParty
  * @param {object} [setup.bag]     { itemId: qty }
  * @param {object} [setup.gameDef] setGameDef overrides
@@ -49,13 +49,10 @@ export async function launch(page, hash, setup = {}) {
   await page.goto(`test.html#${hash}`);
   await waitForMap(page);
   await page.evaluate(({ flags, bag, gameDef, money }) => {
-    const { store, game } = window.__sw;
+    const { store } = window.__sw;
     store.commit('game/SET_TEXT_SPEED', 'instant');
     if (gameDef) window.__sw.setGameDef(gameDef);
-    if (flags) {
-      store.commit('game/PATCH_FLAGS', flags);
-      Object.assign(game.config.gameFlags, flags);
-    }
+    if (flags) store.commit('game/PATCH_FLAGS', flags);
     if (bag) for (const [id, qty] of Object.entries(bag)) store.commit('bag/PICKUP', { id, qty });
     if (money != null) store.state.game.money = money;
   }, setup);
@@ -256,6 +253,24 @@ export async function press(page, key, holdMs = 80) {
   await page.waitForTimeout(40);
 }
 
+/**
+ * Press a key once, as a tap that can't turn into a hold. Headless Chromium renders in software and its key-up can
+ * land hundreds of ms after it was sent, long enough for hold-to-repeat (the naming screen, the pause menu) to
+ * fire. So the InputManager gets a key-up in the same tick as its key-down, as if the key was let go at once.
+ */
+export async function tap(page, key) {
+  await page.evaluate((code) => {
+    const kb = window.__sw.game.scene.getScene('OverworldUI').input.keyboard;
+    const up = (event) => {
+      if (event.code !== code) return;
+      kb.off('keydown', up);
+      kb.emit('keyup', { code, key: code });
+    };
+    kb.on('keydown', up); // after the InputManager's own listener, so it sees the key-down first
+  }, key);
+  await press(page, key);
+}
+
 const ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 
 /** Walk one tile (holding the arrow until the player has left the tile) and wait for the step to finish. */
@@ -272,15 +287,43 @@ export async function step(page, dir) {
     return !!p && (ge.isMoving('player') || p.x !== x || p.y !== y || ['jump_ledge', 'spin', 'slide'].includes(st));
   }, from);
   // Short taps, not a held key: a held arrow keeps walking past the tile. A tap may only turn the
-  // player, so tap until a move starts.
-  for (let i = 0; i < 4 && !(await moved()); i++) {
-    await press(page, ARROW[dir], 60);
-    await page.waitForTimeout(120);
+  // player, so tap until a move starts. Headless Chromium renders in software and its key-up can land
+  // hundreds of ms after it was sent, longer than a tile takes, so the page lets go of the arrow itself on
+  // the first frame the player is on the move.
+  await releaseOnMove(page, ARROW[dir]);
+  try {
+    for (let i = 0; i < 4 && !(await moved()); i++) {
+      await press(page, ARROW[dir], 60);
+      await page.waitForTimeout(120);
+    }
+    await expect.poll(moved, { timeout: 2_000, message: `step ${dir}` }).toBe(true);
+  } finally {
+    await page.evaluate(() => window.__swStepRelease?.());
   }
-  await expect.poll(moved, { timeout: 2_000, message: `step ${dir}` }).toBe(true);
   await waitIdle(page);
   return player(page);
 }
+
+/**
+ * Until the player starts moving (a grid move, a ledge jump, a spin or a slide), watch every frame; then send
+ * InputManager a key-up for `code`, as if the key was let go there and then. `window.__swStepRelease()` disarms it.
+ */
+const releaseOnMove = (page, code) => page.evaluate((code) => {
+  window.__swStepRelease?.();
+  const game = window.__sw.game;
+  const s = game.scene.getScene(game.registry.get('map'));
+  const ge = s.gridEngine;
+  const from = ge.getPosition('player');
+  const onUpdate = () => {
+    const p = ge.getPosition('player');
+    const st = s.characters.get('player')?.stateMachine?.currentState?.name;
+    if (!ge.isMoving('player') && p.x === from.x && p.y === from.y && !['jump_ledge', 'spin', 'slide'].includes(st)) return;
+    window.__swStepRelease();
+    game.scene.getScene('OverworldUI').input.keyboard.emit('keyup', { code, key: code });
+  };
+  s.events.on('update', onUpdate);
+  window.__swStepRelease = () => { s.events.off('update', onUpdate); window.__swStepRelease = null; };
+}, code);
 
 /** Wait until the player is not moving. */
 export const waitIdle = page => expect.poll(() => page.evaluate(() => {
@@ -372,6 +415,35 @@ export async function playBattle(page, { timeout = 120_000, choose = fightFirstM
   }
 }
 
+/**
+ * Answer the "Do you want to give a nickname to …?" offer (src/utilities/nicknamePrompt.js) that follows a catch
+ * or a gift: NO (X), or YES (Z) with `nickname` typed on the naming screen and Enter. Waits for the offer's YES/NO
+ * prompt, then for the textbox to close (and the naming screen with it).
+ */
+export async function answerNickname(page, nickname = null, { timeout = 30_000 } = {}) {
+  const offered = async () => {
+    const all = (await events(page)).map(e => e.name === 'textbox-changedata' ? `text:${e.arg}` : e.name);
+    const at = all.findLastIndex(e => e.startsWith('text:Do you want to give a nickname'));
+    return at >= 0 && all.indexOf('textbox-intercept', at) > at; // the YES/NO prompt is up
+  };
+  await expect.poll(offered, { timeout, message: 'nickname offer' }).toBe(true);
+  if (nickname == null) await press(page, 'x');
+  else {
+    await press(page, 'z');
+    await expect.poll(() => namingScreenOpen(page), { message: 'naming screen' }).toBe(true);
+    await page.keyboard.type(nickname);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => namingScreenOpen(page), { message: 'naming screen closed' }).toBe(false);
+  }
+  await expect.poll(() => textboxOpen(page), { message: 'nickname offer closed' }).toBe(false);
+}
+
+/** Whether the naming screen (src/scenes/misc/NamingScreen.js) is up and taking input. */
+export const namingScreenOpen = page => page.evaluate(() => {
+  const s = window.__sw.game.scene.getScene('NamingScreen');
+  return !!(s?.sys.isActive() && !s._closing);
+});
+
 /** Wait until the battle scene is gone and the player is back on a map (optionally a given one). */
 export async function waitBackOnMap(page, key = null, { timeout = 30_000 } = {}) {
   await expect.poll(async () => (await battleStatus(page)) === null, { timeout, message: 'battle closed' }).toBe(true);
@@ -384,11 +456,9 @@ export const STRONG = { species: 150, level: 100 };
 /** Is the player free to move (no textbox, menu, script or battle holding input)? */
 export const inputOn = page => page.evaluate(() => window.__sw.game.registry.get('player_input') !== false);
 
-/** Set game flags in the store and in game.config.gameFlags (both are read). */
+/** Set game flags in the store. */
 export const setFlags = (page, flags) => page.evaluate((f) => {
-  const { store, game } = window.__sw;
-  store.commit('game/PATCH_FLAGS', f);
-  Object.assign(game.config.gameFlags, f);
+  window.__sw.store.commit('game/PATCH_FLAGS', f);
 }, flags);
 
 /** Record the player's state machine states (each change) and tiles from now on: read with `trail`. */
@@ -458,6 +528,23 @@ export async function padPress(page, button, holdMs = 80) {
   await page.waitForTimeout(holdMs);
   await page.evaluate(i => window.__swPad.button(i, false), button);
   await page.waitForTimeout(40);
+}
+
+/**
+ * Press a pad button for exactly one frame: let go after the frame that read it, so hold-to-repeat can't fire
+ * however slowly the page runs (see `tap`).
+ */
+export async function padTap(page, button) {
+  await page.evaluate(i => new Promise((resolve) => {
+    const { game } = window.__sw;
+    window.__swPad.button(i, true);
+    game.events.once('postrender', () => {
+      window.__swPad.button(i, false);
+      // A frame to read the release. Not `resolve` itself: postrender passes the renderer, and page.evaluate would
+      // serialize the whole game to hand it back (the page hangs and its renderer grows by gigabytes).
+      game.events.once('postrender', () => resolve());
+    });
+  }), button);
 }
 
 /** Lean the left stick (-1…1 each way; 0, 0 lets go). */

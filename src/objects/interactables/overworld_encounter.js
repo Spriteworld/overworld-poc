@@ -2,6 +2,7 @@ import { Tile } from '@Objects';
 import { buildStoredMon } from '@spriteworld/data';
 import { gameState } from '@Data/gameState.js';
 import { getPropertyValue } from '@Utilities';
+import { parseEncounterTables } from '@Utilities/encounterTables.js';
 import { monIsShiny } from '@Utilities/monInfo.js';
 import { getGameDef, filterByAvailablePokemon, seededRng } from '@Data/gameDef.js';
 import Tileset from '@Tileset';
@@ -176,7 +177,7 @@ export default class OverworldEncounter {
       }
     }
 
-    const encounterTable = this._parseEncounterTable(tableFragments);
+    const encounterTable = parseEncounterTables(tableFragments);
 
     const allTiles = this._collectEncounterTiles(encounterTable);
     if (allTiles.length === 0) return;
@@ -642,8 +643,9 @@ export default class OverworldEncounter {
   }
 
   /**
-   * Emit `battle-start` for a spawn. The Pokémon was built at spawn time (so the sprite matches it); the
-   * player's side (live party, bag, badges) is read now, by the payload builder (toBattleConfig.js).
+   * Emit `battle-start` for a spawn. The Pokémon was built at spawn time (so the sprite matches it); the player's
+   * side (live party, bag, badges) is read now, by the payload builder (toBattleConfig.js). The battle marks it seen
+   * in the Pokédex when it appears (src/battle/seenDriver.js), not when it is built.
    */
   _startBattle(spawn) {
     const { mon, tile } = spawn.wild;
@@ -1070,43 +1072,6 @@ export default class OverworldEncounter {
   }
 
   /**
-   * Normalises raw `encounter-table` list values from Tiled map-settings into a
-   * `{ [tableName]: { name, slots: { grass, surf, good-rod, … } } }` map.
-   *
-   * Zones reference a specific table via `table-id` and a slot inside that
-   * table via `section`; the resolver looks up `tables[tableId].slots[section]`.
-   *
-   * @param {Array|null} raw - Array of fragments, each a list of `encounterTable`
-   *   class wrappers `[{ propertytype, type, value: { name, grass, surf, … } }]`.
-   * @returns {Record<string, { name: string, slots: Record<string, object[]> }>|null}
-   */
-  _parseEncounterTable(raw) {
-    if (raw == null) return null;
-    const fragments = Array.isArray(raw) ? raw : [raw];
-    const result = {};
-
-    const unwrapEntries = (list) =>
-      list.map(e => e?.value ?? e).filter(e => e?.species);
-
-    for (const fragment of fragments) {
-      if (!Array.isArray(fragment)) continue;
-      for (const item of fragment) {
-        const entry = item?.value ?? item;
-        if (!entry || typeof entry !== 'object') continue;
-        const name = entry.name;
-        if (!name) continue;
-        const table = result[name] ?? (result[name] = { name, slots: {} });
-        for (const [slot, list] of Object.entries(entry)) {
-          if (slot === 'name' || !Array.isArray(list) || list.length === 0) continue;
-          const entries = unwrapEntries(list);
-          if (entries.length > 0) table.slots[slot] = entries;
-        }
-      }
-    }
-    return Object.keys(result).length > 0 ? result : null;
-  }
-
-  /**
    * Pre-generate the wild Pokémon for a single tile: species, level, moves, IVs, shininess and Pokérus are
    * all settled here, so the sprite the player sees matches the Pokémon they will fight.
    *
@@ -1149,9 +1114,6 @@ export default class OverworldEncounter {
         return null; // no table entry for this zone — skip OW encounter
       }
     }
-
-    // Mark as seen in the Pokédex at spawn time.
-    store.commit('pokedex/SEE', entry.nat_dex_id);
 
     const level = levelMin + Math.floor(rng() * (levelMax - levelMin + 1));
     const mon = buildStoredMon(entry.nat_dex_id, level, {

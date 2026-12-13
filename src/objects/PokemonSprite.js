@@ -70,7 +70,7 @@ export default class PokemonSprite extends Phaser.GameObjects.Container {
   }
 
   _loadAndShow(scene) {
-    // Cascade: primary variant → variant base → cross-variant base → unknown.
+    // Cascade: primary variant → variant base → cross-variant base → unknown, each only when the one before is missing.
     // Dedupe so we don't try the same key twice (e.g. when the primary IS the
     // base because no gender/forme/shiny suffix applies).
     const tiers = [];
@@ -81,23 +81,23 @@ export default class PokemonSprite extends Phaser.GameObjects.Container {
     push(this._fallbackKey, this._fallbackPath);
     push(this._altKey,      this._altPath);
 
-    // Any tier already in the texture cache? Show it synchronously.
-    for (const { key } of tiers) {
-      if (scene.textures.exists(key)) return this._show(scene, key);
-    }
-    if (scene.textures.exists(this._unknownKey)) return this._show(scene, this._unknownKey);
-
-    // Otherwise load each tier in order, moving down on error.
+    // Load each tier in order, moving down only when its file fails: a cached tier further down (the other
+    // variant) must not stand in for one that simply hasn't loaded yet, or the dex detail shows a blown-up icon
+    // and the dex list a shrunken front sprite.
     const tryTier = (i) => {
       if (i >= tiers.length) return this._showUnknown(scene);
       const { key, path } = tiers[i];
       if (scene.textures.exists(key)) return this._show(scene, key);
+      const done = () => {
+        scene.load.off('filecomplete-image-' + key, onComplete);
+        scene.load.off('loaderror', onError);
+      };
+      const onComplete = () => { done(); this._show(scene, key); };
+      // Not `once`: another file's error would use the listener up.
+      const onError = (file) => { if (file.key === key) { done(); tryTier(i + 1); } };
+      scene.load.on('filecomplete-image-' + key, onComplete);
+      scene.load.on('loaderror', onError);
       scene.load.image(key, path);
-      scene.load.once('filecomplete-image-' + key, () => this._show(scene, key));
-      scene.load.once('loaderror', (file) => {
-        if (file.key !== key) return;
-        tryTier(i + 1);
-      });
       scene.load.start();
     };
     tryTier(0);

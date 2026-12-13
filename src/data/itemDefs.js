@@ -77,6 +77,9 @@ export function isKeyItem(id) {
   return getItemCategory(id) === 'key';
 }
 
+/** What a key item used where it does nothing says (OverworldUI's `use-key-item`). */
+export const NOT_THE_TIME = "Oak: Now isn't the time to use that.";
+
 const CATEGORY_TO_BAG_LIST = {
   medicine: 'medicine',
   balls:    'pokeballs',

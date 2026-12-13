@@ -2,6 +2,7 @@ import { Tile } from '@Objects';
 import { buildStoredMon } from '@spriteworld/data';
 import { gameState } from '@Data/gameState.js';
 import { getPropertyValue } from '@Utilities';
+import { parseEncounterTables } from '@Utilities/encounterTables.js';
 import { getGameDef, filterByAvailablePokemon, seededRng } from '@Data/gameDef.js';
 import { wildBattle } from '../../battle/toBattleConfig.js';
 import store from '../../store/index.js';
@@ -105,7 +106,7 @@ export default class {
       }
     }
 
-    this._encounterTable = this._parseEncounterTable(tableFragments);
+    this._encounterTable = parseEncounterTables(tableFragments);
 
     // Cache implicit table IDs for zone-free sections (surf, cave).
     this._implicitSurf = this._findImplicitTableId('surf');
@@ -224,45 +225,6 @@ export default class {
   }
 
   /**
-   * Normalises raw `encounter-table` list values from Tiled map-settings into a
-   * `{ [tableName]: { name, slots: { grass, surf, good-rod, … } } }` map.
-   *
-   * Each zone tile references a specific table via `table-id` and a slot inside
-   * that table via `section`, so the resolver's job is just a two-step lookup.
-   *
-   * @param {Array|null} raw - Each fragment is a list of `encounterTable` class
-   *   wrappers `[{ propertytype, type, value: { name, grass[], surf[], … } }]`.
-   *   The outer `raw` is an array of such fragments (one per `map-settings`
-   *   scope that declared `encounter-table`).
-   * @returns {Record<string, { name: string, slots: Record<string, object[]> }>|null}
-   */
-  _parseEncounterTable(raw) {
-    if (raw == null) return null;
-    const fragments = Array.isArray(raw) ? raw : [raw];
-    const result = {};
-
-    const unwrapEntries = (list) =>
-      list.map(e => e?.value ?? e).filter(e => e?.species);
-
-    for (const fragment of fragments) {
-      if (!Array.isArray(fragment)) continue;
-      for (const item of fragment) {
-        const entry = item?.value ?? item;
-        if (!entry || typeof entry !== 'object') continue;
-        const name = entry.name;
-        if (!name) continue;
-        const table = result[name] ?? (result[name] = { name, slots: {} });
-        for (const [slot, list] of Object.entries(entry)) {
-          if (slot === 'name' || !Array.isArray(list) || list.length === 0) continue;
-          const entries = unwrapEntries(list);
-          if (entries.length > 0) table.slots[slot] = entries;
-        }
-      }
-    }
-    return Object.keys(result).length > 0 ? result : null;
-  }
-
-  /**
    * Constructs a battle config object for a wild encounter.
    *
    * Species selection respects the game definition:
@@ -317,9 +279,6 @@ export default class {
       levelMin = picked['level-range-min'] ?? WILD_LEVEL_MIN;
       levelMax = picked['level-range-max'] ?? levelMin;
     }
-
-    // Mark the wild Pokémon as seen in the Pokédex.
-    store.commit('pokedex/SEE', entry.nat_dex_id);
 
     const level = levelMin + Math.floor(rng() * (levelMax - levelMin + 1));
     const wildMon = buildStoredMon(entry.nat_dex_id, level, {

@@ -198,6 +198,37 @@ describe('run lifecycle', () => {
     expect(scene).not.toHaveProperty('_activeScriptRunner');
   });
 
+  test('is in scene._scriptRunners while running, alongside an overlapping script', () => {
+    const scene = makeScene();
+    const a = new ScriptRunner(scene, [pause('a')]);
+    const b = new ScriptRunner(scene, [pause('b')]);
+    a.run();
+    b.run();
+    expect([...scene._scriptRunners]).toEqual([a, b]);
+
+    mockHarness.resume[1]();            // b ends first: a is still running
+    expect([...scene._scriptRunners]).toEqual([a]);
+    mockHarness.resume[0]();
+    expect(scene._scriptRunners.size).toBe(0);
+  });
+
+  test('a parallel child is not a running script of its own', () => {
+    const scene = makeScene();
+    new ScriptRunner(scene, [pause('p')], { child: true }).run();
+    expect(scene._scriptRunners?.size ?? 0).toBe(0);
+  });
+
+  test('a runner left over from an earlier map visit does not touch the new set', () => {
+    const scene = makeScene();
+    new ScriptRunner(scene, [pause('old')]).run();
+    scene._scriptRunners = new Set();   // GameMap.loadMap() on the next visit
+    const current = new ScriptRunner(scene, [pause('new')]);
+    current.run();
+
+    mockHarness.resume[0]();            // the stale runner finally ends
+    expect([...scene._scriptRunners]).toEqual([current]);
+  });
+
   test('an async command holds the queue until it calls _step', () => {
     const scene  = makeScene();
     const onDone = jest.fn();
@@ -242,6 +273,7 @@ describe('handler errors abort the run', () => {
     expect(events).toEqual(['start', 'end']);
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(scene).not.toHaveProperty('_activeScriptRunner');
+    expect(scene._scriptRunners.size).toBe(0);
   });
 
   test('does not clear another runner that has since claimed the scene', () => {
@@ -585,6 +617,21 @@ describe('_resolveKnockbackDirection', () => {
   test('other directions push away from the given source', () => {
     const r = runnerAt({ player: { x: 0, y: 0 }, boulder: { x: 9, y: 4 }, npc: { x: 6, y: 4 } });
     expect(r._resolveKnockbackDirection('away', 'npc', 'boulder')).toEqual({ dx: -1, dy: 0 });
+  });
+
+  test.each([
+    ['up',    { dx: 0, dy: 1 }],
+    ['down',  { dx: 0, dy: -1 }],
+    ['left',  { dx: 1, dy: 0 }],
+    ['right', { dx: -1, dy: 0 }],
+  ])('pushing the player away from itself sends it back opposite its facing (%s)', (facing, delta) => {
+    const ge = { ...makeGridEngine({ player: { x: 5, y: 5 } }), getFacingDirection: jest.fn(() => facing) };
+    const r  = new ScriptRunner(makeScene({ gridEngine: ge }), []);
+    expect(r._resolveKnockbackDirection('away_from_player', 'player')).toEqual(delta);
+  });
+
+  test('a self-knockback with no known facing does not move', () => {
+    expect(runnerAt({ player: { x: 5, y: 5 } })._resolveKnockbackDirection('away_from_player', 'player')).toEqual({ dx: 0, dy: 0 });
   });
 
   test('returns a zero vector when a position is unknown', () => {

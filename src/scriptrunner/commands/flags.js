@@ -1,6 +1,7 @@
 import store from '../../store/index.js';
 import { playerGender } from '../../data/gameDef.js';
 import { NUMERIC_OPS, numericCompare } from '../compare.js';
+import { FLAG_GETS, keyGet } from '../../utilities/itemGet.js';
 
 // Read-only flags computed from game state rather than stored in gameFlags.
 const DERIVED_FLAGS = {
@@ -13,7 +14,13 @@ export function readFlag(key) {
 
 export default {
   set_flag(runner, cmd) {
+    const had = !!store.state.game.gameFlags[cmd.key];
     store.commit('game/PATCH_FLAGS', { [cmd.key]: !!cmd.value });
+    // Getting something that isn't a bag item (the Pokédex): its fanfare and box; the script goes on once it has gone.
+    if (FLAG_GETS[cmd.key] && cmd.value && !had) {
+      keyGet(runner._scene?.game, FLAG_GETS[cmd.key], { done: () => runner._step() });
+      return;
+    }
     runner._step();
   },
 

@@ -330,10 +330,10 @@ describe('give_item', () => {
 });
 
 describe('remove_item', () => {
-  test('commits bag/USE_ITEM for each quantity', () => {
+  test('commits bag/REMOVE_ITEM with the quantity', () => {
     run({ cmd: 'remove_item', item: 'Potion', qty: 2 });
-    expect(store.commit).toHaveBeenCalledWith('bag/USE_ITEM', 'Potion');
-    expect(store.commit).toHaveBeenCalledTimes(2);
+    expect(store.commit).toHaveBeenCalledWith('bag/REMOVE_ITEM', { id: 'Potion', qty: 2 });
+    expect(store.commit).toHaveBeenCalledTimes(1);
   });
 
   test('defaults qty to 1', () => {

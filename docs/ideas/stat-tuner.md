@@ -213,17 +213,9 @@ And add a Stat Tuner key item to `worlds/kanto/items.js` (the old `KEY_ITEMS` li
 
 ## Use-Key-Item Routing
 
-The existing `use-key-item` listener at `src/scenes/misc/OverworldUI.js:299` currently handles only `'Bicycle'`. Extend it:
+Key items say what they do in an `onUse(field)` on their class (@spriteworld/data `docs/items.md`, "Using a key item"); `useKeyItem` in `src/utilities/keyItemUse.js` runs it. The Stat Tuner's is `(field) => { field.openStatTuner(); return true; }`, with an `openStatTuner` move added to `fieldFor`.
 
-```js
-this.game.events.on('use-key-item', (itemName) => {
-  if (itemName === 'Bicycle')    return this._toggleBike();
-  if (itemName === 'Stat Tuner') return this._openStatTuner();
-  // future: Surf/Fly/fishing rods
-});
-```
-
-`_openStatTuner()` opens the PauseMenu directly onto the `stat-tuner-pick` screen (bypassing the Bag → Key tab → submenu path). Using the item from the Bag → Key tab goes through the normal flow and still lands on the same pick screen.
+`openStatTuner()` opens the PauseMenu directly onto the `stat-tuner-pick` screen (bypassing the Bag → Key tab → submenu path). Using the item from the Bag → Key tab goes through the normal flow and still lands on the same pick screen.
 
 ---
 
@@ -276,7 +268,7 @@ Each plugs into the bag's use-on-Pokémon flow in `BagTeamPickScreen.js` (the ol
 | `src/objects/menus/StatTunerPickScreen.js` | **new** — variant of `BagTeamPickScreen` |
 | `src/objects/menus/StatTunerEditScreen.js` | **new** — tabbed EV/IV/nature editor |
 | `src/objects/PauseMenu.js` | Register `stat-tuner-pick` and `stat-tuner-edit` screens |
-| `src/scenes/misc/OverworldUI.js` | Extend `use-key-item` handler for `'Stat Tuner'` |
+| @spriteworld/data `StatTuner` class, `src/utilities/keyItemUse.js` | An `onUse` on the item; an `openStatTuner` move in `fieldFor` |
 | `worlds/kanto/master/maps/kanto_inside.json` (Oak's lab; sliced to `worlds/kanto/maps/prof_lab.json`) | Add the post-Champion NPC give-item script |
 
 No changes needed to the battle (battle-pr) or `pokemon-data` packages. Stat calculation already reads `mon.evs`/`mon.ivs`/`mon.nature` at battle build time via `buildMon()`, so tuned values propagate automatically to the next fight.

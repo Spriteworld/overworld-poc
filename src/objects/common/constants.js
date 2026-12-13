@@ -11,13 +11,6 @@ export const MW     = 170;
 export const ITEM_H = 28;
 export const PAD    = 12;
 
-// ─── Pokédex screen ────────────────────────────────────────────────────────
-export const DEX_LIST_W   = 200;
-export const DEX_ITEM_H   = 32;
-export const DEX_VISIBLE  = 16;
-export const DEX_DETAIL_X = SX + DEX_LIST_W + 28;
-export const DEX_DETAIL_W = SW - DEX_LIST_W - 44;
-
 // ─── Text styles ───────────────────────────────────────────────────────────
 // Vertical padding on every style — fallback-font glyphs (♂ / ♀ / ✦ / …) are
 // taller than the Gen3 line box and get clipped by Phaser without padding.

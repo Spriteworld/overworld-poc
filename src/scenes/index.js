@@ -4,6 +4,8 @@ import Preload        from './misc/Preload.js';
 import NintendoLogo   from './misc/NintendoLogo.js';
 import CopyrightScene from './misc/CopyrightScene.js';
 import TitleScreen    from './misc/TitleScreen.js';
+import NamingScreen   from './misc/NamingScreen.js';
+import TownMap        from './misc/TownMap.js';
 
 import Spriteworld from '@Scenes/maps/spriteworld/Spriteworld.js';
 
@@ -19,7 +21,7 @@ import WaterFxCompare from '@Scenes/maps/random/WaterFxCompare.js';
 import WeatherMap from '@Scenes/maps/random/WeatherMap.js';
 
 export default {
-  OverworldUI, TimeOverlay, Preload, NintendoLogo, CopyrightScene, TitleScreen,
+  OverworldUI, TimeOverlay, Preload, NintendoLogo, CopyrightScene, TitleScreen, NamingScreen, TownMap,
 
   Spriteworld,
 

@@ -14,7 +14,7 @@ describe('storedToMonView', () => {
   test('maps a stored Pokémon to the shared mon view', () => {
     const v = storedToMonView(stored, dex, 3);
     expect(v).toMatchObject({
-      name: 'LEAFY', species: 1, speciesName: 'BULBASAUR', level: 12, gender: 'MALE', hp: 10, status: 'POISON',
+      name: 'Leafy', species: 1, speciesName: 'BULBASAUR', level: 12, gender: 'MALE', hp: 10, status: 'POISON',
       types: ['GRASS', 'POISON'], nature: 'ADAMANT', ability: 'OVERGROW', ivs: stored.ivs, exp: 1500,
     });
     expect(v.maxHp).toBeGreaterThan(10);
@@ -53,6 +53,6 @@ describe('storedToMonView', () => {
     const v = storedToMonView(stored, dex, 1);
     expect([v.nature, v.ability, v.item]).toEqual([null, undefined, undefined]);
     expect(storedToMonView(null, dex)).toBeNull();
-    expect(partyToMonViews([stored, null], dex, 3).map(m => m && m.name)).toEqual(['LEAFY', null]);
+    expect(partyToMonViews([stored, null], dex, 3).map(m => m && m.name)).toEqual(['Leafy', null]);
   });
 });

@@ -84,6 +84,8 @@ class InputManager {
     this._listeners = new Map();
     this._once      = new Map();
     this._inputMode = 'keyboard'; // 'keyboard' | 'controller'
+    /** Handlers that take all input (capture()), the last one first. */
+    this._captures  = [];
 
     this._onKeyDown = this._onKeyDown.bind(this);
     this._onKeyUp   = this._onKeyUp.bind(this);
@@ -190,6 +192,31 @@ class InputManager {
     this._once.get(action).add(callback);
   }
 
+  // ─── Capture ───────────────────────────────────────────────────────────────
+
+  /**
+   * Take all input until the returned function is called, for a screen that sits over everything (the naming
+   * screen). While captured, actions go to `handler.action` only: `on`/`once` listeners (textbox, pause menu,
+   * prompts) get nothing, and a `once` waits for the capture to end. `handler.key` sees each raw keydown first,
+   * repeats included. Returning true consumes the key: it maps to no action and is not held. Held state still
+   * tracks the keys it doesn't consume, so `isDown` works for hold-to-repeat. Captures stack: the newest one
+   * gets the input.
+   * @param {{action?: (action: string) => void, key?: (event: KeyboardEvent) => boolean}} handler
+   * @returns {() => void} release
+   */
+  capture(handler) {
+    this._captures.push(handler);
+    return () => {
+      const i = this._captures.lastIndexOf(handler);
+      if (i >= 0) this._captures.splice(i, 1);
+    };
+  }
+
+  /** Whether a capture() holds the input. */
+  get captured() {
+    return this._captures.length > 0;
+  }
+
   // ─── Lifecycle ─────────────────────────────────────────────────────────────
 
   /** Detach Phaser keyboard listeners and clear all internal state. */
@@ -205,6 +232,7 @@ class InputManager {
     }
     this._listeners.clear();
     this._once.clear();
+    this._captures.length = 0;
     this._held.clear();
     this._pressedAt.clear();
     this._padSources.clear();
@@ -213,6 +241,8 @@ class InputManager {
   // ─── Internal ──────────────────────────────────────────────────────────────
 
   _onKeyDown(event) {
+    const capture = this._captures[this._captures.length - 1];
+    if (capture?.key?.(event)) return;
     if (event.repeat) return;
     this._inputMode = 'keyboard';
     const actions = this._bindings[event.code] ?? [];
@@ -233,6 +263,8 @@ class InputManager {
   }
 
   _emit(action) {
+    const capture = this._captures[this._captures.length - 1];
+    if (capture) { capture.action?.(action); return; }
     const cbs = this._listeners.get(action);
     if (cbs?.size) [...cbs].forEach(cb => cb());
     const once = this._once.get(action);

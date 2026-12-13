@@ -1340,9 +1340,25 @@
                     "value": "start_battle"
                 },
                 {
+                    "name": "can_lose",
+                    "type": "bool",
+                    "value": false
+                },
+                {
                     "name": "force_catch",
                     "type": "bool",
                     "value": false
+                },
+                {
+                    "name": "items",
+                    "type": "list",
+                    "value": [
+                        {
+                            "propertyType": "inventory-entry",
+                            "type": "class",
+                            "value": {}
+                        }
+                    ]
                 },
                 {
                     "name": "mid_fight_text",
@@ -1729,6 +1745,29 @@
             ]
         },
         {
+            "color": "#ff00c080",
+            "drawFill": true,
+            "id": 105,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "warp_to_variant"
+                },
+                {
+                    "name": "variant",
+                    "type": "string",
+                    "value": ""
+                }
+            ],
+            "name": "cmd-warp_to_variant",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
             "color": "#ffa0a0a4",
             "drawFill": true,
             "id": 53,
@@ -1830,6 +1869,7 @@
                 "walk_warp_continue",
                 "warp_npc",
                 "warp_player",
+                "warp_to_variant",
                 "yes_no"
             ],
             "valuesAsFlags": false
@@ -2684,6 +2724,17 @@
                     "name": "track-player-radius",
                     "type": "string",
                     "value": ""
+                },
+                {
+                    "name": "trainer-items",
+                    "type": "list",
+                    "value": [
+                        {
+                            "propertyType": "inventory-entry",
+                            "type": "class",
+                            "value": {}
+                        }
+                    ]
                 },
                 {
                     "name": "trainer-name",

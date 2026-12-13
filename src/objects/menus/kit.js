@@ -1,6 +1,6 @@
 /**
- * battle-pr UI kit widgets (Window, Menu) placed in the pause menu's 800×600
- * authored space. battle-pr lays widgets out in logical pixels; here a widget
+ * battle UI kit widgets (Window, Menu) placed in the pause menu's 800×600
+ * authored space. battle lays widgets out in logical pixels; here a widget
  * is given an authored-pixel rect, built at 1/KIT_SCALE of it and scaled back
  * up, so screens keep their authored coordinates. See docs/MenuThemes.md.
  *
@@ -11,10 +11,10 @@
 import { Window, Menu } from '@spriteworld/battle';
 import { currentWindowTheme } from '@Utilities/windowTheme.js';
 
-/** Authored pixels per battle-pr logical pixel. */
+/** Authored pixels per battle logical pixel. */
 export const KIT_SCALE = 2;
 
-/** Nominal battle-pr text size for menu rows (drawn ~15 authored px tall). */
+/** Nominal battle text size for menu rows (drawn ~15 authored px tall). */
 export const KIT_TEXT_SIZE = 12;
 
 /**

@@ -2,13 +2,13 @@ import store from '../../store/index.js';
 import { multiplayerClient } from '@/multiplayer/Client.js';
 import { C2S, S2C } from '@/multiplayer/protocol.js';
 import { gameState } from '@Data/gameState.js';
-import {
-  SX, SY, SW, SH,
-  TEXT_STYLE_BOLD, TEXT_STYLE_BODY, TEXT_STYLE_HINT, UI_COLORS,
-} from './layout.js';
+import { PARTY_METRICS } from '@spriteworld/battle';
+import { KitPanel, PANEL, columnLayout, gen3Caps, mapLabel } from './kitPanel.js';
 
-const ROW_H  = 28;
-const LIST_Y = SY + 108;
+/** A row's height (logical px). */
+const ROW = 18;
+/** The status light's colours: off, connecting, on. */
+const STATUS_LIGHT = Object.freeze({ offline: 0x909090, connecting: 0xd8a020, online: 0x38b048 });
 
 /**
  * Builds the profile payload sent with JOIN — the auto-connect on
@@ -72,61 +72,68 @@ export default class OnlineScreen {
   _options() {
     if (multiplayerClient.connected) {
       return [
-        { key: 'create-room', label: 'Create private room' },
-        { key: 'join-global', label: 'Join global room'    },
-        { key: 'disconnect',  label: 'Disconnect'          },
+        { key: 'create-room', label: 'PRIVATE ROOM', help: 'Make a room of your own, with a code to give a friend.' },
+        { key: 'join-global', label: 'GLOBAL ROOM',  help: 'Play in the room everyone joins.' },
+        { key: 'disconnect',  label: 'DISCONNECT',   help: 'Go offline. Other players stop seeing you.' },
       ];
     }
     return [
-      { key: 'join-global',  label: 'Join global room'    },
-      { key: 'create-room',  label: 'Create private room' },
+      { key: 'join-global',  label: 'GLOBAL ROOM',  help: 'Play in the room everyone joins.' },
+      { key: 'create-room',  label: 'PRIVATE ROOM', help: 'Make a room of your own, with a code to give a friend.' },
     ];
   }
 
+  /** 'offline', 'connecting' or 'online'. */
+  _status() {
+    if (this._connecting) return 'connecting';
+    return multiplayerClient.connected ? 'online' : 'offline';
+  }
+
+  /**
+   * The screen in battle's UI kit: the connection on a card at the top left, the choices under it, the keys under
+   * those, the room's players on the right and the cursor choice explained in the message box.
+   */
   build() {
-    const { scene, reg } = this.menu;
-
-    reg(scene.add.text(SX + 16, SY + 16, 'ONLINE', TEXT_STYLE_BOLD));
-
-    const sep = scene.add.graphics();
-    sep.lineStyle(1, UI_COLORS.rule);
-    sep.lineBetween(SX + 8, SY + 40, SX + SW - 8, SY + 40);
-    reg(sep);
-
-    // ── Status ──────────────────────────────────────────────────────────────
-    let statusLabel = 'Offline';
-    let statusColor = UI_COLORS.dim;
-
-    if (this._connecting) {
-      statusLabel = 'Connecting...';
-      statusColor = '#997700';
-    } else if (multiplayerClient.connected) {
-      const roomId = multiplayerClient.roomId ?? '...';
-      statusLabel  = 'Online  —  ' + roomId;
-      statusColor  = '#006600';
-    }
-
-    reg(scene.add.text(SX + 16, SY + 52, 'Status:', TEXT_STYLE_BODY));
-    reg(scene.add.text(SX + 88, SY + 52, statusLabel, { ...TEXT_STYLE_BODY, color: statusColor }));
-
-    // ── Private room code ────────────────────────────────────────────────────
-    if (this._code && multiplayerClient.connected) {
-      reg(scene.add.text(SX + 16, SY + 76, 'Code:', TEXT_STYLE_BODY));
-      reg(scene.add.text(SX + 88, SY + 76, this._code, TEXT_STYLE_BOLD));
-      reg(scene.add.text(SX + 88 + 68, SY + 76, '(share with a friend)', TEXT_STYLE_HINT));
-    }
-
-    // ── Menu options ─────────────────────────────────────────────────────────
+    const kit = new KitPanel(this.menu);
+    const L = columnLayout(PANEL);
+    const { pad } = PARTY_METRICS;
     const opts = this._options();
-    opts.forEach(({ label }, i) => {
-      const prefix = i === this._cursor ? '▶ ' : '  ';
-      reg(scene.add.text(SX + 16, LIST_Y + i * ROW_H, prefix + label, TEXT_STYLE_BODY));
+    this._cursor = Math.max(0, Math.min(this._cursor, opts.length - 1));
+    const actionsH = 3 * ROW + 12; // as tall offline as on, so the card doesn't jump
+    const actions = { ...L.hints, y: L.hints.y - pad - actionsH, height: actionsH };
+    const card = { ...L.pager, height: actions.y - pad - L.pager.y };
+    this._card(kit, card);
+    kit.list(actions, opts, {
+      cursor: this._cursor, rowHeight: ROW,
+      draw: (o, row) => kit.textOn(row.x, row.cy, o.label, row.style, { size: 12 }),
     });
+    kit.hints(L.hints, ['▲▼  CHOOSE', 'Z  OK', 'X  BACK']);
+    this._buildRoster(kit, L.list);
+    const status = this._status();
+    kit.message(L.message, status === 'connecting' ? 'Connecting…'
+      : this._code && status === 'online' ? `Give a friend the code ${this._code} to play together.`
+        : opts[this._cursor].help);
+  }
 
-    // ── Player roster (right column) ────────────────────────────────────────
-    this._buildRoster();
-
-    reg(scene.add.text(SX + SW - 16, SY + SH - 32, '▲▼ select   Z confirm   X back', TEXT_STYLE_HINT)).setOrigin(1, 0);
+  /** The status light and its word, the room and a private room's code. */
+  _card(kit, r) {
+    const inner = kit.window(r, 'info').inner;
+    const status = this._status();
+    const x = r.x + inner.x + 6;
+    const right = r.x + inner.x + inner.width - 6;
+    const lines = [{ label: 'ROOM', value: status === 'online' ? gen3Caps(multiplayerClient.roomId ?? '…') : '—' }];
+    if (this._code && status === 'online') lines.push({ label: 'CODE', value: this._code });
+    const step = 18;
+    const top = r.y + inner.y + (inner.height - step * (lines.length + 1)) / 2;
+    const cy = top + step / 2;
+    kit.graphics().fillStyle(STATUS_LIGHT[status], 1).fillCircle(x + 4, cy, 4)
+      .lineStyle(1, kit.ink('infoDim'), 1).strokeCircle(x + 4, cy, 4);
+    kit.textOn(x + 14, cy, status === 'connecting' ? 'CONNECTING' : status.toUpperCase(), 'info', { size: 12 });
+    lines.forEach(({ label, value }, i) => {
+      const ly = top + step * (i + 1.5);
+      kit.textOn(x, ly, label, 'infoDim', { size: 11 });
+      kit.textOn(right, ly, value, 'info', { size: 12, originX: 1 });
+    });
   }
 
   _rebuild() {
@@ -136,19 +143,17 @@ export default class OnlineScreen {
   }
 
   /**
-   * Render the live room roster in the right half of the screen. Shows
-   * every player currently in the room, marks the local player `(you)`,
-   * and lists their current map so you can tell who's on your screen
-   * vs. somewhere else in the world.
+   * The room's players in a window on the right: every player in the room, you first and marked (YOU), each with
+   * the map they are on, so you can tell who is on your screen and who is elsewhere.
    */
-  _buildRoster() {
-    const { scene, reg } = this.menu;
-    const RX = SX + 400;
-    const RY = SY + 52;
-
+  _buildRoster(kit, r) {
+    const inner = kit.window(r).inner;
+    const x = r.x + inner.x + 6;
+    const right = r.x + inner.x + inner.width - 6;
+    const headY = r.y + inner.y + 8;
     if (!multiplayerClient.connected) {
-      reg(scene.add.text(RX, RY, 'Players:', TEXT_STYLE_BOLD));
-      reg(scene.add.text(RX, RY + 22, '(offline)', TEXT_STYLE_HINT));
+      kit.textOn(x, headY, 'PLAYERS', 'windowDim', { size: 11 });
+      kit.textOn(r.x + r.width / 2, r.y + r.height / 2, 'OFFLINE', 'windowDim', { size: 12, originX: 0.5 });
       return;
     }
 
@@ -169,31 +174,23 @@ export default class OnlineScreen {
       return (a.name ?? '').localeCompare(b.name ?? '');
     });
 
-    reg(scene.add.text(RX, RY, `Players (${roster.length}):`, TEXT_STYLE_BOLD));
-
-    const MAX_ROWS = 10;
-    const shown    = roster.slice(0, MAX_ROWS);
+    kit.textOn(x, headY, `PLAYERS  ${roster.length}`, 'windowDim', { size: 11 });
+    const rowsTop = headY + 10;
+    const maxRows = Math.floor((r.y + inner.y + inner.height - rowsTop) / ROW);
+    const shown = roster.length > maxRows ? roster.slice(0, maxRows - 1) : roster;
     shown.forEach((p, i) => {
-      const y     = RY + 22 + i * 18;
+      const cy = rowsTop + ROW * (i + 0.5);
       const isYou = p.sessionId === selfId;
-      const name  = (p.name ?? 'Trainer') + (isYou ? '  (you)' : '');
-      const map   = this._prettyMap(p.mapId);
-      reg(scene.add.text(RX,      y, name, TEXT_STYLE_BODY));
-      reg(scene.add.text(RX + 140, y, map, TEXT_STYLE_HINT));
+      kit.textOn(x, cy, gen3Caps(p.name ?? 'Trainer') + (isYou ? '  (YOU)' : ''), 'window', { size: 12 });
+      kit.textOn(right, cy, this._prettyMap(p.mapId), 'windowDim', { size: 10, originX: 1 });
     });
-
-    if (roster.length > MAX_ROWS) {
-      const more = roster.length - MAX_ROWS;
-      reg(scene.add.text(RX, RY + 22 + MAX_ROWS * 18,
-        `… +${more} more`, TEXT_STYLE_HINT));
+    if (shown.length < roster.length) {
+      kit.textOn(x, rowsTop + ROW * (shown.length + 0.5), `+${roster.length - shown.length} MORE`, 'windowDim', { size: 11 });
     }
   }
 
   _prettyMap(key) {
-    if (!key) return '—';
-    return key
-      .replace(/([a-z])([A-Z])/g, '$1 $2')
-      .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2');
+    return mapLabel(key);
   }
 
   nav(delta) {

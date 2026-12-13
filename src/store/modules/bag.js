@@ -117,6 +117,25 @@ const bag = {
       }
     },
 
+    /**
+     * Take `qty` of item `id` out of the bag, whatever its pocket: a key item goes (and is unregistered), others lose
+     * `qty`, clamped to what the bag holds. The script command `remove_item` (Oak's Parcel). Nothing when it isn't there.
+     */
+    REMOVE_ITEM(state, { id: raw, qty = 1 }) {
+      const id = resolveItemId(raw);
+      if (id == null || qty <= 0) return;
+      if (isKeyItem(id)) {
+        state.keyItems = state.keyItems.filter(e => e.id !== id);
+        if (state.registeredItem === id) state.registeredItem = null;
+        return;
+      }
+      const list = state[getBagListKey(id)];
+      const idx  = list.findIndex(e => e.id === id);
+      if (idx === -1) return;
+      list[idx].quantity -= qty;
+      if (list[idx].quantity <= 0) list.splice(idx, 1);
+    },
+
     /** Put items straight into PC storage (the new-game PC items). Whatever doesn't fit is dropped. */
     ADD_PC_ITEM(state, { id: raw, qty = 1 }) {
       const id = resolveItemId(raw);
@@ -140,15 +159,7 @@ const bag = {
       if (id == null) return;
       const n = Math.min(qty, bagItemCount(state, id), pcItemRoom(state.pcItems, id));
       if (n <= 0) return;
-      if (isKeyItem(id)) {
-        state.keyItems = state.keyItems.filter(e => e.id !== id);
-        if (state.registeredItem === id) state.registeredItem = null;
-      } else {
-        const list = state[getBagListKey(id)];
-        const idx  = list.findIndex(e => e.id === id);
-        list[idx].quantity -= n;
-        if (list[idx].quantity <= 0) list.splice(idx, 1);
-      }
+      bag.mutations.REMOVE_ITEM(state, { id, qty: n });
       bag.mutations.ADD_PC_ITEM(state, { id, qty: n });
     },
 

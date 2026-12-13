@@ -122,6 +122,19 @@ export function battleFeatures(def = getGameDef()) {
   return { ...(def.battleFeatures ?? {}) };
 }
 
+/** Where a white-out goes when the game has no heal location yet: the engine's last resort. */
+const FALLBACK_HEAL_LOCATION = { map: 'KantoWorld', x: 74, y: 287, charLayer: 'ground' };
+
+/**
+ * The heal location before the player has one of their own (`defaultHealLocation`, e.g. home in front of Mom),
+ * as `{ map, x, y, charLayer }`. White-outs, teleport_to_pokecenter and escape_rope fall back to it.
+ * @param {object} [def] - Defaults to the active definition.
+ * @returns {{map: string, x: number, y: number, charLayer: string}}
+ */
+export function defaultHealLocation(def = getGameDef()) {
+  return def.defaultHealLocation ?? FALLBACK_HEAL_LOCATION;
+}
+
 /**
  * The new-game PC items (`startPcItems`) as `{ id, qty }` with `qty` ≥ 1; entries without an id are dropped.
  * @param {object} [def] - Defaults to the active definition.

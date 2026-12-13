@@ -173,13 +173,7 @@ async function recordPage(page, clip, url, framesDir) {
     const game = window.__sw.game;
     game.config.debug.forceTimeOfDay = time;
     game.config.debug.toasts = false;
-    const toast = game.scene.getScene('OverworldUI')?.toast;
-    if (toast) {
-      toast._tween?.stop();
-      toast._timer?.remove();
-      toast._bg.setAlpha(0);
-      toast._text.setAlpha(0);
-    }
+    game.scene.getScene('OverworldUI')?.toast?.hide();
   }, clip.time ?? 'day');
   await page.waitForTimeout(SETTLE_MS);
 

@@ -1,7 +1,9 @@
 import { gameState } from '@Data/gameState.js';
 import store from '../../store/index.js';
 import { PartyScreen, FIELD_PARTY_MENU } from '@spriteworld/battle';
-import { gameGeneration } from '@Utilities/monInfo.js';
+import { gameGeneration, genderSymbol, monIsShiny } from '@Utilities/monInfo.js';
+import { openNamingScreen } from '@Utilities/namingScreen.js';
+import { MAX_NAME_LEN, sanitizeName } from '@Utilities/sanitizeName.js';
 import { ASSETS_BASE } from '../../battle/assetsBase.js';
 import { SX, SY, SW, SH } from './layout.js';
 import { KIT_SCALE } from './kit.js';
@@ -11,10 +13,18 @@ import { getDex } from '@Data/dex.js';
 /** Logical px the party screen keeps clear inside the sub panel's frame. */
 const INSET = 4;
 
+/** A card's sub-menu: battle's field menu with NICKNAME before CANCEL. */
+export const TEAM_MENU = Object.freeze([
+  ...FIELD_PARTY_MENU.filter(item => item.value !== 'cancel'),
+  { label: 'NICKNAME', value: 'nickname' },
+  ...FIELD_PARTY_MENU.filter(item => item.value === 'cancel'),
+]);
+
 /**
- * The pause menu's POKéMON screen: battle-pr's shared `PartyScreen` (the same cards, detail pane and summary as
- * the battle's party menu; battle-pr docs/SharedPartyUI.md), laid out in the sub panel at KIT_SCALE.
- * SWITCH / SUMMARY / CANCEL on a card; SWITCH swaps two party slots through the store.
+ * The pause menu's POKéMON screen: battle's shared `PartyScreen` (the same cards, detail pane and summary as
+ * the battle's party menu; battle docs/SharedPartyUI.md), laid out in the sub panel at KIT_SCALE.
+ * SWITCH / SUMMARY / NICKNAME / CANCEL on a card; SWITCH swaps two party slots through the store, NICKNAME opens
+ * the naming screen for the Pokémon.
  *
  * OverworldUI's InputManager drives it: PauseMenu passes each action to `handle`.
  */
@@ -26,6 +36,7 @@ export default class TeamScreen {
     /** The shared screen while the team route is up. */
     this.screen = null;
     this._closed = false;
+    this._naming = false;
   }
 
   reset() {
@@ -64,16 +75,44 @@ export default class TeamScreen {
     const first = Math.max(0, party.findIndex(Boolean));
     screen.open(party, {
       prompt: 'Choose a POKéMON.',
-      menu: FIELD_PARTY_MENU,
+      menu: TEAM_MENU,
       swap: 'switch',
       index: party[this.cursor] ? this.cursor : first,
       onSwap: (a, b) => {
         store.commit('party/SWAP', { a, b });
         screen.setParty(this._party(), b);
       },
+      onPick: (index, value) => {
+        if (value === 'nickname') this.nickname(index);
+      },
       onClose: () => { this._closed = true; },
     });
     if (summary != null && party[summary]) screen.openSummary(summary);
+  }
+
+  /**
+   * NICKNAME: the naming screen for the Pokémon in this slot, starting from its nickname. Leaving it blank keeps
+   * the name it has. The naming screen takes the input while it is open, so the menu underneath gets none.
+   * @param {number} index - the party slot
+   * @returns {Promise<void>}
+   */
+  async nickname(index) {
+    const mon = gameState.party[index];
+    if (!mon || this._naming) return;
+    this._naming = true;
+    const screen = this.screen;
+    try {
+      const typed = await openNamingScreen(this.menu.scene, {
+        title: `${screen?.party[index]?.name ?? 'POKéMON'}'s nickname?`,
+        maxChars: MAX_NAME_LEN,
+        initial: mon.nickname ?? '',
+        mon: { species: mon.species, shiny: monIsShiny(mon), gender: genderSymbol(mon) },
+      });
+      if (sanitizeName(typed ?? '')) store.commit('party/SET_NICKNAME', { pid: mon.pid, nickname: typed });
+    } finally {
+      this._naming = false;
+    }
+    if (this.screen === screen && screen?.active) screen.setParty(this._party(), index);
   }
 
   /**

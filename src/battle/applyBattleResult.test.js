@@ -26,7 +26,7 @@ beforeEach(() => setGameDef({}));
 describe('applyBattleResult', () => {
   test('writes nothing for a scripted result or without writeBack', () => {
     const s = fakeStore();
-    expect(applyBattleResult({ outcome: 'caught', scripted: true, party: [] }, {}, s)).toEqual({ whiteOut: false, moneyLost: 0, evolutions: [] });
+    expect(applyBattleResult({ outcome: 'caught', scripted: true, party: [] }, {}, s)).toEqual({ whiteOut: false, moneyLost: 0, evolutions: [], caught: [] });
     applyBattleResult({ outcome: 'win', party: [], money: 100 }, { writeBack: false }, s);
     expect(s.commits).toEqual([]);
   });
@@ -43,23 +43,24 @@ describe('applyBattleResult', () => {
     expect(s.state.party.list[0]).toMatchObject({ level: 11, exp: 1200, hp: 5 });
     expect(s.state.party.list[1].hp).toBeUndefined();
     expect(s.state.game.money).toBe(3240);
-    expect(out).toMatchObject({ whiteOut: false, moneyLost: 0 });
+    expect(out).toMatchObject({ whiteOut: false, moneyLost: 0, caught: [] });
     expect(out.evolutions).toEqual([{ pid: 12, species: 1, into: 2, mon: s.state.party.list[1] }]);
   });
 
   test('a catch goes to the party, then the box; the Pokédex and the nuzlocke flag are set', () => {
     const s = fakeStore({ list: [1, 2, 3, 4, 5].map(i => member(i)) });
     const catchOf = pid => ({ outcome: 'caught', party: [], catches: [{ spec: { pid, species: 16, level: 3, shiny: true }, ball: 'great_ball', metLevel: 3 }] });
-    applyBattleResult(catchOf(99), { nuzlockeFlag: 'nuzlocke_caught_route1_grass' }, s);
+    expect(applyBattleResult(catchOf(99), { nuzlockeFlag: 'nuzlocke_caught_route1_grass' }, s).caught).toEqual([99]);
     expect(s.state.party.list[5]).toMatchObject({ pid: 99, species: 16, ball: 'great_ball', metLevel: 3 });
     expect(s.state.party.list[5]).not.toHaveProperty('shiny');
     expect(s.commits).toContainEqual(['pokedex/CATCH', 16]);
     expect(s.commits).toContainEqual(['game/PATCH_FLAGS', { nuzlocke_caught_route1_grass: true }]);
 
-    applyBattleResult(catchOf(99), {}, s);
+    const { caught } = applyBattleResult(catchOf(99), {}, s);
     expect(s.state.party.list).toHaveLength(6);
     expect(s.state.party.box).toHaveLength(1);
     expect(s.state.party.box[0].pid).not.toBe(99); // pid taken: a fresh one
+    expect(caught).toEqual([s.state.party.box[0].pid]); // the catch's own pid, for the nickname prompt
   });
 
   test('a loss blacks out: badge-based money in FRLG, the party healed', () => {
@@ -69,6 +70,15 @@ describe('applyBattleResult', () => {
     // pokefirered: highest level 20 × 4 × badge multiplier 4 (one badge)
     expect(out).toMatchObject({ whiteOut: true, moneyLost: 320 });
     expect(s.state.game.money).toBe(4680);
+    expect(s.state.party.list[0].hp).toBeUndefined();
+  });
+
+  test('a can_lose battle lost: the party healed, no money taken, no white-out', () => {
+    setGameDef({ battleFeatures: { blackoutMoney: 'badges' } });
+    const s = fakeStore({ money: 3000, list: [member(1, { level: 5, hp: 0, status: 'FAINT' })] });
+    const out = applyBattleResult({ outcome: 'lose', party: [member(1, { level: 5, hp: 0 })] }, { canLose: true }, s);
+    expect(out).toMatchObject({ whiteOut: false, moneyLost: 0 });
+    expect(s.state.game.money).toBe(3000);
     expect(s.state.party.list[0].hp).toBeUndefined();
   });
 

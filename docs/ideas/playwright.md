@@ -14,7 +14,7 @@ Exports `initTestBridge(game)`. When `isTestMode()` is true, attaches `window.__
 - `getPlayerPosition()` — from `gridEngine.getPosition('player')`
 - `getPlayerState()` — from player's `stateMachine.currentState.name`
 - `getSceneName()` — from `scene.sys.settings.key`
-- `getGameFlags()` — from `game.config.gameFlags`
+- `getGameFlags()` — from `store.state.game.gameFlags`
 - `isPlayerInputEnabled()` — from `scene.registry.get('player_input')`
 - `eventBus` — the EventBus instance
 

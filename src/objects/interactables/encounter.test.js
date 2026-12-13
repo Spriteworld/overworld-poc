@@ -296,9 +296,9 @@ describe('_buildWildBattle payload', () => {
     expect(battle.meta.zone).toBe(ZONE_TILE);
   });
 
-  test('the species is marked seen', () => {
+  test('building the battle doesn\'t mark the Pokédex: the battle does, when the Pokémon appears', () => {
     makeEncounter()._buildWildBattle(ZONE_TILE);
-    expect(store.state.pokedex.entries[1]?.seen).toBe(true);
+    expect(store.state.pokedex.entries[1]?.seen).toBeFalsy();
   });
 });
 

@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import { relative, resolve, sep } from 'path';
 import { execFileSync } from 'child_process';
-import { existsSync, readdirSync, readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'fs';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -11,6 +11,15 @@ import tailwindcss from '@tailwindcss/vite';
 // `python3 worlds/_mapbuild/update_maps.py <world> <stage>`, where <name> comes from
 // that world's mapbuild.json.
 const WORLDS_DIR = resolve(__dirname, 'worlds');
+
+// The worlds are symlinks (worlds/kanto -> ../../worlds/world-kanto). Vite resolves a module to its real path,
+// which is outside this project, and a `?url` import (the lazy sprite globs) of a file outside server.fs.allow
+// falls through to the static server: the browser gets the raw PNG, not the URL module, and the sprite never
+// loads. Allow each world's real directory.
+const WORLD_REAL_DIRS = readdirSync(WORLDS_DIR, { withFileTypes: true })
+  .filter(d => d.isSymbolicLink() || d.isDirectory())
+  .map(d => { try { return realpathSync(resolve(WORLDS_DIR, d.name)); } catch { return null; } })
+  .filter(Boolean);
 const STAGE_SUFFIXES = [['', 'outdoor'], ['_inside', 'inside'], ['_dungeons', 'dungeons']];
 
 function worldMapStage(file) {
@@ -130,6 +139,9 @@ export default defineConfig(({ mode }) => ({
     host: '0.0.0.0',
     port: 8085,
     allowedHosts: true,
+    fs: {
+      allow: [__dirname, ...WORLD_REAL_DIRS],
+    },
     watch: {
       ignored: ['!**/src/**', '!**/worlds/**'],
     },

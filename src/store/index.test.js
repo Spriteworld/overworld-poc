@@ -178,6 +178,8 @@ describe('global options', () => {
     ['game/SET_SFX_VOLUME', 4, 'sfxVolume'],
     ['game/SET_ALWAYS_RUN', true, 'alwaysRun'],
     ['game/SET_AUTO_SURF', true, 'autoSurf'],
+    ['game/SET_NICKNAME_MODE', 'always', 'nicknameMode'],
+    ['game/SET_BATTLE_STYLE', 'set', 'battleStyle'],
     ['game/SET_WINDOW_THEME', 'light', 'windowTheme'],
   ])('%s is persisted to sw_options and survives a reload', (type, value, field) => {
     loadStore().store.commit(type, value);
@@ -188,7 +190,7 @@ describe('global options', () => {
   test('sw_options holds every option field and nothing per-slot', () => {
     loadStore().store.commit('game/SET_TEXT_SPEED', 'fast');
     expect(Object.keys(read('sw_options')).sort()).toEqual(
-      ['alwaysRun', 'autoSurf', 'bgmVolume', 'fov', 'sfxVolume', 'textSpeed', 'uiScale', 'windowTheme'],
+      ['alwaysRun', 'autoSurf', 'battleStyle', 'bgmVolume', 'fov', 'nicknameMode', 'sfxVolume', 'textSpeed', 'uiScale', 'windowTheme'],
     );
   });
 
@@ -239,7 +241,7 @@ describe('saveGame', () => {
     const { store } = loadStore();
     store.dispatch('saveGame');
     const game = read('sw_game_slot1');
-    for (const k of ['textSpeed', 'bgmVolume', 'sfxVolume', 'alwaysRun', 'autoSurf', 'uiScale', 'fov', 'windowTheme', 'activeSlot']) {
+    for (const k of ['textSpeed', 'bgmVolume', 'sfxVolume', 'alwaysRun', 'autoSurf', 'nicknameMode', 'battleStyle', 'uiScale', 'fov', 'windowTheme', 'activeSlot']) {
       expect(game).not.toHaveProperty(k);
     }
   });
@@ -269,6 +271,22 @@ describe('saveGame', () => {
 // ─── loadGame ─────────────────────────────────────────────────────────────────
 
 describe('loadGame', () => {
+  test('a dex the old debug fill wrote into the save comes back as the species the player owns', async () => {
+    const all = Object.fromEntries(Array.from({ length: 386 }, (_, i) => [i + 1, { seen: true, caught: true }]));
+    put('sw_game_slot1', gameBlob({ gameFlags: { debug_fill_pokedex: false } }));
+    put('sw_party_slot1', [{ species: 4 }, { species: 16 }]);
+    put('sw_box_slot1', [{ species: 16 }, { species: 25 }]);
+    put('sw_pokedex_slot1', all);
+
+    const { store } = loadStore();
+    await expect(store.dispatch('loadGame', 1)).resolves.toBe(true);
+
+    expect(Object.keys(store.state.pokedex.entries).sort()).toEqual(['16', '25', '4']);
+    expect(store.getters['pokedex/entries']).toBe(store.state.pokedex.entries);
+    store.commit('game/PATCH_FLAGS', { debug_fill_pokedex: true });
+    expect(Object.keys(store.getters['pokedex/entries'])).toHaveLength(386);
+  });
+
   test('a saved slot round-trips into a fresh store', async () => {
     const a = loadStore().store;
     a.commit('game/SET_ACTIVE_SLOT', 3);

@@ -72,7 +72,7 @@ Precedent is already there for `bgm`. Adding `darkness` alongside is the same sh
 
 ## 3. Flash state & progression
 
-- Uncomment `has_flash: false` in `gameFlags.js:28`. Gate the widened radius on `game.config.gameFlags.has_flash`.
+- Uncomment `has_flash: false` in `gameFlags.js:28`. Gate the widened radius on `store.state.game.gameFlags.has_flash`.
 - Flash application: cheapest v1 is *ambient* — if the flag is true, the bubble is automatically wider. No per-cave toggle, no item use step. This is how FRLG actually felt (Flash learned once, always active in caves that need it).
 - Later, if we model the menu item pocket and HM usage properly, Flash could be a one-time per-cave "use" that sets `currentSceneFlash=true`. Probably not worth the extra UX for a POC.
 

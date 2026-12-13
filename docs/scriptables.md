@@ -25,11 +25,18 @@ Scripts can be attached in two ways:
 | `item` | string | `""` | Item id (or name) for `trigger: "item"`, e.g. `"poke_flute"`. |
 | `only_if` | only-if | — | The script only runs while this condition holds. |
 
-**Item triggers.** `OverworldUI`'s `use-key-item` handler deals with the
-Bicycle and Surf itself. For every other key item it calls
-`mapPlugins.script.useItem(itemId)`, which runs the first `trigger: "item"`
-object for that item whose `only_if` passes and whose rectangle holds the
-player. The script starts one tick later, after the pause menu has closed.
+**Item triggers.** Using a key item (`use-key-item`) goes through
+`useKeyItem` in `src/utilities/keyItemUse.js`. An item whose class has an
+`onUse` (the Bicycle, Surf, the Town Map; @spriteworld/data `docs/items.md`,
+"Using a key item") does what that says, on the overworld `fieldFor` builds.
+For every other key item it calls `mapPlugins.script.useItem(itemId)`, which
+runs the first `trigger: "item"` object for that item whose `only_if` passes
+and whose rectangle holds the player. The script starts one tick later, after
+the pause menu has closed. A key item that does nothing where the player is
+(no item trigger here, or an `onUse` that returns false: the Bicycle indoors or
+on a `can_bike: false` map, HM03 without `has_surf` or with no water ahead)
+opens the textbox with `NOT_THE_TIME` (`src/data/itemDefs.js`): "Oak: Now isn't
+the time to use that."
 Item triggers are not added to the Z-press registry. The Route 12 and
 Route 16 Snorlax use this: a `Route12SnorlaxFluteW` / `…FluteE` pair sits on
 either side of each Snorlax (see `worlds/kanto/master/maps/kanto.json`).
@@ -116,6 +123,7 @@ This is used for puzzle-driving NPCs like Farfetch'd in the Forest map, where th
 | [`walk_warp_continue`](#walk_warp_continue) | Walk a character to a tile (`walk_x`/`walk_y`), then warp to another map |
 | [`warp_npc`](#warp_npc) | Instantly teleport an NPC to a tile or anchor |
 | [`warp_player`](#warp_player) | Fade out and move the player to another map |
+| [`warp_to_variant`](#warp_to_variant) | Fade out, swap the current map's variant, fade back in on the same tile |
 | [`yes_no`](#yes_no) | Show a textbox then branch on YES / NO |
 
 ---
@@ -184,7 +192,10 @@ Show a textbox then present a YES / NO choice. The chosen branch's commands run 
 
 ### `give_item`
 
-Add an item to the player's bag.
+Add an item to the player's bag, then play the item-get fanfare and show a box in the middle of the screen with the item's
+icon, name and quantity (`POTION ×2`; a key item has no count) (`src/utilities/itemGet.js`). A key item plays its own
+fanfare (`key_item_get`) and still shows its box. The script goes on once the box has gone: about 2.1 s later, 1.7 s for a
+key item. An unknown item gets no fanfare.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -199,7 +210,8 @@ Add an item to the player's bag.
 
 ### `remove_item`
 
-Remove one or more of an item from the player's bag. Does nothing if the player doesn't have it.
+Remove one or more of an item from the player's bag (`bag/REMOVE_ITEM`), key items included: a key item is taken
+whatever `qty` says, and unregistered if it was registered. Does nothing if the player doesn't have it.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -215,6 +227,10 @@ Remove one or more of an item from the player's bag. Does nothing if the player 
 ### `set_flag`
 
 Set a game flag to `true` or `false`.
+
+A flag that stands for getting something that isn't a bag item (`FLAG_GETS` in `src/utilities/itemGet.js`: `has_pokedex`,
+the Pokédex) plays the key-item fanfare and shows a box with its name (`POKéDEX`) when it first goes true. The script goes
+on once the box has gone.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -503,6 +519,8 @@ Pauses script execution until the tween completes (or steps immediately if no `d
 
 Disable player movement and interactions. Use before scripted movement sequences. Always pair with `enable_input` at the end.
 
+A `map_enter` script that starts as the player warps in keeps input off until it ends: the warp's fade-in gives control back only when no script is running on the map (`GameMap.loadMap`, `scene._scriptRunners`).
+
 ```json
 { "cmd": "disable_input" }
 ```
@@ -737,7 +755,7 @@ Compare two map variables against each other:
 
 ### `if_variant`
 
-Branch on the current map variant string (set on the warp tile's `warp-variant` property, or the `variant` of `warp_player` / `walk_warp_continue`, when the player entered this scene). Useful inside shared maps (Pokémon Center, Gym) to run different logic per town. The variant is saved with the game (`mapVariant`), and continuing a save restarts the map with it (`savedStartParams` in `src/data/gameState.js`).
+Branch on the current map variant string (set on the warp tile's `warp-variant` property, or the `variant` of `warp_player` / `walk_warp_continue` / `warp_to_variant`, when the player entered this scene). Useful inside shared maps (Pokémon Center, Gym) to run different logic per town. The variant is saved with the game (`mapVariant`), and continuing a save restarts the map with it (`savedStartParams` in `src/data/gameState.js`).
 
 If the scene has no variant set, `"eq"` comparisons fail and `"neq"` comparisons pass.
 
@@ -1001,7 +1019,7 @@ Instantly teleport an NPC to a tile position. No fade, no movement — the NPC s
 
 ### `warp_player`
 
-Fade out and transition the player to another map. No script commands after this will run — the scene changes.
+Fade out and transition the player to another map. Commands after this one carry on in the destination map (not if the player ends up somewhere else).
 
 Use `anchor` (a named `warpLocation` object on the destination map) for precise placement, or raw `x`/`y`/`layer` coordinates.
 
@@ -1019,6 +1037,26 @@ Use `anchor` (a named `warpLocation` object on the destination map) for precise 
 
 ```json
 { "cmd": "warp_player", "map": "Route1", "x": 12, "y": 5 }
+```
+
+---
+
+### `warp_to_variant`
+
+Fade out, restart the current map with another variant, and fade back in with the player exactly where they were: same tile, layer and facing (bike / surf state carry over as on any warp). Use it to change a map's state in place, e.g. switch a town to its `night` variant after a cutscene, and let the map's `only_if` / [`if_variant`](#if_variant) content pick up the change.
+
+The position is read once the screen is black, so a player who was mid-step lands first. Commands after this one carry on in the restarted map.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `variant` | string | ✅ | The variant to switch to; `""` goes back to the map's base (no variant) |
+
+```json
+{ "cmd": "warp_to_variant", "variant": "night" }
+```
+
+```json
+{ "cmd": "warp_to_variant", "variant": "" }
 ```
 
 ---
@@ -1099,6 +1137,8 @@ Dynamically add an NPC to the scene at runtime. The NPC is fully live — it par
 | `y` | number | — | Spawn tile Y (ignored if `anchor` is set) |
 | `anchor` | string | — | Name of any object on the `interactions` layer; overrides `x`/`y` and sets initial facing from its `facing-direction` property |
 | `facing` | string | — | Initial facing direction: `up`, `down`, `left`, `right` (default: `down`; overridden by anchor) |
+| `trigger` | object | — | `{ script, trigger, once }`: the NPC's own script and how it starts (`trigger`, default `interact`). It runs on every interaction unless `once` is `true` (then once per save) |
+| `script` | list | — | Shorthand for an `interact` script that runs on every interaction (ignored when `trigger` is set) |
 
 ```json
 { "cmd": "spawn_npc", "name": "rival", "texture": "blue", "x": 10, "y": 8, "facing": "down" }
@@ -1218,7 +1258,7 @@ Change an NPC's movement behaviour at runtime. Takes effect immediately — the 
 { "cmd": "movement_behavior", "character1": "oak", "value": "none" }
 ```
 
-`follow` uses the same breadcrumb mechanism as the player's walking Pokémon: on each step the leader takes, the follower walks onto the tile the leader just vacated. If the path is blocked the follower stops for that step. To cancel an active follow, run the same command with `value: "none"`.
+`follow` uses the same breadcrumb mechanism as the player's walking Pokémon: as the leader starts each step, the follower starts walking onto the tile the leader is leaving, at the leader's speed, so the two move together one tile apart. While following, the follower doesn't collide with characters (GridEngine keeps the leader's old tile blocked until its step ends); tiles still block it, and it waits while its path is blocked. To cancel an active follow, run the same command with `value: "none"`, which gives the follower back its speed and collisions.
 
 ---
 
@@ -1503,6 +1543,8 @@ Pokémon disappears unless the player blacked out:
 | `last_low_hp_text` | string \| string[] | — | Said when the trainer's last Pokémon falls to ¼ HP or less. Overrides `mid_fight_text` there (trainer only) |
 | `post_defeat_text` | string \| string[] | — | Line shown after the player wins, before returning to the map (trainer only) |
 | `won_fight_text` | string \| string[] | — | Line the trainer says when the player loses, shown before the black-out warp to the last heal location (trainer only) |
+| `items` | object[] | — | Items the trainer's AI may use in battle: `inventory-entry` entries (`name`, `qty`), at most 4 items in all, each used once. For example the Champion's `[{ "name": "full_restore", "qty": 4 }]`. Allowed: HP items, Full Restore, status cures, X items, Dire Hit, Guard Spec. Anything else (balls, revives, PP items) is dropped with a warning. When the AI uses them: see "Trainer items" in the battle repo's `docs/AI.md`. The AI must have the `items` flag, which `trainer`, `gym_leader`, `elite_four`, `champions` and `gen_1`–`gen_8` all have (trainer only) |
+| `can_lose` | boolean | — | A battle the story carries on from (FRLG's first rival battle in Oak's lab). A loss isn't a white-out: no "whited out" text, no money lost, no warp. The party is healed and the script goes on, with `battle_result` `"lost"`. Default: `false` |
 | `tutorial` | boolean | — | Marks this as a tutorial battle. `battle-complete` skips `party/SYNC_AFTER_BATTLE`, `bag/SYNC_AFTER_BATTLE`, prize money, and the evolution queue so the real save is untouched. Default: `false` |
 | `force_catch` | boolean | — | Any ball thrown at a live wild target catches on the first shake, regardless of ball type or the Gen 3 formula. Default: `false` |
 | `scripted_actions` | object[] | — | Per-turn scripted player actions for an autopilot tutorial. See below. |
@@ -1612,7 +1654,7 @@ Instantly reposition a character N tiles in a direction. Does not animate — th
 | `direction` | string | — | One of `up`, `down`, `left`, `right`, `away_from_player`, `away_from_npc` (default: `away_from_player`) |
 | `source` | string | — | Source character id, only used when `direction` is `away_from_npc` |
 
-The `away_from_*` directions compute the dominant cardinal axis between the source and target and push the target away along that axis.
+The `away_from_*` directions compute the dominant cardinal axis between the source and target and push the target away along that axis. When the source is the target itself (e.g. `target: "player"` with `away_from_player`, as a trigger zone uses to turn the player back), the target is pushed opposite to the way it is facing, back the way it came.
 
 ```json
 { "cmd": "knockback", "target": "player", "tiles": 2, "direction": "away_from_npc", "source": "oak" }

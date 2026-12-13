@@ -439,8 +439,7 @@ export default class {
    */
   _dismountBike(char) {
     if (char.stateMachine.currentState?.name !== char.stateDef.BIKE) return;
-    char.stateMachine.setState(char.stateDef.IDLE);
-    store.commit('game/SET_ON_BIKE', false);
+    char.stateMachine.setState(char.stateDef.IDLE); // bikeOnExit clears onBike
   }
 
   warpPlayerToMapWithoutFade(char, warpTarget, locationData) {

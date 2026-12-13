@@ -132,7 +132,7 @@ For map-settings entries, a **trigger** dropdown (enter/interact/map_enter) and 
 
 **Fields not in the schema** appear in a yellow "other" JSON box so they stay visible and editable. Seeing one usually means the map uses a stale field name; check the command in `objecttypes.json`.
 
-The worldeditor test `utils/kantoScripts.test.js` loads every script in the Kanto maps, checks it saves back unchanged, and checks that every command type and field is declared in `objecttypes.json`. When you add a command field to the game, add it to `objecttypes.json` **and** `spriteworld.tiled-project`; Tiled drops the class name of a type the project doesn't define. (This happened to the Mart menus: their `cmd-open_shop` saved as an empty class.)
+The worldeditor test `utils/kantoScripts.test.js` loads every script in the Kanto maps, checks it saves back unchanged, and checks that every command type and field is declared in `objecttypes.json`. When you add a command field to the game, add it to `objecttypes.json` **and** `spriteworld.tiled-project`; Tiled drops the class name of a type the project doesn't define. (This happened to the Mart menus: their `cmd-open_shop` saved as an empty class.) Two tests catch a command that is missing somewhere: character's `src/scriptrunner/schema.test.js` checks every command the game runs against the classes and the `command-list` enum in both files, and the worldeditor's `utils/commandMeta.test.js` checks that every command class has a place in the command picker.
 
 ##### Command Reference
 
@@ -140,7 +140,7 @@ The worldeditor test `utils/kantoScripts.test.js` loads every script in the Kant
 |----------|----------|
 | Dialogue | `text`, `yes_no`, `wait`, `wait_input` |
 | Movement | `move_player`, `move_npc`, `walk_to_char`, `look`, `look-npc`, `face_char`, `knockback`, `movement_behavior` |
-| Warp / Teleport | `warp_player`, `warp_npc`, `walk_warp_continue`, `escape_rope`, `teleport_to_pokecenter` |
+| Warp / Teleport | `warp_player`, `warp_to_variant`, `warp_npc`, `walk_warp_continue`, `escape_rope`, `teleport_to_pokecenter` |
 | Camera | `camera_pan`, `camera_follow_player`, `camera_follow_npc`, `fade_out`, `fade_in` |
 | Items & Party | `give_item`, `remove_item`, `give_pokemon`, `give_starter`, `move_to_box`, `heal_party`, `teach_move`, `open_shop` |
 | Flags & Variables | `set_flag`, `flag`, `if_flag`, `set_var`, `random_var`, `if_var`, `if_variant` |
@@ -191,7 +191,8 @@ Interactive canvas rendering of the current Tiled map. Features:
 ##### Map variants
 
 A map entered from several places (a Pokémon Center, a Poké Mart, Prof. Oak's lab) is entered with a
-variant: the warp tile's `warp-variant`, or `warp_player`'s `variant`. In the game it changes the map in two
+variant: the warp tile's `warp-variant`, or `warp_player`'s `variant` (and `warp_to_variant` switches it in
+place, without the player moving). In the game it changes the map in two
 ways, and the preview can draw each variant separately:
 
 - an object whose `only_if` has `type: "variant"` is placed only in the variants it lists (`neq`/`nin`: in

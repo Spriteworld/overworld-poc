@@ -37,6 +37,15 @@ describe('bag mutations', () => {
     expect(state.keyItems).toEqual([{ id: 'bicycle', label: 'Bicycle' }]);
   });
 
+  test('getting 5 Poké Balls puts 5 balls in the bag, and 5 more makes 10', () => {
+    const state = fresh();
+    bag.mutations.PICKUP(state, { name: 'Poké Ball', qty: 5 });
+    expect(state.pokeballs).toEqual([{ id: 'poke_ball', label: 'Poké Ball', quantity: 5 }]);
+    expect(bagItemCount(state, 'poke_ball')).toBe(5);
+    bag.mutations.PICKUP(state, { id: ITEM_IDS.POKE_BALL, qty: 5 });
+    expect(state.pokeballs).toEqual([{ id: 'poke_ball', label: 'Poké Ball', quantity: 10 }]);
+  });
+
   test('LOAD keeps string-id entries as-is', () => {
     const state = fresh();
     bag.mutations.LOAD(state, { bag: {
@@ -79,6 +88,35 @@ describe('bag mutations', () => {
     bag.mutations.USE_ITEM(state, 'potion');
     bag.mutations.USE_ITEM(state, 'Potion');
     expect(state.medicine).toEqual([]);
+  });
+
+  test('USE_ITEM never takes a key item', () => {
+    const state = fresh();
+    bag.mutations.PICKUP(state, 'Test Parcel');
+    bag.mutations.USE_ITEM(state, 'Test Parcel');
+    expect(state.keyItems).toEqual([{ id: 'test_parcel', label: 'Test Parcel' }]);
+  });
+
+  test('REMOVE_ITEM takes a key item out of the bag and unregisters it', () => {
+    const state = fresh();
+    bag.mutations.PICKUP(state, 'Test Parcel');
+    bag.mutations.PICKUP(state, { id: ITEM_IDS.BICYCLE });
+    bag.mutations.REGISTER_ITEM(state, 'Test Parcel');
+    bag.mutations.REMOVE_ITEM(state, { id: 'Test Parcel' });
+    expect(state.keyItems).toEqual([{ id: 'bicycle', label: 'Bicycle' }]);
+    expect(state.registeredItem).toBeNull();
+  });
+
+  test('REMOVE_ITEM takes qty of a stack, clamped to what the bag holds; an item not held changes nothing', () => {
+    const state = fresh();
+    bag.mutations.PICKUP(state, { id: 'potion', qty: 5 });
+    bag.mutations.REMOVE_ITEM(state, { id: 'Potion', qty: 3 });
+    expect(state.medicine).toEqual([{ id: 'potion', label: 'Potion', quantity: 2 }]);
+    bag.mutations.REMOVE_ITEM(state, { id: 'poke_ball', qty: 1 });
+    bag.mutations.REMOVE_ITEM(state, { id: 'not an item' });
+    bag.mutations.REMOVE_ITEM(state, { id: 'potion', qty: 9 });
+    expect(state.medicine).toEqual([]);
+    expect(state.pokeballs).toEqual([]);
   });
 });
 

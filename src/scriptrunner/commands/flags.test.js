@@ -6,8 +6,10 @@ jest.mock('../../data/gameDef.js', () => ({
   playerGender: jest.fn(sprite => (sprite === 'leaf' ? 'female' : 'male')),
 }));
 
+import { EventEmitter } from 'node:events';
 import store from '../../store/index.js';
 import flags, { readFlag } from './flags.js';
+import { ITEM_GET_EVENT } from '../../utilities/itemGet.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -67,6 +69,43 @@ describe('set_flag', () => {
     const runner = makeRunner();
     flags.set_flag(runner, { cmd: 'set_flag', key: 'met_oak', value });
     expect(store.commit).toHaveBeenCalledWith('game/PATCH_FLAGS', { met_oak: stored });
+    expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+
+  /** A runner whose game has the item-get box listening; returns what it was asked to show. */
+  const listening = () => {
+    const runner = makeRunner();
+    runner._scene.game = { events: new EventEmitter() };
+    const shown = [];
+    runner._scene.game.events.on(ITEM_GET_EVENT, payload => shown.push(payload));
+    return { runner, shown };
+  };
+
+  test('getting the Pokédex plays the key-item fanfare and box, and goes on once it has gone', () => {
+    const { runner, shown } = listening();
+    flags.set_flag(runner, { cmd: 'set_flag', key: 'has_pokedex', value: true });
+    expect(store.commit).toHaveBeenCalledWith('game/PATCH_FLAGS', { has_pokedex: true });
+    expect(shown.map(({ id, name }) => ({ id, name }))).toEqual([{ id: undefined, name: 'Pokédex' }]);
+    expect(runner._step).not.toHaveBeenCalled();
+    shown[0].done();
+    expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['already has it', { has_pokedex: true }, true],
+    ['loses it', {}, false],
+  ])('no fanfare when the player %s', (_label, gameFlags, value) => {
+    store.state.game.gameFlags = gameFlags;
+    const { runner, shown } = listening();
+    flags.set_flag(runner, { cmd: 'set_flag', key: 'has_pokedex', value });
+    expect(shown).toEqual([]);
+    expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+
+  test('an ordinary flag has no fanfare', () => {
+    const { runner, shown } = listening();
+    flags.set_flag(runner, { cmd: 'set_flag', key: 'met_oak', value: true });
+    expect(shown).toEqual([]);
     expect(runner._step).toHaveBeenCalledTimes(1);
   });
 });

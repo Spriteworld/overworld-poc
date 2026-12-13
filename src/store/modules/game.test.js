@@ -111,6 +111,20 @@ describe('setters', () => {
     expect(s.autoSurf).toBe(false);
   });
 
+  test('SET_NICKNAME_MODE and SET_BATTLE_STYLE keep a known value, else the default', () => {
+    const s = fresh();
+    expect(s.nicknameMode).toBe('ask');
+    expect(s.battleStyle).toBe('shift');
+    m.SET_NICKNAME_MODE(s, 'always');
+    m.SET_BATTLE_STYLE(s, 'set');
+    expect(s.nicknameMode).toBe('always');
+    expect(s.battleStyle).toBe('set');
+    m.SET_NICKNAME_MODE(s, 'sometimes');
+    m.SET_BATTLE_STYLE(s, 'swap');
+    expect(s.nicknameMode).toBe('ask');
+    expect(s.battleStyle).toBe('shift');
+  });
+
   test('SET_WINDOW_THEME falls back to auto for an empty value', () => {
     const s = fresh();
     m.SET_WINDOW_THEME(s, 'dark');
@@ -230,12 +244,12 @@ describe('APPLY_OPTIONS', () => {
 
 // ─── LOAD / RESET ─────────────────────────────────────────────────────────────
 
-const OPTION_PATCH = { textSpeed: 'instant', bgmVolume: 9, sfxVolume: 8, alwaysRun: true, autoSurf: true, uiScale: 1.3, fov: 5, windowTheme: 'dark' };
+const OPTION_PATCH = { textSpeed: 'instant', bgmVolume: 9, sfxVolume: 8, alwaysRun: true, autoSurf: true, nicknameMode: 'off', battleStyle: 'set', uiScale: 1.3, fov: 5, windowTheme: 'dark' };
 
 describe('LOAD', () => {
   test('copies the saved per-slot fields', () => {
     const saved = {
-      seed: 1234, trainerId: 111, secretId: 222, playerName: 'Ash', playerSprite: 'leaf',
+      seed: 1234, trainerId: 111, secretId: 222, playerName: 'Ash', rivalName: 'Gary', playerSprite: 'leaf',
       onBike: true, onSurf: false, playerFacing: 'up', currentMap: 'Route1',
       playerTile: { x: 5, y: 6, charLayer: 'ground' }, gameFlags: { has_pokedex: true },
       mapVars: { Route1: { a: 1 } }, mapVariant: 'night', playtime: 99, money: 777,

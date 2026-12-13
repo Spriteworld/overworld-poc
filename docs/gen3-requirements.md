@@ -25,11 +25,11 @@ Last full audit: 2026-12-04, covering §1–13 and §15 re-verified against the 
 | Grid-based tile movement | ✅ | GridEngine, 32 × 32 tiles |
 | 4-directional movement | ✅ | |
 | Running (hold B) | ✅ | `InputManager` Action.RUN (X / C keys); gated by `has_running_shoes` game flag; "Always Run" option |
-| Bike riding | ✅ | Bicycle key item; `use-key-item` handler in `src/scenes/misc/OverworldUI.js` toggles BIKE state; `red_bike`/`leaf_bike` textures swap on mount |
+| Bike riding | ✅ | Bicycle key item; its `onUse` (@spriteworld/data `Bicycle.js`, run by `src/utilities/keyItemUse.js`) toggles BIKE state (not indoors, on `can_bike: false` maps or while surfing); the BIKE state keeps `onBike` and `player-bike-change` in step, so any way off the bike (warp, Surf, riding into water with autoSurf) clears them; water blocks the bike like walking; `red_bike`/`leaf_bike` textures swap on mount |
 | Ledge jumping | ✅ | `sw_jump` tile property |
 | Ice sliding | ✅ | `sw_slide` tile property |
-| Surfing on water | ✅ | Player `SURF` state (`src/objects/characters/Player.js`); mount by pressing A on water, using the HM03 key item (`use-key-item` in `OverworldUI.js`), or the `autoSurf` option; gated by `has_surf`; implicit surf encounter table; `SurfMount` + `WaterFx` wake. Waterfall / Dive / currents still missing — see §15 |
-| Fishing | ❌ | Old / Good / Super Rod are registered items (`worlds/kanto/items.js`) but `use-key-item` has no handler; `old-rod` / `good-rod` / `super-rod` slots on the `encounterTable` Tiled class are unused; proposal at `docs/todo/fishing.md` |
+| Surfing on water | ✅ | Player `SURF` state (`src/objects/characters/Player.js`); mount by pressing A on water, using the HM03 key item (its `onUse`, run by `src/utilities/keyItemUse.js`), or the `autoSurf` option; gated by `has_surf`; all three need water the mount can hop onto (`Player.canSurfOnto`: no rock, wall, building or character on it), and Surf can't be used while surfing; to land, press toward the shore (a direction held from the water bumps the shore and turns the surfer, as in FRLG); implicit surf encounter table; `SurfMount` + `WaterFx` wake. Waterfall / Dive / currents still missing — see §15 |
+| Fishing | ❌ | Old / Good / Super Rod are registered items (`worlds/kanto/items.js`) but have no `onUse` (using one gets Oak's "Now isn't the time to use that."); `old-rod` / `good-rod` / `super-rod` slots on the `encounterTable` Tiled class are unused; proposal at `docs/todo/fishing.md` |
 | Collision | ✅ | Tile-based via GridEngine |
 | Mobile controls | ✅ | On-screen D-pad + buttons via MobileControls.vue → InputManager |
 
@@ -53,7 +53,7 @@ Last full audit: 2026-12-04, covering §1–13 and §15 re-verified against the 
 | Legendary locations | ✅ | Scripted `cmd-start_battle` for Mewtwo (`cerulean_cave_bfloor1.json`), Articuno (`seafoam_islands_bfloor4.json`), Moltres (`victory_road_floor2.json`), Zapdos (`power_plant.json`) |
 | Day/night cycle (FR/LG has none, but RS does) | ⚠️ | `src/objects/TimeOverlayFx.js` tints outdoor maps from the real clock; `field.timeOfDay` passed to battle (`src/battle/toBattleConfig.js`) for Dusk Ball / time evolutions. Encounter tables don't vary by time |
 | Weather on routes | ✅ | Per-map `map-settings.weather_type` + `effect_zone` objects; see `docs/Weather.md`. Overworld weather is **not** handed to battle as `field.weather` (§19) |
-| Map variants | ✅ | `if_variant` scriptrunner command + `map-variant` property swap map scripts based on story state |
+| Map variants | ✅ | `if_variant` scriptrunner command + `map-variant` property swap map scripts based on story state; `warp_to_variant` switches the current map's variant in place (fade, same tile) |
 
 ---
 
@@ -95,7 +95,7 @@ Last full audit: 2026-12-04, covering §1–13 and §15 re-verified against the 
 | One-time vs repeating dialogue | ✅ | `once` on triggers, `script-repeatable` on NPCs; completion recorded as `script_done_<name>` |
 | Flag-gated dialogue | ✅ | `only_if` property + `checkOnlyIf` evaluate flag/variable/variant comparisons before running a script (`src/utilities/tiles.js`) |
 | Event flag checks in scripts | ✅ | `cmd-if_flag` / `cmd-if_var` / `cmd-if_variant` / `cmd-if_has_item` / `cmd-if_party_count` / `cmd-if_facing` / `cmd-if_npc_at` branch commands |
-| Town Map hand-off sequence | ❌ | Town Map item has no UI (§16) |
+| Town Map hand-off sequence | ✅ | Daisy in Oak's lab gives the TOWN MAP once `has_pokedex` is set (a `cmd-if_has_item` / `cmd-if_flag` / `cmd-give_item` script in `kanto_inside.json`). No Oak's-parcel errand chain yet |
 
 ---
 
@@ -172,14 +172,14 @@ Last full audit: 2026-12-04, covering §1–13 and §15 re-verified against the 
 | Pokéballs in bag | ✅ | `pokeballs` tab populated |
 | Key items | ✅ | Bicycle toggles BIKE; HM03 Surf mounts; any other key item runs the map's `trigger: "item"` script (Poké Flute wakes the Route 12/16 Snorlax) |
 | Registered key item (Select) | ✅ | BagScreen "Register" |
-| HM use from bag | ⚠️ | HM03 Surf via `use-key-item`; Cut / Strength work off flags only; no party-menu field-move entry point (§15.5, §16) |
+| HM use from bag | ⚠️ | HM03 Surf via its `onUse` (`use-key-item`); Cut / Strength work off flags only; no party-menu field-move entry point (§15.5, §16) |
 | Repel | ❌ | Repel items registered but no handler; no step counter (§15.1) |
 | Escape Rope out of battle | ❌ | `cmd-escape_rope` script command exists (honours `map-settings.can_escape`); not usable from the bag |
 | Evolution stones from bag | ❌ | `isPartyItem` excludes them; no bag→party stone flow |
 | Give / take held items | ❌ | Bag offers Use / Register only (`src/objects/menus/BagScreen.js`); no Give, no party-menu Item → Take (§16) |
 | Sell items | ❌ | See §7 |
 | TM / HM teach to Pokémon | ❌ | `isPartyItem` excludes TMs/HMs; no compatibility check / forget-move flow from the bag |
-| Itemfinder / Coin Case / Town Map / Fame Checker / Teachy TV | ❌ | Stubs or absent (§15.5, §16, §18) |
+| Itemfinder / Coin Case / Fame Checker / Teachy TV | ❌ | Stubs or absent (§15.5, §18). The Town Map works (§16) |
 
 ---
 
@@ -187,12 +187,13 @@ Last full audit: 2026-12-04, covering §1–13 and §15 re-verified against the 
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Seen / caught tracking | ✅ | `pokedex/SEE` and `pokedex/CATCH` mutations commit on encounter/capture |
+| Seen / caught tracking | ✅ | `pokedex/SEE` as each wild or trainer Pokémon is sent out in battle (`src/battle/seenDriver.js`); `pokedex/CATCH` on capture |
 | Pokédex screen in pause menu | ✅ | List view |
-| Species detail page | ✅ | `src/objects/menus/MonDetail.js` (used by `PokedexScreen.js`): STATS / INFO / EVOLUTIONS tabs |
-| Pokédex flavour text / area data | ❌ | No habitat list, area map or per-species description view |
+| Species detail page | ✅ | `src/objects/menus/PokedexScreen.js`: STATS / INFO / MOVES / AREA / EVOLUTIONS pages (Architecture.md "Pokédex screen") |
+| Pokédex area data | ✅ | AREA page: Town Map with the species' places marked, and each place with (L)/(S)/(F)/(R)/(H) |
+| Pokédex flavour text | ❌ | No per-species description view |
 | Size comparison / cry playback | ❌ | Depends on cries (§10) |
-| National Pokédex (386 entries) | ✅ | `src/objects/ui/PokedexList.js` scrolls all 386 once `national_dex` is set |
+| National Pokédex (386 entries) | ✅ | `PokedexScreen.js` lists all 386 once `national_dex` is set |
 | Habitat / search / sort modes (FRLG) | ❌ | FRLG dex has numerical / A–Z / type / weight / height orderings and habitat pages (`FR/pokedex_screen.c`) |
 
 ---
@@ -206,8 +207,8 @@ Last full audit: 2026-12-04, covering §1–13 and §15 re-verified against the 
 | Per-map BGM | ✅ | `map-settings.bgm` Tiled property auto-starts a track on map load |
 | Music transitions | ✅ | BGM fades/swaps on battle entry/exit |
 | SFX | ✅ | 13 sound effects in `worlds/_base/soundfx/` |
-| Level-up / item jingles | ✅ | `level_up`, menu/stat jingles wired |
-| Item-get / heal / badge / evolution-complete jingles | ❌ | Badge flag is set silently; no "obtained item" fanfare |
+| Level-up / item jingles | ✅ | `level_up`, menu/stat jingles wired; `item_get` fanfare with the item's box, `key_item_get` for a key item (`src/utilities/itemGet.js`) |
+| Heal / badge / evolution-complete jingles | ❌ | Badge flag is set silently (item-get and key-item fanfares are done, row above) |
 | Pokémon cries | ❌ | No per-species cry bank in the game or battle-pr |
 
 ---
@@ -288,7 +289,7 @@ A Tiled-driven scripting system covers most per-map event authoring without touc
 | Item commands | ✅ | `give_item`, `remove_item`, `if_has_item` |
 | Shop command | ✅ | `open_shop` (buy only) |
 | Pokémon commands | ✅ | `give_pokemon`, `give_starter`, `teach_move`, `heal_party`, `move_to_box`, `if_party_count` |
-| Movement commands | ✅ | `move_player`, `move_npc`, `walk_to_char`, `walk_warp_continue`, `warp_player`, `warp_npc`, `teleport_to_pokecenter`, `escape_rope` |
+| Movement commands | ✅ | `move_player`, `move_npc`, `walk_to_char`, `walk_warp_continue`, `warp_player`, `warp_to_variant`, `warp_npc`, `teleport_to_pokecenter`, `escape_rope` |
 | NPC commands | ✅ | `spawn_npc`, `remove_npc`, `spawn_pkmn`, `flock`, `look`, `face_char`, `movement_behavior`, `show_exclamation`, `knockback` |
 | Camera commands | ✅ | `camera_pan`, `camera_follow_player`, `camera_follow_npc`, `fade_in`, `fade_out` |
 | Audio commands | ✅ | `bgm_start`, `bgm_stop`, `play_sound`, `stop_sound` |
@@ -298,7 +299,7 @@ A Tiled-driven scripting system covers most per-map event authoring without touc
 | Trigger types | ✅ | `interact`, `enter`, `map_enter`, `item` |
 | `only_if` gating | ✅ | |
 | Once vs repeatable | ✅ | |
-| Cross-map script continuation | ✅ | Pending commands persist through `warp_player` into the next scene |
+| Cross-map script continuation | ✅ | Pending commands persist through `warp_player` / `warp_to_variant` into the next scene |
 | Commands still needed for Gen 3 parity | ❌ | `choice` (named menu), `trade` (NPC trade), `choose_party_mon` (tutor / Name Rater / Day Care), `give_coins` / `if_coins`, `give_egg`, `nickname`, `play_fanfare`, `set_heal_location` |
 
 ---
@@ -380,7 +381,7 @@ Primary reference is FireRed's `ProcessPlayerFieldInput` in `../decomps/pokefire
 | Cut | ✅ | `cutTree` objects, `has_cut` |
 | Strength | ✅ | Boulders, `has_strength` |
 | Surf | ✅ | See §1 |
-| Fly | ❌ | HM02 registered, no handler; needs Town Map UI + visited-town flags; proposal at `docs/todo/fly.md` |
+| Fly | ❌ | HM02 registered, no handler; needs a destination-picking mode on the Town Map scene (`src/scenes/misc/TownMap.js`) + visited-town flags; proposal at `docs/todo/fly.md` |
 | Rock Smash | ❌ | See §15.3 |
 | Waterfall | ❌ | See §15.3 |
 | Teleport / Dig | ❌ | `teleport_to_pokecenter` / `escape_rope` script commands exist; no field-move hook |
@@ -436,8 +437,8 @@ Decomp references are `../decomps/pokefirered/src/` (`FR/`) unless noted.
 | Party menu actions | ⚠️ | `src/objects/menus/TeamScreen.js` (battle-pr's shared `PartyScreen`) offers SWITCH / SUMMARY / CANCEL only. Missing ITEM (give / take / mail), field-move entries (Cut / Fly / Surf / Strength / Flash / Rock Smash / Waterfall / Dig / Teleport / Soft-Boiled / Milk Drink / Sweet Scent) (`FR/party_menu.c`) |
 | Summary screen | ⚠️ | battle-pr's shared `SummaryScreen` (opened from SUMMARY in `TeamScreen.js`; data from `src/objects/menus/monViewAdapter.js`), tabs MOVES / STATS / INFO. STATS has EXP. POINTS, to-next and an exp bar; INFO shows species, type, nature, ability, held item, Pokérus, ID No. and ball. Missing OT name, Trainer Memo (met location / level / nature line), ribbons (`FR/pokemon_summary_screen.c`) |
 | Trainer Card | ⚠️ | `src/objects/menus/UserScreen.js`: name, ID No., playtime, location. Missing money, Pokédex count, badges, card stars/colour, back side (Hall of Fame debut, link record, trades) (`FR/trainer_card.c`) |
-| Options menu | ⚠️ | `src/objects/menus/OptionScreen.js`: Text Speed, BGM/SFX volume, Window Theme (≈ Frame) + extras. Missing **Battle Scene** on/off, **Battle Style** Shift/Set, Sound Mono/Stereo, Button Mode (`FR/option_menu.c`) |
-| Town Map / region map | ❌ | `TownMap` item stub only (`../data/src/items/TownMap.js`). Blocks Fly, Pokédex area view, Town Map hand-off (`FR/region_map.c`) |
+| Options menu | ⚠️ | `src/objects/menus/OptionScreen.js`: Text Speed, BGM/SFX volume, Window Theme (≈ Frame), Battle Style Shift/Set + extras (Nicknames Ask/Off/Always, …). Missing **Battle Scene** on/off, Sound Mono/Stereo, Button Mode (`FR/option_menu.c`) |
+| Town Map / region map | ⚠️ | Using the TOWN MAP key item opens `src/scenes/misc/TownMap.js`: the world's generated region map (`worlds/_mapbuild/townmap.py`) with a blinking marker where the player is (outdoors: their zone square; in a cave: its landmark; in a building: the last outdoor spot) and a cursor that names each square. Only Kanto registers one. Missing: the wall map (`MB_REGION_MAP`), zoom, Fly, the Pokédex area view (`FR/region_map.c`) |
 | Naming screen | ❌ | Keyboard UI for player / rival / nickname / box names (`FR/naming_screen.c`); see §5 |
 | PC box UI | ⚠️ | Text-menu withdraw / deposit only (`PcMenu.js`); no box grid. See §7 (`FR/pokemon_storage_system*.c`) |
 | Item PC (deposit / withdraw items) | ✅ | `PcMenu.js` + `bag.pcItems`; no MAILBOX (`FR/player_pc.c`) |
@@ -458,7 +459,7 @@ Decomp references are `../decomps/pokefirered/src/` (`FR/`) unless noted.
 | Trainer ID / Secret ID | ✅ | `src/store/modules/game.js`, `src/utilities/tid.js`; gifts carry the gifter's OT |
 | OT name, met location / level, Poké Ball caught in | ⚠️ | Caught Pokémon keep `ball` and `metLevel` (`caughtMon` in `src/battle/applyBattleResult.js`) and the OT's TID / SID. No OT name or met location; needed for the summary Trainer Memo and the met-location friendship bonus (StoredMon.md "Known gaps") |
 | Unown forms / Spinda spots | ❌ | No form-from-personality code in data (`FR/pokemon.c` `GetUnownLetter`) |
-| Nicknames | ⚠️ | `nickname` field shown; settable only by script. No "Give a nickname?" prompt on catch / gift |
+| Nicknames | ⚠️ | "Do you want to give a nickname?" YES/NO on catch / gift (`src/utilities/nicknamePrompt.js`); the Nicknames option turns it off or (nuzlocke) forces a name every time. Name typed in the browser prompt until there is a naming screen |
 | Name Rater | ❌ | Route 15 house NPC is dialogue only |
 | Friendship — level-up / vitamins | ✅ | `D/src/mechanics/exp.js` `levelUpFriendship` (Soothe Bell, Luxury Ball); synced back via `party.js` |
 | Friendship — other sources | ❌ | Walking (128 steps), fainting, field poison, healing items, massage/haircut NPCs, gym/E4 battles (`FR/pokemon.c` `AdjustFriendship`) |
@@ -524,7 +525,7 @@ battle-pr itself is broad. Per its coverage tests, every Gen 1–3 move has an e
 |---------|--------|-------|
 | Per-move animations | ⚠️ | Hit flash/shake, faint, send-out only; see `docs/ideas/battle-animations.md` |
 | Battle Scene on/off option | ❌ | Engine has a `speed` multiplier only; game Options lacks the toggle |
-| Battle Style Shift / Set | ❌ | No "Will you change POKéMON?" prompt after a KO |
+| Battle Style Shift / Set | ✅ | Battle Style option (default Shift) → `options.battleStyle` on trainer battles; the engine's `ShiftOfferPhase` asks "Will {player} change POKéMON?" before a trainer's next Pokémon (single battles) |
 | Pokémon cries | ❌ | No cry assets in game or engine |
 | Trainer-class intro music / transitions | ⚠️ | Generic trainer / wild themes; no gym-leader / rival / legendary-specific themes or swirls |
 
@@ -577,9 +578,9 @@ _Goal: full Kanto traversal with gym progression._
 1. **Step counter** → Repel, field poison, friendship, VS Seeker, Safari steps (§15.1)
 2. **Fishing** (§1)
 3. **Town Map UI → Fly** (§16, §15.5)
-4. **Summary / Trainer Card / Options / save-prompt parity** — OT, held item, met data, Battle Scene, Battle Style (§16, §17)
+4. **Summary / Trainer Card / Options / save-prompt parity** — OT, held item, met data, Battle Scene (§16, §17)
 5. **White-out sequence** + healing animation (§11, §7)
-6. **Pokédex area / flavour text** (§9)
+6. **Pokédex flavour text** (§9)
 7. **Door / stair / warp-pad transitions** (§15.2)
 8. **Overworld weather → battle**, trainer items, doubles (§19.3)
 9. **Following Pokémon dialogue** (§12)
@@ -617,14 +618,14 @@ _Goal: full Kanto traversal with gym progression._
 | Poké Marts | ✅ Buy flow | Sell |
 | PC boxes | ⚠️ Withdraw / deposit menu, box saved; item PC done | Box grid UI, move / release, MAILBOX, PCs in Pokémon Centers |
 | Items (overworld) | ✅ Pickup, bag, key items, Rare Candy / vitamins / PP Up | Repel, rods, Fly, give/take held items, TM teach, stones, sell |
-| Menus | ⚠️ Start menu, party, summary, trainer card, options exist | Party Item/field moves, summary OT name/memo, card badges, Battle Scene/Style options, save prompt, Town Map |
+| Menus | ⚠️ Start menu, party, summary, trainer card, options exist | Party Item/field moves, summary OT name/memo, card badges, Battle Scene option, save prompt, Town Map |
 | Pokémon systems | ✅ Personality, nature, shiny, TID/SID, friendship (level-up), evolution rules | OT name / met location, Day Care/eggs, trades, tutors/relearner, Unown forms, Shedinja, stone/trade evolutions |
-| Pokédex | ✅ Seen/caught, National 386, mon detail | Flavour text, area map, habitats |
+| Pokédex | ✅ Seen/caught, National 386, mon detail, learnset, area map | Flavour text, habitats |
 | Audio | ✅ Manager + per-map BGM + SFX | Most region tracks, fanfares, cries |
 | Visual polish | ✅ Title, intro, grass rustle, battle flash, exclamation, follower | White-out text, reaction sprites, shadows, door animation |
 | Scriptable events | ✅ 16 command modules | `choice`, `trade`, `choose_party_mon`, coins, eggs, nickname, fanfare |
 | Save / Load | ✅ Full | Save confirmation prompt |
-| Battle engine | ✅ All Gen 3 moves / abilities / held items / mechanics (battle-pr) | Safari, ghost, multi-enemy, Frontier rules, cries, move animations, Shift/Set, FRLG AI scripts |
+| Battle engine | ✅ All Gen 3 moves / abilities / held items / mechanics (battle-pr) | Safari, ghost, multi-enemy, Frontier rules, cries, move animations, FRLG AI scripts |
 | Battle wiring | ⚠️ Singles, trainer class, badges, time of day | Doubles, weather, trainer items, Exp Share switch, Shedinja, Dive/fishing flags |
 | Social / post-game | ❌ | Trades, Game Corner, Hall of Fame, roamers, Mystery Gift, Battle Tower |
 | Game modes | ✅ Vanilla / Nuzlocke / random encounters / random learnsets / entrance randomizer / max IVs / infinite TMs | Difficulty, trainer/item/gift randomizer, seed entry, Archipelago |

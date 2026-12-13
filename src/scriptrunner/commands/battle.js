@@ -85,8 +85,9 @@ export default {
   /**
    * Start a battle from a script (docs/BattleWiring.md). `player_override` plays it with a stand-in party and
    * bag, and nothing is written back to the save. `tutorial` plays it by itself from `scripted_actions`
-   * (the Old Man: his Rattata, one Poké Ball; `force_catch` makes the ball catch). The outcome is left in the
-   * map var `battle_result` ('won' | 'lost' | 'run' | 'caught').
+   * (the Old Man: his Rattata, one Poké Ball; `force_catch` makes the ball catch). `can_lose` is a battle the
+   * story carries on from (pokefirered's first rival battle): a loss heals the party and the script goes on, with
+   * no white-out. The outcome is left in the map var `battle_result` ('won' | 'lost' | 'run' | 'caught').
    */
   start_battle(runner, cmd) {
     const type      = (cmd.type ?? 'wild').toLowerCase();
@@ -125,6 +126,8 @@ export default {
             defeat:       cmd.post_defeat_text,
             victory:      cmd.won_fight_text,
           },
+          // Items the trainer's AI may use, e.g. the Champion's 4 Full Restores (toBattleConfig.js trainerItems).
+          items: Array.isArray(cmd.items) ? unwrapList(cmd.items) : [],
         }
       : { party: team, ...(cmd['use-ai'] ? { ai: aiType } : {}) };
 
@@ -139,6 +142,7 @@ export default {
 
     const tutorial    = cmd.tutorial === true;
     const forceCatch  = cmd.force_catch === true;
+    const canLose     = cmd.can_lose === true;
     let actions = Array.isArray(cmd.scripted_actions) ? unwrapList(cmd.scripted_actions) : [];
 
     if (tutorial && forceCatch && player) {
@@ -155,15 +159,24 @@ export default {
       player,
       tutorial,
       alwaysCatch: forceCatch,
+      canLose,
       script: actions.map(scriptAction),
     });
 
     // Record how the battle ended ('won' | 'run' | 'lost' | 'caught') in the
     // map var `battle_result`, so scripts can branch with if_var — e.g. a
     // static Pokémon only disappears when the player didn't black out.
-    runner._scene.game.events.once('battle-complete', (result) => {
+    // The script goes on once the battle scene is gone and the map is back
+    // (OverworldUI `post-battle-overworld-ready`), so its next text box isn't
+    // drawn over the battle's last screen. After a white-out the player is on
+    // another map, so the rest of the script is dropped.
+    const events = runner._scene.game.events;
+    events.once('battle-complete', (result) => {
       if (runner._scene.mapVars) runner._scene.mapVars.battle_result = legacyOutcome(result);
-      runner._step();
+      events.once('post-battle-overworld-ready', ({ whiteOut = false } = {}) => {
+        if (whiteOut) runner._abort();
+        else runner._step();
+      });
     });
     runner._scene.game.events.emit('battle-start', battle);
   },

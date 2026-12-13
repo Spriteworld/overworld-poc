@@ -1,4 +1,5 @@
 import store from '../../store/index.js';
+import { defaultHealLocation } from '../../data/gameDef.js';
 import { safeSetPosition } from '../../utilities/safeSetPosition.js';
 
 /** Look up a character by its exact id (Tiled object name, spawn name or 'player'); no prefix guessing. */
@@ -234,6 +235,41 @@ export default {
     // no _step() — scene is changing
   },
 
+  /**
+   * Fade out, restart the current map with another variant, and fade back in with the player on the
+   * same tile, layer and facing. `variant: ""` goes back to the map's base (no variant). Commands after
+   * this one carry on in the restarted scene (`_startScene` hands the queue over).
+   */
+  warp_to_variant(runner, cmd) {
+    const scene  = runner._scene;
+    const mapKey = scene.config?.mapName ?? scene.sys?.settings?.key;
+    if (!mapKey) {
+      console.warn('[ScriptRunner] warp_to_variant: current map is unknown — skipping');
+      runner._step();
+      return;
+    }
+
+    const player = scene.characters?.get('player');
+    player?.disableMovement?.();
+    scene.game.events.emit('script-runner-end');
+    scene.cameras.main.fadeOut(500, 0, 0, 0);
+    scene.cameras.main.once('camerafadeoutcomplete', () => {
+      // Read the spot once the screen is black: by then a player who was mid-step has landed.
+      // Without a player on the grid, fall back to the last tile the store recorded.
+      const ge = scene.gridEngine;
+      const playerLocation = ge?.hasCharacter?.('player')
+        ? { ...ge.getPosition('player'), charLayer: ge.getCharLayer('player') ?? 'ground' }
+        : (store.state.game.playerTile
+          ? { x: store.state.game.playerTile.x, y: store.state.game.playerTile.y, charLayer: store.state.game.playerTile.charLayer ?? 'ground' }
+          : {});
+      store.commit('game/SET_PLAYER_FACING', player?.getFacingDirection() ?? 'down');
+      const params = { playerLocation };
+      if (cmd.variant) params.variant = cmd.variant;
+      runner._startScene(mapKey, params);
+    });
+    // no _step() — scene is restarting
+  },
+
   walk_warp_continue(runner, cmd) {
     const targetId = cmd.target ?? 'player';
     const char     = resolveChar(runner._scene, targetId);
@@ -297,8 +333,7 @@ export default {
   },
 
   teleport_to_pokecenter(runner) {
-    const healLoc = store.state.game.healLocation
-      ?? { map: 'KantoWorld', x: 74, y: 287, charLayer: 'ground' };
+    const healLoc = store.state.game.healLocation ?? defaultHealLocation();
     const player = runner._scene.characters?.get('player');
     store.commit('game/SET_PLAYER_FACING', 'down');
     player?.disableMovement?.();
@@ -322,7 +357,7 @@ export default {
     }
     const outdoor = store.state.game.lastOutdoorLocation
       ?? store.state.game.healLocation
-      ?? { map: 'KantoWorld', x: 74, y: 287, charLayer: 'ground' };
+      ?? defaultHealLocation();
     const player = runner._scene.characters?.get('player');
     store.commit('game/SET_PLAYER_FACING', 'down');
     player?.disableMovement?.();

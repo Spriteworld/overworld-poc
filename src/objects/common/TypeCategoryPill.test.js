@@ -47,7 +47,7 @@ function makeMenu({ textures = [] } = {}) {
   return { scene, made, reg: jest.fn(o => { registered.push(o); return o; }), registered };
 }
 
-const ALL_TEXTURES = { textures: ['type-fire', 'category-special'] };
+const ALL_TEXTURES = { textures: ['menu-type-fire', 'menu-category-special'] };
 const X = 100;
 const Y = 50;
 const W = TYPE_CAT_PILL_W;
@@ -106,7 +106,7 @@ describe('drawTypeCategoryPill icons', () => {
     const [typeIcon] = icons;
 
     expect(typeIcon).toMatchObject({
-      key: 'type-fire',
+      key: 'menu-type-fire',
       x: X + Math.round(W * 0.27 - TYPE_ICON_W / 2),
       y: Y + Math.round(H * 0.42 - TYPE_ICON_H / 2),
     });
@@ -118,7 +118,7 @@ describe('drawTypeCategoryPill icons', () => {
     const catIcon = icons[1];
 
     expect(catIcon).toMatchObject({
-      key: 'category-special',
+      key: 'menu-category-special',
       x: X + Math.round(W * 0.73 - CATEGORY_ICON_W / 2),
       y: Y + Math.round(H * 0.58 - CATEGORY_ICON_H / 2),
     });
@@ -127,13 +127,13 @@ describe('drawTypeCategoryPill icons', () => {
 
   test('icon keys are case-insensitive', () => {
     const { icons } = drawPill('FIRE', 'SPECIAL');
-    expect(icons.map(i => i.key)).toEqual(['type-fire', 'category-special']);
+    expect(icons.map(i => i.key)).toEqual(['menu-type-fire', 'menu-category-special']);
   });
 
   test('no type / category, or a missing texture, leaves that side empty', () => {
     expect(drawPill(null, null).icons).toEqual([]);
-    expect(drawPill('fire', null).icons.map(i => i.key)).toEqual(['type-fire']);
-    expect(drawPill('water', 'special').icons.map(i => i.key)).toEqual(['category-special']);
+    expect(drawPill('fire', null).icons.map(i => i.key)).toEqual(['menu-type-fire']);
+    expect(drawPill('water', 'special').icons.map(i => i.key)).toEqual(['menu-category-special']);
   });
 
   test('destroying an icon or the light overlay also destroys its mask graphics', () => {

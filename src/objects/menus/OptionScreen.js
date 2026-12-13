@@ -1,18 +1,17 @@
 import store from '../../store/index.js';
 import { stopSfx, resumeBgm } from '@Utilities/AudioManager.js';
-import { addText } from '@spriteworld/battle';
-import {
-  SX, SY, SW, SH,
-  TEXT_STYLE_BOLD, TEXT_STYLE_HINT,
-} from './layout.js';
-import { kitMenu, KIT_SCALE, KIT_TEXT_SIZE } from './kit.js';
+import { PARTY_METRICS } from '@spriteworld/battle';
+import { KitPanel, PANEL, MESSAGE_H, gen3Caps } from './kitPanel.js';
 import { windowThemeChoices, windowThemeKey, windowThemeLabel } from '@Utilities/windowTheme.js';
 import { playerSprites } from '../../data/gameDef.js';
 import { FOV_MIN, FOV_MAX, FOV_DEFAULT } from '@Utilities/fovZoom.js';
 import { UI_SCALES } from '@Utilities/uiScale.js';
+import { NICKNAME_MODES, BATTLE_STYLES } from '../../store/modules/game.js';
 
 const TEXT_SPEEDS = ['normal', 'fast', 'instant'];
 const TEXT_SPEED_LABELS = { normal: 'Normal', fast: 'Fast', instant: 'Instant' };
+export const NICKNAME_LABELS = { ask: 'Ask', off: 'Off', always: 'Always' };
+export const BATTLE_STYLE_LABELS = { shift: 'Shift', set: 'Set' };
 
 /** FOV step label: 'GBA' at the narrow end, 'Max' at the widest. */
 export function formatFov(v) {
@@ -21,44 +20,55 @@ export function formatFov(v) {
   return String(v);
 }
 
+/** The value `delta` steps from `current` in `list`, wrapping (an unknown current counts as the first). */
+function cycleValue(list, current, delta) {
+  const idx = Math.max(0, list.indexOf(current));
+  return list[(idx + delta + list.length) % list.length];
+}
 
 const GROUPS = [
   {
     label: 'Game',
     options: [
-      { key: 'character',       label: 'Character'        },
-      { key: 'textSpeed',       label: 'Text Speed'       },
-      { key: 'followerPokemon', label: 'Follower Pokémon'  },
-      { key: 'alwaysRun',       label: 'Always Run',       requires: 'has_running_shoes' },
-      { key: 'autoSurf',        label: 'Auto Surf',        requires: 'has_surf' },
+      { key: 'character',       label: 'Character',        help: 'How you look, out walking and in battle.' },
+      { key: 'textSpeed',       label: 'Text Speed',       help: 'How fast the text in message boxes appears.' },
+      { key: 'followerPokemon', label: 'Follower Pokémon', help: 'Your lead POKéMON follows you around.' },
+      { key: 'nicknameMode',    label: 'Nicknames',        help: 'Whether to ask for a nickname when you get a POKéMON.' },
+      { key: 'battleStyle',     label: 'Battle Style',     help: 'SHIFT offers a switch when a foe faints. SET does not.' },
+      { key: 'alwaysRun',       label: 'Always Run',       help: 'Run without holding the B Button.', requires: 'has_running_shoes' },
+      { key: 'autoSurf',        label: 'Auto Surf',        help: 'Walk onto water to SURF, without being asked.', requires: 'has_surf' },
     ],
   },
   {
     label: 'Graphics & Sound',
     options: [
-      { key: 'bgmVolume',    label: 'BGM Vol'  },
-      { key: 'sfxVolume',    label: 'SFX Vol'  },
-      { key: 'uiScale',     label: 'UI Scale' },
-      { key: 'windowTheme', label: 'Window Theme' },
-      { key: 'fov',         label: 'FOV'      },
+      { key: 'bgmVolume',   label: 'BGM Vol',      help: 'How loud the music is.' },
+      { key: 'sfxVolume',   label: 'SFX Vol',      help: 'How loud the sound effects are.' },
+      { key: 'uiScale',     label: 'UI Scale',     help: 'How big the menus and message boxes are.' },
+      { key: 'windowTheme', label: 'Window Theme', help: 'The look of every window and message box.' },
+      { key: 'fov',         label: 'FOV',          help: 'How much of the map you see around you.' },
     ],
   },
 ];
 
-const ROW_H   = 26;
-const LIST_X  = SX + 12;
-const LIST_Y  = SY + 34;
-const LIST_W  = SW - 24;
-const LIST_PAD = 12; // authored px between the list window's edge and its rows
+/** A row's height (logical px). */
+const ROW = 16;
+/** Logical px of the value column at a row's right: ◄ value ► across it. */
+const VALUE_W = 132;
+/** The volumes' bar (logical px). */
+const BAR_W = 80;
 
 export default class OptionScreen {
   constructor(menu) {
     this.menu    = menu;
     this._cursor = 0;
+    /** The first list row shown. */
+    this._top    = 0;
   }
 
   show() {
     this._cursor = 0;
+    this._top = 0;
     this.build();
   }
 
@@ -82,52 +92,57 @@ export default class OptionScreen {
     const items = [];
     const optionRow = [];
     for (const group of GROUPS) {
-      items.push({ label: group.label, disabled: true });
+      items.push({ label: gen3Caps(group.label), header: true });
       for (const o of group.options) {
         if (o.requires && !flags[o.requires]) continue;
         optionRow.push(items.length);
-        items.push({ label: o.label, value: o.key, detail: '◀ ' + this._getValue(o.key) + ' ▶' });
+        items.push({ label: o.label, value: o.key, help: o.help, detail: this._getValue(o.key) });
       }
     }
     return { items, optionRow };
   }
 
+  /**
+   * The options in one list across the panel, a group's dim header over its rows: the option's label on the left,
+   * its value at the right (the volumes as a bar), ◄ ► round the cursor row's value. The message box says what the
+   * cursor option does.
+   */
   build() {
-    const { scene, reg } = this.menu;
-
-    reg(scene.add.text(SX + 16, SY + 4, 'OPTIONS', TEXT_STYLE_BOLD));
-
+    const kit = new KitPanel(this.menu);
+    const { pad } = PARTY_METRICS;
     const { items, optionRow } = this._rows();
-    this._cursor = Math.min(this._cursor, optionRow.length - 1);
-    const list = reg(kitMenu(scene, LIST_X, LIST_Y, LIST_W, items.length * ROW_H + LIST_PAD * 2, {
-      theme: this.menu.theme,
-      items,
-      index: optionRow[this._cursor],
-      rowHeight: ROW_H,
-    }));
+    this._cursor = Math.max(0, Math.min(this._cursor, optionRow.length - 1));
+    const list = {
+      x: PANEL.x, y: PANEL.y,
+      width: PANEL.width, height: PANEL.height - MESSAGE_H - pad,
+    };
+    this._top = kit.list(list, items, {
+      cursor: optionRow[this._cursor], top: this._top, rowHeight: ROW,
+      draw: (item, row) => this._row(kit, item, row),
+    });
+    const message = { x: PANEL.x, y: PANEL.y + PANEL.height - MESSAGE_H, width: PANEL.width, height: MESSAGE_H };
+    kit.message(message, items[optionRow[this._cursor]]?.help ?? '');
+  }
 
-    // Character row: the player's head after the label.
-    const charIdx = items.findIndex(it => it.value === 'character');
-    const spriteKey = store.state.game.playerSprite;
-    if (charIdx >= 0 && scene.textures.exists(spriteKey)) {
-      const theme = this.menu.theme;
-      const probe = addText(scene, 0, 0, items[charIdx].label, theme, 'window', { size: KIT_TEXT_SIZE, add: false });
-      const labelW = probe.displayWidth * KIT_SCALE;
-      probe.destroy();
-      const inner = list.getAt(0).inner; // the list's Window
-      const head = scene.add.sprite(
-        LIST_X + (inner.x + 8) * KIT_SCALE + labelW + 6,
-        LIST_Y + inner.y * KIT_SCALE + charIdx * ROW_H - 4,
-        spriteKey, 0,
-      );
-      head.setCrop(0, 0, 32, 32);
-      head.setScale(0.5);
-      head.setOrigin(0, 0);
-      reg(head);
+  /** One option's row (KitPanel.list's `draw`). */
+  _row(kit, item, row) {
+    const label = kit.textOn(row.x, row.cy, gen3Caps(item.label), row.style, { size: 12 });
+    const mid = row.right - VALUE_W / 2;
+    if (item.value === 'bgmVolume' || item.value === 'sfxVolume') {
+      kit.bar(Math.round(mid - BAR_W / 2), row.cy, BAR_W, (store.state.game[item.value] ?? 0) / 20);
+    } else {
+      kit.textOn(mid, row.cy, gen3Caps(item.detail), row.style, { size: 12, originX: 0.5 });
     }
-
-    reg(scene.add.text(SX + SW - 16, SY + SH - 32,
-      '▲▼ select   ◀▶ change   X  back', TEXT_STYLE_HINT)).setOrigin(1, 0);
+    if (row.on) {
+      kit.textOn(row.right - VALUE_W, row.cy, '◄', row.style, { size: 10, own: true });
+      kit.textOn(row.right, row.cy, '►', row.style, { size: 10, own: true, originX: 1 });
+    }
+    // The player's head after the Character label (the overworld sheet's first frame).
+    const sheet = store.state.game.playerSprite;
+    if (item.value === 'character' && kit.scene.textures.exists(sheet)) {
+      kit.art({ key: sheet, path: '' }, Math.round(row.x + label.displayWidth + 12), row.cy - 2, 16,
+        { frame: { width: 32, height: 32 } });
+    }
   }
 
   _getValue(key) {
@@ -156,6 +171,12 @@ export default class OptionScreen {
     }
     if (key === 'followerPokemon') {
       return store.state.game.gameFlags.follower_pokemon ? 'On' : 'Off';
+    }
+    if (key === 'nicknameMode') {
+      return NICKNAME_LABELS[store.state.game.nicknameMode] ?? NICKNAME_LABELS.ask;
+    }
+    if (key === 'battleStyle') {
+      return BATTLE_STYLE_LABELS[store.state.game.battleStyle] ?? BATTLE_STYLE_LABELS.shift;
     }
     if (key === 'alwaysRun') {
       return store.state.game.alwaysRun ? 'On' : 'Off';
@@ -222,6 +243,10 @@ export default class OptionScreen {
       const next = !store.state.game.gameFlags.follower_pokemon;
       store.commit('game/PATCH_FLAGS', { follower_pokemon: next });
       this.menu.scene.game.events.emit('follower-pokemon-change', next);
+    } else if (key === 'nicknameMode') {
+      store.commit('game/SET_NICKNAME_MODE', cycleValue(NICKNAME_MODES, store.state.game.nicknameMode, delta));
+    } else if (key === 'battleStyle') {
+      store.commit('game/SET_BATTLE_STYLE', cycleValue(BATTLE_STYLES, store.state.game.battleStyle, delta));
     } else if (key === 'alwaysRun') {
       store.commit('game/SET_ALWAYS_RUN', !store.state.game.alwaysRun);
     } else if (key === 'autoSurf') {

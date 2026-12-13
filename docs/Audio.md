@@ -32,6 +32,10 @@ When a new track starts while another is playing, the two **cross-fade** over `B
   - `{ fade: 0 }` (`playBgm` / `lazyLoadBgm`, or `"fade": 0` in a script) cuts straight over.
 - **Stopping:** `stopBgm`, `stopByKey`, `stopAll` and scene shutdown also stop a track that is fading out. `stopSfx` leaves it alone.
 
+## Jingles (item-get fanfare)
+
+Getting an item plays the `item_get` SE (`worlds/_base/soundfx/item_get.wav`), PokéRogue's item fanfare (`assets/audio/se/item_fanfare.wav`), while the item's box shows for `ITEM_GET_MS` (2.1 s, the fanfare's audible length) (`src/utilities/itemGet.js`). A key item plays `key_item_get` instead (`worlds/_base/soundfx/key_item_get.mp3`, PokéRogue's BW minor fanfare, `assets/audio/bgm/bw/minor_fanfare.mp3`), and its box shows for `KEY_ITEM_GET_MS` (1.7 s; heard for about 1.57 s of its 1.91). `fanfareFor(id)` picks the SE and length. Getting the Pokédex (`set_flag has_pokedex`, `FLAG_GETS`) plays the key-item fanfare too. `duckBgm(scene, ms)` fades the music out under it (120 ms) and back in (600 ms) once `ms` have passed. It is timed on `step` like the fades. A track started meanwhile plays as usual.
+
 Tests: `src/utilities/AudioManager.test.js` (unit). In `e2e/movement.spec.js`, *zone music* gives Route 1 a track and walks over the Pallet Town boundary and back. Its per-frame log reads `sound.currentConfig.volume`, because Phaser's `sound.volume` getter returns the Web Audio gain, which lags behind on the audio thread.
 
 Weather changes between zones cross-fade the same way; see [Weather.md](Weather.md#changing-weather-fades).

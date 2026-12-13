@@ -11,6 +11,7 @@ export const BGM_FADE_MS = 1000;
 
 const _retiring = new Set(); // BGM tracks fading out after a change; killed when they reach 0
 const _fades    = new Map(); // sound → { from, to, elapsed, duration, onComplete }
+let _duck = null;            // { left, back } while a jingle has the BGM faded out (duckBgm)
 
 /** Set a BGM sound's volume: the BGM volume setting (0–20) × its own fade (0–1). */
 function _applyVolume(sound, setting = store.state.game.bgmVolume) {
@@ -32,6 +33,12 @@ function _stepFades(_time, delta) {
       _fades.delete(sound);
       f.onComplete?.();
     }
+  }
+  // After the fades, so the music comes back from the next step on.
+  if (_duck && (_duck.left -= delta) <= 0) {
+    const { back } = _duck;
+    _duck = null;
+    if (_bgm) _fade(_bgm, 1, back);
   }
 }
 
@@ -180,6 +187,20 @@ export function playBgm(scene, key, loop = true, { fade = BGM_FADE_MS } = {}) {
   scene.events.once('shutdown', onShutdown);
   sound._swOffShutdown = () => scene.events.off('shutdown', onShutdown);
   return _bgm;
+}
+
+/**
+ * Fade the BGM out under a jingle (the item-get fanfare, src/utilities/itemGet.js) and back in once `ms` have
+ * passed. Counted on the game's STEP like the fades; a new track started meanwhile plays as usual. Asking again
+ * while ducked starts the wait over.
+ * @param {Phaser.Scene} scene
+ * @param {number} ms - how long the music stays down
+ * @param {{out?: number, back?: number}} [opts] - fade-out and fade-back lengths (ms)
+ */
+export function duckBgm(scene, ms, { out = 120, back = 600 } = {}) {
+  _ensureListener(scene.game);
+  _duck = { left: ms, back };
+  if (_bgm) _fade(_bgm, 0, out);
 }
 
 export function playSfx(scene, key, loop = false) {

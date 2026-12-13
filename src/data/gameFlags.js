@@ -63,5 +63,5 @@ export default {
   // visited_cinnabar: false,
 
   // debug
-  debug_fill_pokedex: !false,
+  debug_fill_pokedex: false,
 };

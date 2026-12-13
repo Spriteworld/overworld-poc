@@ -7,7 +7,7 @@
  *
  *   import { gameState } from '@Data/gameState.js'
  *   gameState.party      → store.state.party.list   (same array reference)
- *   gameState.pokedex    → store.state.pokedex.entries
+ *   gameState.pokedex    → store.getters['pokedex/entries'] (all caught while debug_fill_pokedex is on)
  *   gameState.currentMap → store.state.game.currentMap  (writable)
  *   etc.
  */
@@ -41,7 +41,7 @@ export const gameState = Object.defineProperties({}, {
     enumerable: true 
   },
   pokedex: { 
-    get: () => store.state.pokedex.entries,  
+    get: () => store.getters['pokedex/entries'],
     enumerable: true 
   },
 });

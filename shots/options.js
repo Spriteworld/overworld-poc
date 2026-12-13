@@ -1,6 +1,6 @@
 // ─── UI screenshot options (npm run shots:ui; docs/Screenshots.md) ─────────
 // Read from the environment so one run can be cut down:
-//   SHOTS_THEMES=light,dark        window themes (default: every theme battle-pr registers, listed below)
+//   SHOTS_THEMES=light,dark        window themes (default: every theme battle registers, listed below)
 //   SHOTS_SCALES=0.8,1,1.5 | all   UI scales (Options → UI Scale; `all` = every step the option offers)
 //   SHOTS_VIEWPORTS=1920x1080,1280x720 browser window sizes (default 1920x1080)
 //   SHOTS_SCREENS=bag,battle       only screens whose name contains one of these

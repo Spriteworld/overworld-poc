@@ -1,5 +1,6 @@
 import store from '../../store/index.js';
 import { resolveItemId, getItemLabel } from '../../data/itemDefs.js';
+import { itemGet } from '../../utilities/itemGet.js';
 
 function resolveItemField(field) {
   if (typeof field === 'string') return field;
@@ -10,14 +11,16 @@ function resolveItemField(field) {
 export default {
   give_item(runner, cmd) {
     const raw = resolveItemField(cmd.item);
-    store.commit('bag/PICKUP', { name: raw, qty: cmd.qty ?? 1 });
-    runner._step();
+    const qty = cmd.qty ?? 1;
+    store.commit('bag/PICKUP', { name: raw, qty });
+    // The fanfare and the item's box; the script goes on once it has gone.
+    itemGet(runner._scene?.game, resolveItemId(raw), { qty, done: () => runner._step() });
   },
 
   remove_item(runner, cmd) {
-    const raw = resolveItemField(cmd.item);
+    // REMOVE_ITEM, not USE_ITEM: using a key item never uses it up, but a script taking one (Oak's Parcel) does.
     const qty = cmd.qty ?? 1;
-    for (let i = 0; i < qty; i++) store.commit('bag/USE_ITEM', raw);
+    if (qty > 0) store.commit('bag/REMOVE_ITEM', { id: resolveItemField(cmd.item), qty });
     runner._step();
   },
 

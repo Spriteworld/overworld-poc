@@ -100,7 +100,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
 
   /** Returns the subset of menu items visible given current game flags and build env. */
   _activeItems() {
-    const flags = this.scene.game.config.gameFlags ?? {};
+    const flags = gameState.game.gameFlags ?? {};
     return MENU_KEYS
       .map((key, i) => ({ key, label: MENU_LABELS[i] ?? gameState.game.playerName.toUpperCase() }))
       .filter(({ key }) => {
@@ -146,7 +146,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
     if (wasSubVisible) this._subBg.setVisible(true);
     if (this._currentScreen !== null) {
       this._showSubPanel();
-      this._transitionTo(this._currentScreen);
+      this._transitionTo(this._currentScreen, { keep: true });
     } else {
       this._updateCursor();
     }
@@ -185,8 +185,11 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
   /**
    * Called by sub-screens to trigger a navigation change.
    * Also used by showSubScreen() from OverworldUI.
+   * @param {string} name
+   * @param {{keep?: boolean}} [opts] keep: redraw the screen where it was (a theme change, back from the bag's
+   *   team pick) rather than opening it afresh
    */
-  _transitionTo(name) {
+  _transitionTo(name, { keep = false } = {}) {
     this._currentScreen = name;
     this._clearSubTexts();
     this._subBg.setAlpha(1);
@@ -204,11 +207,14 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
         this.pokedexScreen.rebuild();
         break;
       case 'bag':
-        this.bagScreen.show();
+        if (keep) this.bagScreen.build();
+        else this.bagScreen.show();
         break;
       case 'bag-team-pick':
-        this.bagTeamPickScreen.cursor      = 0;
-        this.bagTeamPickScreen.movePickFor = null;
+        if (!keep) {
+          this.bagTeamPickScreen.cursor      = 0;
+          this.bagTeamPickScreen.movePickFor = null;
+        }
         this.bagTeamPickScreen.build();
         break;
       case 'user':
@@ -280,6 +286,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
       case 'option':      this.optionScreen.nav(-1);         return;
       case 'debug':       this.debugScreen.nav(-1);          return;
       case 'online':      this.onlineScreen.nav(-1);         return;
+      case 'user':        this.userScreen.nav(-1);           return;
       case null: break;
       default: return;
     }
@@ -298,6 +305,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
       case 'option':      this.optionScreen.nav(1);          return;
       case 'debug':       this.debugScreen.nav(1);           return;
       case 'online':      this.onlineScreen.nav(1);          return;
+      case 'user':        this.userScreen.nav(1);            return;
       case null: break;
       default: return;
     }
@@ -350,6 +358,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
   confirm() {
     switch (this._currentScreen) {
       case 'team':           this.teamScreen.handle('confirm');  return null;
+      case 'pokedex':        this.pokedexScreen.confirm();       return null;
       case 'bag':            this.bagScreen.confirm();           return null;
       case 'bag-team-pick':  this.bagTeamPickScreen.confirm();   return null;
       case 'option':         this.optionScreen.confirm();        return null;
@@ -374,11 +383,19 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
       case 'bag':
         if (this.bagScreen.back()) return false; // consumed by submenu
         break;
+      case 'pokedex':
+        if (this.pokedexScreen.back()) return false; // the entry's pages → the list
+        break;
       case 'bag-team-pick':
         if (this.bagTeamPickScreen.back()) return false; // move pick → Pokémon pick
         this.pendingUseItem = null;
-        this._transitionTo('bag');
+        this._transitionTo('bag', { keep: true });
         return false;
+      case 'user':
+        // The main menu's trainer row is the player's name, which may have just changed.
+        this._rebuildMainPanel();
+        this.bringToTop(this._content);
+        break;
       case 'debug':
         if (this.debugScreen._dirty) {
           this.close();
@@ -401,6 +418,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
     if (type === 'team' || type === 'team-detail') this.teamScreen.reset();
     if (type === 'pokedex') this.pokedexScreen.reset();
     if (type === 'option')  this.optionScreen._cursor = 0;
+    if (type === 'user')    this.userScreen.cursor = 0;
     this._showSubPanel();
     this._transitionTo(type);
   }

@@ -2,7 +2,7 @@ import { createStore } from 'vuex';
 import game     from './modules/game.js';
 import party    from './modules/party.js';
 import bag      from './modules/bag.js';
-import pokedex  from './modules/pokedex.js';
+import pokedex, { isDebugFill } from './modules/pokedex.js';
 import overworld from './modules/overworld.js';
 import { isTestMode } from '@Data/testMode.js';
 import { getGameDef, setGameDef } from '@Data/gameDef.js';
@@ -17,7 +17,7 @@ export const SLOT_COUNT = 3;
 export const SAVE_FORMAT = 2;
 const SLOT_KEYS = ['sw_game', 'sw_party', 'sw_box', 'sw_bag', 'sw_pokedex', 'sw_overworld'];
 const OPTIONS_KEY = 'sw_options';
-const OPTION_FIELDS = ['textSpeed', 'bgmVolume', 'sfxVolume', 'alwaysRun', 'autoSurf', 'uiScale', 'fov', 'windowTheme'];
+const OPTION_FIELDS = ['textSpeed', 'bgmVolume', 'sfxVolume', 'alwaysRun', 'autoSurf', 'nicknameMode', 'battleStyle', 'uiScale', 'fov', 'windowTheme'];
 
 const keyFor = (base, slot) => `${base}_slot${slot}`;
 
@@ -136,6 +136,7 @@ const store = createStore({
         trainerId:    state.game.trainerId,
         secretId:     state.game.secretId,
         playerName:   state.game.playerName,
+        rivalName:    state.game.rivalName,
         playerSprite: state.game.playerSprite,
         onBike:        state.game.onBike,
         onSurf:        state.game.onSurf,
@@ -193,7 +194,7 @@ const store = createStore({
      *
      * @returns {boolean} true if any save data was loaded into the store.
      */
-    loadGame({ commit }, slot) {
+    loadGame({ commit, state }, slot) {
       const targetSlot = slot ?? getActiveSlot();
 
       const gameRaw = localStorage.getItem(keyFor('sw_game', targetSlot));
@@ -221,6 +222,12 @@ const store = createStore({
         if (bagRaw)       commit('bag/LOAD',       { bag:     JSON.parse(bagRaw) });
         if (pokedexRaw)   commit('pokedex/LOAD',   { pokedex: JSON.parse(pokedexRaw) });
         if (overworldRaw) commit('overworld/LOAD', JSON.parse(overworldRaw));
+        // The debug fill used to be written into the dex and saved with it. Such a save's real progress is gone,
+        // so it gets back what it can prove: every species in the party and the boxes, caught.
+        if (isDebugFill(state.pokedex.entries)) {
+          const owned = [...state.party.list, ...state.party.box].map(m => Number(m?.species)).filter(n => n > 0);
+          commit('pokedex/REBUILD', [...new Set(owned)]);
+        }
         commit('game/SET_ACTIVE_SLOT', targetSlot);
         localStorage.setItem('sw_active_slot', String(targetSlot));
         return true;
@@ -240,6 +247,8 @@ const PERSISTING_MUTATIONS = new Set([
   'game/SET_SFX_VOLUME',
   'game/SET_ALWAYS_RUN',
   'game/SET_AUTO_SURF',
+  'game/SET_NICKNAME_MODE',
+  'game/SET_BATTLE_STYLE',
   'game/SET_UI_SCALE',
   'game/SET_FOV',
   'game/SET_WINDOW_THEME',

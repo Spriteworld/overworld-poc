@@ -1,6 +1,6 @@
 /**
- * Stored Pokémon → battle-pr's **mon view**, the plain data its shared party widgets read (PartyScreen,
- * SummaryScreen; battle-pr docs/SharedPartyUI.md). Everything takes the world's generation.
+ * Stored Pokémon → battle's **mon view**, the plain data its shared party widgets read (PartyScreen,
+ * SummaryScreen; battle docs/SharedPartyUI.md). Everything takes the world's generation.
  */
 import { EXPERIENCE_TABLES, GROWTH, getSpeciesDisplayName, heldItemName } from '@spriteworld/data';
 import { getGameDef } from '@Data/gameDef.js';
@@ -38,7 +38,7 @@ function expRange(entry, level) {
  * @param {object} mon - a stored Pokémon (data/docs/StoredMon.md)
  * @param {object} dex - a data Pokedex for the game
  * @param {number} [generation]
- * @returns {object|null} a battle-pr MonView, null for an empty slot
+ * @returns {object|null} a battle MonView, null for an empty slot
  */
 export function storedToMonView(mon, dex, generation = gameGeneration()) {
   if (!mon) return null;
@@ -54,7 +54,7 @@ export function storedToMonView(mon, dex, generation = gameGeneration()) {
   const tid = mon.tid ?? mon.ot?.tid;
 
   return {
-    name: upper(mon.nickname) || speciesName,
+    name: mon.nickname || speciesName, // a nickname keeps the case it was typed in; species names are capitals
     species: mon.species,
     speciesName,
     level: mon.level ?? 1,

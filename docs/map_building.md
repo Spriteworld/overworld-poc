@@ -193,6 +193,7 @@ A trainer NPC. Shows an exclamation mark, walks toward the player, and starts a 
 | `battle-texture` | string | No | Filename (no extension) of the trainer's battle-screen art in `worlds/_base/characters/trainer/`. Defaults to `overworld-texture` if omitted |
 | `trainer-name` | string | No | Display name shown in battle. Defaults to the object's Tiled name |
 | `trainer-pokemon` | string (JSON) | Yes | JSON array describing the trainer's team (see below) |
+| `trainer-items` | inventory-entry list | No | Items the trainer's AI uses in battle, at most 4 in all, each used once. Entries are `name` (an item id or name) and `qty`. Allowed: HP items, Full Restore, status cures, X items, Dire Hit, Guard Spec; anything else is dropped with a warning. The FRLG trainers carry their `trainers.h` items (gym leaders, the Elite Four, Cooltrainers). When the AI uses them: "Trainer items" in the battle repo's `docs/AI.md` |
 | `text` | string | No | Dialogue the trainer shouts when they spot the player |
 | `text-intro` | string | No | The trainer's line in the overworld when they spot the player (or are talked to), before the battle |
 | `text-defeated` | string | No | Dialogue shown when the player talks to the trainer after defeating them |

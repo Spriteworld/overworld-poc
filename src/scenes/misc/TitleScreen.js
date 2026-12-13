@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import store, { listSaves, saveOptions } from '../../store/index.js';
 import { getGameDef, setGameDef, startPcItems } from '@Data/gameDef.js';
 import { WORLD_GAME_DEFS as gameDefPresets, WORLD_SCENES } from '@/worlds/registry.js';
-import { loadWorld, worldFromSceneKey } from '@Worlds/manifest.js';
+import { loadWorld, worldFromSceneKey, worldOfSave } from '@Worlds/manifest.js';
 import { initRng } from '@Utilities/rng.js';
 import { createInputManager } from '@Utilities';
 import { savedStartParams } from '@Data/gameState.js';
@@ -83,6 +83,16 @@ const OPTION_FIELDS = [
     key: 'autoSurf', label: 'Auto surf',
     values: [false, true],
     format: (v) => v ? 'On' : 'Off',
+  },
+  {
+    key: 'nicknameMode', label: 'Nicknames',
+    values: ['ask', 'off', 'always'],
+    format: (v) => ({ ask: 'Ask', off: 'Off', always: 'Always' }[v]),
+  },
+  {
+    key: 'battleStyle', label: 'Battle style',
+    values: ['shift', 'set'],
+    format: (v) => ({ shift: 'Shift', set: 'Set' }[v]),
   },
   {
     key: 'uiScale', label: 'UI scale',
@@ -381,6 +391,8 @@ export default class TitleScreen extends Phaser.Scene {
       sfxVolume: g.sfxVolume,
       alwaysRun: g.alwaysRun,
       autoSurf:  g.autoSurf,
+      nicknameMode: g.nicknameMode,
+      battleStyle:  g.battleStyle,
       uiScale:   g.uiScale,
       fov:       g.fov,
     };
@@ -639,6 +651,9 @@ export default class TitleScreen extends Phaser.Scene {
   // ─── Game actions ─────────────────────────────────────────────────────────
 
   async _continueSlot(slot) {
+    // The world first: the bag resolves its saved items against the world's registered ones.
+    const saveWorld = worldOfSave(slot);
+    if (saveWorld) await loadWorld(saveWorld);
     const ok = await store.dispatch('loadGame', slot);
     if (!ok) return; // empty slot shouldn't reach here, defensive
     initRng(store.state.game.seed);

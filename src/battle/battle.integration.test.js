@@ -18,6 +18,7 @@ import itemDefsFixture from '@/testing/itemDefsFixture.js';
 import { initRng } from '@Utilities/rng.js';
 import { wildBattle, trainerBattle, scriptBattle, scriptAction, legacyOutcome } from './toBattleConfig.js';
 import { applyBattleResult } from './applyBattleResult.js';
+import { withPokedexSeen } from './seenDriver.js';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -104,7 +105,8 @@ beforeEach(() => {
   store.commit('bag/RESET');
   store.commit('pokedex/RESET');
   store.commit('game/RESET');
-  store.state.pokedex.entries = {}; // RESET fills it while the debug_fill_pokedex flag is on
+  store.state.pokedex.entries = {};
+  store.state.game.gameFlags.debug_fill_pokedex = false; // whatever the default: on, every species counts as caught
 });
 
 // ─── Wild battles ───────────────────────────────────────────────────────────
@@ -127,7 +129,7 @@ describe('wild battles through the real engine', () => {
     expect(saved.evs).toEqual(result.party[0].evs);
     expect(saved.moves.map(m => m.pp)).toEqual(result.party[0].moves.map(m => m.pp));
     expect(saved.moves.reduce((n, m) => n + m.pp, 0)).toBeLessThan(ppBefore); // PP spent stays spent
-    expect(out).toEqual({ whiteOut: false, moneyLost: 0, evolutions: [] });
+    expect(out).toEqual({ whiteOut: false, moneyLost: 0, evolutions: [], caught: [] });
     expect(store.state.game.money).toBe(3000); // no prize in a wild battle
   });
 
@@ -342,6 +344,17 @@ describe('trainer battles through the real engine', () => {
     expect(legacyOutcome(result)).toBe('lost');
   });
 
+  test('trainer items: a hurt Champion uses a Full Restore before the player moves', () => {
+    setParty(stored(6, 50));
+    const payload = trainerBattle(scene(), { name: 'TERRY', party: [{ ...stored(18, 59), hp: 5 }], ai: 'champions',
+      prizeMoney: 5900, items: [{ name: 'full_restore', qty: 4 }] });
+    expect(payload.battle.enemy.items).toEqual(Array(4).fill('full_restore'));
+    const { events } = play(engineFor(payload));
+    const uses = events.filter(e => e.type === 'item:use' && e.side === 1);
+    expect(uses.length).toBeGreaterThanOrEqual(1);
+    expect(uses[0]).toMatchObject({ item: 'full_restore' });
+  });
+
   test('badges from the game flags reach the engine as player.badges', () => {
     setGameDef({ badgeFlags: ['b1', 'b2', 'b3'] });
     store.commit('game/PATCH_FLAGS', { b1: true, b3: true });
@@ -354,6 +367,49 @@ describe('trainer battles through the real engine', () => {
 });
 
 // ─── Script battles ─────────────────────────────────────────────────────────
+
+describe('Pokédex seen flags through the real engine (seenDriver.js)', () => {
+  /** Play the payload as OverworldUI launches it; the dex entries it marked. */
+  const playSeen = (payload, policy) => {
+    const out = play(withPokedexSeen(payload).battle, policy);
+    return { ...out, entries: snapshot(store.state.pokedex.entries) };
+  };
+
+  test('each Pokémon a trainer sends out is seen, not caught', () => {
+    setParty(stored(6, 50));
+    const { result, entries } = playSeen(trainerBattle(scene(), { name: 'BROCK', party: [stored(74, 12), stored(95, 14)] }));
+    expect(result.outcome).toBe('win');
+    expect(entries).toEqual({ 74: { seen: true, caught: false }, 95: { seen: true, caught: false } });
+  });
+
+  test('a trainer\'s Pokémon the battle never reaches stays unseen', () => {
+    setParty(stored(10, 2));
+    const { result, entries } = playSeen(trainerBattle(scene(), { name: 'RIVAL', party: [stored(6, 50), stored(95, 50)] }));
+    expect(result.outcome).toBe('lose');
+    expect(Object.keys(entries)).toEqual(['6']);
+  });
+
+  test('a wild Pokémon is seen when the battle starts, even if the player runs', () => {
+    setParty(stored(25, 20));
+    const payload = withPokedexSeen(wildBattle(scene(), stored(16, 3)));
+    const out = payload.battle.start();
+    expect(out.events.some(e => e.type === 'switch:in' && e.side === 1)).toBe(true);
+    expect(store.state.pokedex.entries[16]).toEqual({ seen: true, caught: false });
+  });
+
+  test('the Old Man tutorial marks nothing', () => {
+    setParty(stored(6, 50));
+    const { result, entries } = playSeen(scriptBattle(scene(), {
+      enemy: { party: [stored(13, 5)] },
+      player: { name: 'OLD MAN', party: [stored(19, 5)], bag: { poke_ball: 1 } },
+      tutorial: true,
+      alwaysCatch: true,
+      script: [scriptAction({ type: 'use_item', itemName: 'Poké Ball' })],
+    }));
+    expect(result.scripted).toBe(true);
+    expect(entries).toEqual({});
+  });
+});
 
 describe('script battles through the real engine', () => {
   test('a stand-in player (player_override) leaves the save untouched', () => {
@@ -369,7 +425,7 @@ describe('script battles through the real engine', () => {
     });
     const { result } = play(engineFor(payload));
     expect(result.outcome).toBe('win');
-    expect(applyBattleResult(result, payload.meta)).toEqual({ whiteOut: false, moneyLost: 0, evolutions: [] });
+    expect(applyBattleResult(result, payload.meta)).toEqual({ whiteOut: false, moneyLost: 0, evolutions: [], caught: [] });
     expect(store.state.party.list).toEqual(before.party);
     expect(store.state.game.money).toBe(before.money);
     expect(bagCount('potion')).toBe(2);

@@ -1,23 +1,15 @@
-// pokedex store module: seen / caught entries by national dex id. The debug_fill_pokedex flag (data/gameFlags.js)
-// fills the dex with all 386 species; both modes are tested by toggling the flag on the shared defaults object.
-import defaultFlags from '@Data/gameFlags.js';
-import pokedex from './pokedex.js';
+// pokedex store module: seen / caught entries by national dex id. The save's debug_fill_pokedex flag shows all 386
+// species through the `entries` getter without touching the real entries.
+import pokedex, { ALL_CAUGHT, isDebugFill } from './pokedex.js';
 
 jest.mock('@Data/party.js', () => ({
   defaultParty: [{ species: 1 }, { species: 4 }],
 }));
 
 const m = pokedex.mutations;
-const originalFill = defaultFlags.debug_fill_pokedex;
+const shown = (state, fill) => pokedex.getters.entries(state, {}, { game: { gameFlags: { debug_fill_pokedex: fill } } });
 
-/** Run the module with debug_fill_pokedex set to `fill`. */
-const withFill = (fill) => {
-  beforeEach(() => { defaultFlags.debug_fill_pokedex = fill; });
-  afterEach(() => { defaultFlags.debug_fill_pokedex = originalFill; });
-};
-
-describe('normal dex (debug_fill_pokedex off)', () => {
-  withFill(false);
+describe('the real dex', () => {
   const fresh = () => pokedex.state();
 
   test('starts with the default party marked caught', () => {
@@ -92,36 +84,39 @@ describe('normal dex (debug_fill_pokedex off)', () => {
   });
 });
 
-describe('debug-filled dex (debug_fill_pokedex on)', () => {
-  withFill(true);
+describe('debug_fill_pokedex', () => {
   const fresh = () => pokedex.state();
 
-  test('starts with all 386 species caught', () => {
-    const { entries } = fresh();
+  test('on, the dex shows all 386 species caught', () => {
+    const entries = shown(fresh(), true);
     expect(Object.keys(entries)).toHaveLength(386);
     expect(entries[1]).toEqual({ seen: true, caught: true });
     expect(entries[386]).toEqual({ seen: true, caught: true });
     expect(entries[387]).toBeUndefined();
   });
 
-  test('entries can be changed without touching the shared filled set', () => {
-    const a = fresh();
-    a.entries[1] = { seen: true, caught: false };
-    expect(fresh().entries[1]).toEqual({ seen: true, caught: true });
+  test('the real entries are kept and saved underneath, and show again when it is switched off', () => {
+    const s = fresh();
+    m.CATCH(s, 25);
+    expect(shown(s, true)).toBe(ALL_CAUGHT);
+    expect(Object.keys(s.entries).sort()).toEqual(['1', '25', '4']);
+    expect(shown(s, false)).toBe(s.entries);
   });
 
-  test('LOAD keeps the dex full whatever the save says', () => {
+  test('LOAD and RESET never fill the real entries', () => {
     const s = fresh();
-    s.entries = {};
     m.LOAD(s, { pokedex: { 25: { seen: true, caught: false } } });
-    expect(Object.keys(s.entries)).toHaveLength(386);
-    expect(s.entries[25]).toEqual({ seen: true, caught: true });
+    expect(s.entries).toEqual({ 25: { seen: true, caught: false } });
+    m.RESET(s);
+    expect(Object.keys(s.entries)).toHaveLength(2);
   });
 
-  test('RESET refills the dex', () => {
+  test('a save filled by the old debug fill is recognised, and REBUILD keeps what the player owns', () => {
+    expect(isDebugFill({ ...ALL_CAUGHT })).toBe(true);
+    expect(isDebugFill({ ...ALL_CAUGHT, 151: { seen: true, caught: false } })).toBe(false);
+    expect(isDebugFill({ 1: { seen: true, caught: true } })).toBe(false);
     const s = fresh();
-    s.entries = {};
-    m.RESET(s);
-    expect(Object.keys(s.entries)).toHaveLength(386);
+    m.REBUILD(s, [4, 25]);
+    expect(s.entries).toEqual({ 4: { seen: true, caught: true }, 25: { seen: true, caught: true } });
   });
 });

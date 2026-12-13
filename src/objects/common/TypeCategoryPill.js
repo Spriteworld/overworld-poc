@@ -11,7 +11,7 @@ import {
  * the right trapezoid (darker grey) holds the move-category icon. Each icon
  * is masked to its trapezoid so parts crossing the divider are clipped.
  *
- * Same greys as TypePill for visual consistency.
+ * Grey pill colours.
  */
 
 export const TYPE_CAT_PILL_W = 56;

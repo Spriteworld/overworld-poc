@@ -72,11 +72,7 @@ async function setUp(page, { theme, scale }) {
       wild._pending = [];
       for (const spawn of [...wild._active]) wild._removeSpawn(spawn);
     }
-    const toast = game.scene.getScene('OverworldUI')?.toast;
-    toast?._tween?.stop();
-    toast?._timer?.remove();
-    toast?._bg.setAlpha(0);
-    toast?._text.setAlpha(0);
+    game.scene.getScene('OverworldUI')?.toast?.hide();
   }, { party: PARTY, box: BOX, seen: SEEN, theme, scale });
   await page.waitForTimeout(500);
 }
@@ -224,7 +220,7 @@ async function overworldScreens(page, s) {
   await s.screen('toast', async () => {
     await ui(page, `ui.game.config.debug.toasts = true; ui.toast.showMessage('BICYCLE registered to Backspace!')`);
     await s.shot(3, 'toast', 500);
-    await ui(page, `ui.game.config.debug.toasts = false; ui.toast._bg.setAlpha(0); ui.toast._text.setAlpha(0)`);
+    await ui(page, `ui.game.config.debug.toasts = false; ui.toast.hide()`);
   }, back);
 
   await s.screen('menu', async () => {
@@ -235,8 +231,10 @@ async function overworldScreens(page, s) {
   await s.screen('pokedex', async () => {
     await openMenu(page, 'pokedex');
     await s.shot(5, 'pokedex');
-    // The detail tabs of the first entry (seen), until they come round again.
-    const tab = () => ui(page, 'return ui.pauseMenu.pokedexScreen.dexTab');
+    // Z gives the first entry (seen) focus; then its detail pages, until they come round again.
+    const focus = () => ui(page, 'return ui.pauseMenu.pokedexScreen.focus');
+    await pressUntilChanged(page, 'z', focus);
+    const tab = () => ui(page, 'return ui.pauseMenu.pokedexScreen.page');
     for (let t = 1; t < 6; t++) {
       if (await pressUntilChanged(page, 'ArrowRight', tab) === 0) break;
       await s.shot(5, `pokedex-tab${t}`);

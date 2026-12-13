@@ -2,20 +2,25 @@ import Phaser from 'phaser';
 import { textBox, toast, EventBus, createInputManager, getInputManager, Action } from '@Utilities';
 import { playBattleStartTransition } from '@Utilities/battleTransition.js';
 import ChoicePrompt from '@Utilities/ChoicePrompt.js';
+import { askNickname, askNicknames } from '@Utilities/nicknamePrompt.js';
 import ShopMenu from '@Utilities/ShopMenu.js';
+import { useKeyItem } from '@Utilities/keyItemUse.js';
+import { ITEM_GET_EVENT, showItemGet } from '@Utilities/itemGet.js';
 import PcMenu from '@Utilities/PcMenu.js';
 import { PauseMenu } from '@Objects';
 import { gameState, saveGame } from '@Data/gameState.js';
 import store from '../../store/index.js';
 import { resolveItemId, isKeyItem } from '../../data/itemDefs.js';
-import { GENDERS, getSpeciesDisplayName, ITEM_IDS } from '@spriteworld/data';
+import { GENDERS, getSpeciesDisplayName } from '@spriteworld/data';
 import { getStartPauseScreen, clearStartPauseScreen } from '@Data/startPauseScreen.js';
 import { multiplayerClient } from '@/multiplayer/Client.js';
 import { SCENE_KEY, EVOLUTION_SCENE_KEY } from '@spriteworld/battle';
 import { applyBattleResult } from '../../battle/applyBattleResult.js';
-import { ASSETS_BASE } from '../../battle/assetsBase.js';
-import { moveName, monIsShiny } from '@Utilities/monInfo.js';
+import { withPokedexSeen } from '../../battle/seenDriver.js';
+import { evolutionPayload } from '../../battle/toBattleConfig.js';
+import { moveName } from '@Utilities/monInfo.js';
 import { getDex } from '@Data/dex.js';
+import { defaultHealLocation } from '@Data/gameDef.js';
 
 export default class extends Phaser.Scene {
   constructor() {
@@ -198,6 +203,9 @@ export default class extends Phaser.Scene {
       store.commit('bag/PICKUP', { id, qty: isKeyItem(id) ? null : (qty ?? 1) });
     });
 
+    // The item-get fanfare and box (src/utilities/itemGet.js): a script's give_item, a Poké Ball found on the map.
+    this._onGameEvent(ITEM_GET_EVENT, ({ id, qty, name, done }) => showItemGet(this, { id, qty, name }, done));
+
     this._onGameEvent('toast', (value) => {
       if (!this.game.config.debug.toasts) return;
       this.toast.showMessage(value);
@@ -213,9 +221,7 @@ export default class extends Phaser.Scene {
       if (player && player.stateMachine.currentState?.name === player.stateDef.BIKE) {
         const allowsBike = !mapScene.config?.inside && (mapScene.getMapFlag?.('can_bike') ?? true);
         if (!allowsBike) {
-          player.stateMachine.setState(player.stateDef.IDLE);
-          store.commit('game/SET_ON_BIKE', false);
-          this.game.events.emit('player-bike-change', false);
+          player.stateMachine.setState(player.stateDef.IDLE); // bikeOnExit clears onBike
         }
       }
 
@@ -312,8 +318,9 @@ export default class extends Phaser.Scene {
           this.transitionRect.setAlpha(1);
           this.scene.sleep(mapName);
           // The payload is BattleScene's launch data (src/battle/toBattleConfig.js);
-          // it ignores `meta`.
-          this.scene.launch(SCENE_KEY, data);
+          // it ignores `meta`. Its battle marks each Pokémon the other side sends out seen
+          // (src/battle/seenDriver.js).
+          this.scene.launch(SCENE_KEY, withPokedexSeen(data));
 
           // Bring OverworldUI back on top so the overlay stays visible while
           // the battle scene starts, then fade it out.
@@ -334,50 +341,8 @@ export default class extends Phaser.Scene {
       });
     });
 
-    // ─── Key item self-use (e.g. Bicycle, Surf) ──────────────────────────
-    this._onGameEvent('use-key-item', (itemNameOrId) => {
-      const itemId   = resolveItemId(itemNameOrId);
-      const mapName  = this.registry.get('map');
-      const mapScene = mapName ? this.scene.get(mapName) : null;
-      const player   = mapScene?.mapPlugins?.player?.player;
-      if (!player) return;
-
-      if (itemId === ITEM_IDS.BICYCLE) {
-        if (mapScene?.config?.inside) return;
-        // Per-map / gameDef opt-out — set map-settings.can_bike = false to
-        // disable bike toggling on maps where it doesn't fit. Always allow
-        // dismounting even on a no-bike map in case the player got there
-        // mid-ride.
-        const inBike        = player.stateMachine.currentState?.name === player.stateDef.BIKE;
-        const mapAllowsBike = mapScene?.getMapFlag?.('can_bike') ?? true;
-        if (!inBike && !mapAllowsBike) return;
-        const nextState = inBike ? player.stateDef.IDLE : player.stateDef.BIKE;
-        player.stateMachine.setState(nextState);
-        store.commit('game/SET_ON_BIKE', !inBike);
-        this.game.events.emit('player-bike-change', !inBike);
-        return;
-      }
-
-      if (itemId === ITEM_IDS.HM03_SURF) {
-        if (!store.state.game.gameFlags.has_surf) return;
-        const inSurf = player.stateMachine.currentState?.name === player.stateDef.SURF;
-        if (inSurf) {
-          // Dismount if currently surfing.
-          player.stateMachine.setState(player.stateDef.IDLE);
-          store.commit('game/SET_ON_SURF', false);
-          return;
-        }
-        const facing = player.getPosInFacingDirection();
-        if (!mapScene.isWaterTile?.(facing.x, facing.y)) return;
-        player.stateMachine.setState(player.stateDef.SURF);
-        store.commit('game/SET_ON_SURF', true);
-        return;
-      }
-
-      // Any other key item (e.g. the Poké Flute next to a sleeping Snorlax):
-      // run the map's `trigger: "item"` script under the player, if any.
-      mapScene.mapPlugins?.script?.useItem?.(itemId);
-    });
+    // ─── Key item use: the item's onUse, else the map's item script, else Oak says it isn't the time ─────────────────
+    this._onGameEvent('use-key-item', (itemNameOrId) => useKeyItem(this, itemNameOrId));
 
     // ─── Player sprite change (Options screen) ────────────────────────────
     this._onGameEvent('player-sprite-change', (sprite) => {
@@ -407,37 +372,20 @@ export default class extends Phaser.Scene {
       if (this.pauseMenu.visible) this.pauseMenu.close();
       this.registry.set('player_input', false);
 
-      const dex      = getDex();
-      const targetId = readyToEvolve;
+      this.scene.launch(EVOLUTION_SCENE_KEY, evolutionPayload(p, readyToEvolve, (didEvolve) => {
+        if (didEvolve) {
+          store.commit('party/EVOLVE', { pid, targetSpecies: readyToEvolve });
+        } else {
+          store.commit('party/CLEAR_READY_TO_EVOLVE', pid);
+        }
+        this.registry.set('player_input', true);
+      }));
+    });
 
-      let fromName, toName;
-      try {
-        const fromEntry = dex.getPokemonById(p.species);
-        fromName = (fromEntry.species ?? `#${p.species}`).replace(/\b\w/g, c => c.toUpperCase());
-      } catch { fromName = `#${p.species}`; }
-      try {
-        const toEntry = dex.getPokemonById(targetId);
-        toName = (toEntry.species ?? `#${targetId}`).replace(/\b\w/g, c => c.toUpperCase());
-      } catch { toName = `#${targetId}`; }
-
-      this.scene.launch(EVOLUTION_SCENE_KEY, {
-        fromSpecies:    p.species,
-        toSpecies:      targetId,
-        fromName,
-        toName,
-        shiny:          monIsShiny(p),
-        gender:         p.gender   ?? null,
-        tilesetBaseUrl: '',
-        canCancel:      true,
-        onComplete: (didEvolve) => {
-          if (didEvolve) {
-            store.commit('party/EVOLVE', { pid, targetSpecies: targetId });
-          } else {
-            store.commit('party/CLEAR_READY_TO_EVOLVE', pid);
-          }
-          this.registry.set('player_input', true);
-        },
-      });
+    // ─── Nickname a Pokémon just received (script give_pokemon / give_starter) ───
+    this._onGameEvent('overworld-nickname', ({ pid }) => {
+      if (this.pauseMenu.visible) this.pauseMenu.close();
+      askNickname(this, pid, () => this.game.events.emit('overworld-nickname-complete'));
     });
 
     // ─── Script teach-move interactive flow ───────────────────────────────
@@ -510,7 +458,8 @@ export default class extends Phaser.Scene {
     this._menuHeld       = null;
     this._menuRepeatAt   = 0;
     this.events.on('update', () => {
-      if (!this.pauseMenu.visible) { this._menuHeld = null; return; }
+      // Not while something has the input (the naming screen over the menu).
+      if (!this.pauseMenu.visible || im.captured) { this._menuHeld = null; return; }
       const held = im.isDown(Action.UP) ? Action.UP
                  : im.isDown(Action.DOWN) ? Action.DOWN
                  : null;
@@ -556,13 +505,14 @@ export default class extends Phaser.Scene {
     });
     im.on(Action.USE_ITEM, () => {
       const registered = store.state.bag.registeredItem;
-      if (registered && this.registry.get('player_input') !== false) {
+      if (registered && this.registry.get('player_input') !== false && !this.textbox.visible) {
         this.game.events.emit('use-key-item', registered);
       }
     });
 
     // ─── Temp: Space = 10× speed toggle ──────────────────────────────────────
     this.input.keyboard.on('keydown-SPACE', () => {
+      if (getInputManager()?.captured) return; // typing a space on the naming screen
       const speed = (this.game.registry.get('gameSpeed') ?? 1) === 1 ? 10 : 1;
       this.game.registry.set('gameSpeed', speed);
       this.game.scene.getScenes(true).forEach(s => {
@@ -604,24 +554,10 @@ export default class extends Phaser.Scene {
     const runEvolutions = (queue, onDone) => {
       if (queue.length === 0) { onDone(); return; }
       const [evo, ...rest] = queue;
-      const dex = getDex();
-      const nameOf = (id) => {
-        try { return getSpeciesDisplayName(dex.getPokemonById(id)) || `#${id}`; } catch { return `#${id}`; }
-      };
-      this.scene.launch(EVOLUTION_SCENE_KEY, {
-        fromSpecies: evo.species,
-        toSpecies:   evo.into,
-        fromName:    evo.mon.nickname || nameOf(evo.species),
-        toName:      nameOf(evo.into),
-        shiny:       monIsShiny(evo.mon),
-        gender:      evo.mon.gender ?? null,
-        assets:      { basePath: ASSETS_BASE },
-        canCancel:   true,
-        onComplete: (didEvolve) => {
-          if (didEvolve) store.commit('party/EVOLVE', { pid: evo.pid, targetSpecies: evo.into });
-          runEvolutions(rest, onDone);
-        },
-      });
+      this.scene.launch(EVOLUTION_SCENE_KEY, evolutionPayload(evo.mon, evo.into, (didEvolve) => {
+        if (didEvolve) store.commit('party/EVOLVE', { pid: evo.pid, targetSpecies: evo.into });
+        runEvolutions(rest, onDone);
+      }));
     };
 
     const returnToMap = () => {
@@ -633,7 +569,7 @@ export default class extends Phaser.Scene {
           this.scene.stop(SCENE_KEY);
           if (outcome.whiteOut) {
             // White-out (the party was healed in applyBattleResult): warp to the last heal location.
-            const healLoc = store.state.game.healLocation ?? { map: 'KantoWorld', x: 74, y: 287, charLayer: 'ground' };
+            const healLoc = store.state.game.healLocation ?? defaultHealLocation();
             // Drive the scene swap from the outgoing map's own ScenePlugin (mirrors warp.js).
             // `this.scene.start(...)` would stop OverworldUI as a side effect, tearing down the
             // toast / textbox / transitionRect while our game.events listeners stay attached.
@@ -644,15 +580,21 @@ export default class extends Phaser.Scene {
           } else {
             this.scene.wake(mapName);
           }
-          this.game.events.emit('post-battle-overworld-ready');
+          // Pokémon caught in the battle are offered a nickname once the map is back; whatever runs after the
+          // battle (the script that started it, a trainer's lines) waits for the answers.
+          const caught = outcome.whiteOut ? [] : (outcome.caught ?? []);
+          const ready = () => this.game.events.emit('post-battle-overworld-ready', { whiteOut: !!outcome.whiteOut });
+          if (caught.length === 0) ready();
           this.tweens.add({
             targets: this.transitionRect,
             alpha: 0,
             duration: 300,
             onComplete: () => {
-              if (this._scriptDepth === 0) {
-                this.registry.set('player_input', true);
-              }
+              const restoreInput = () => {
+                if (this._scriptDepth === 0) this.registry.set('player_input', true);
+              };
+              if (caught.length === 0) { restoreInput(); return; }
+              askNicknames(this, caught, () => { ready(); restoreInput(); });
             },
           });
         },

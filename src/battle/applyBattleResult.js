@@ -14,7 +14,8 @@ import { ownedBadges } from './toBattleConfig.js';
  *   caught flag; the nuzlocke zone flag.
  * - `result.money` → `game/ADD_MONEY` (prize money and Pay Day, Amulet Coin included).
  * - lose / draw → the blackout: data's `blackoutMoneyLoss` (the `blackoutMoney` battle feature) and
- *   `party/RESTORE_ALL`; the caller warps to the heal location.
+ *   `party/RESTORE_ALL`; the caller warps to the heal location. With `meta.canLose` (start_battle `can_lose`,
+ *   pokefirered's first rival battle) the party is healed and that's all: no money lost, no white-out.
  *
  * Nothing is written for a scripted result (the Old Man tutorial) or when `meta.writeBack` is false (a
  * `player_override` battle). Items need no sync: the bag adapter took them as they were used.
@@ -23,18 +24,21 @@ import { ownedBadges } from './toBattleConfig.js';
  * @param {object} [meta] - the launch payload's `meta` (toBattleConfig.js)
  * @param {object} [s] - the Vuex store
  * @returns {{whiteOut: boolean, moneyLost: number, evolutions: Array<{pid: number, species: number, into: number,
- *   mon: object}>}} what's left for the scene: the white-out warp and the evolutions to show
+ *   mon: object}>, caught: number[]}} what's left for the scene: the white-out warp, the evolutions to show and
+ *   the pids of the Pokémon caught (to offer nicknames for)
  */
 export function applyBattleResult(result, meta = {}, s = store) {
-  const none = { whiteOut: false, moneyLost: 0, evolutions: [] };
+  const none = { whiteOut: false, moneyLost: 0, evolutions: [], caught: [] };
   if (!result || result.scripted || meta.writeBack === false) return none;
 
   const party = result.party ?? [];
   s.commit('party/SYNC_AFTER_BATTLE', party);
 
+  const caught = [];
   for (const { spec, ball, metLevel } of result.catches ?? []) {
     const mon = caughtMon(spec, { ball, metLevel }, s.state.party);
     s.commit('party/ADD_CAUGHT', mon);
+    caught.push(mon.pid);
     if (mon.species != null) s.commit('pokedex/CATCH', mon.species);
     if (meta.nuzlockeFlag) s.commit('game/PATCH_FLAGS', { [meta.nuzlockeFlag]: true });
   }
@@ -42,7 +46,9 @@ export function applyBattleResult(result, meta = {}, s = store) {
   if (result.money > 0) s.commit('game/ADD_MONEY', result.money);
 
   let moneyLost = 0;
-  const whiteOut = result.outcome === 'lose' || result.outcome === 'draw';
+  const lost = result.outcome === 'lose' || result.outcome === 'draw';
+  const whiteOut = lost && !meta.canLose;
+  if (lost && !whiteOut) s.commit('party/RESTORE_ALL');
   if (whiteOut) {
     moneyLost = blackoutMoneyLoss({
       money: s.state.game.money,
@@ -59,7 +65,7 @@ export function applyBattleResult(result, meta = {}, s = store) {
     return mon ? [{ pid, species: e.species, into: e.into, mon }] : [];
   });
 
-  return { whiteOut, moneyLost, evolutions };
+  return { whiteOut, moneyLost, evolutions, caught };
 }
 
 /** The world's generation with its battle features, for data's rules. */

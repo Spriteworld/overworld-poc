@@ -96,3 +96,58 @@ describe('InputManager gamepad', () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 });
+
+describe('InputManager capture', () => {
+  const key = (code, k = code, repeat = false) => ({ code, key: k, repeat });
+
+  test('while captured, actions go to the capture only; once listeners wait for the release', () => {
+    const { scene, keyboard } = padScene();
+    const im = createInputManager(scene);
+    const listener = jest.fn();
+    const onceListener = jest.fn();
+    const got = [];
+    im.on(Action.CONFIRM, listener);
+    im.once(Action.CONFIRM, onceListener);
+    const release = im.capture({ action: a => got.push(a) });
+    expect(im.captured).toBe(true);
+    keyboard.emit('keydown', key('KeyZ', 'z'));
+    keyboard.emit('keyup', key('KeyZ', 'z'));
+    expect(got).toEqual([Action.CONFIRM]);
+    expect(listener).not.toHaveBeenCalled();
+    release();
+    expect(im.captured).toBe(false);
+    keyboard.emit('keydown', key('KeyZ', 'z'));
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(onceListener).toHaveBeenCalledTimes(1);
+  });
+
+  test('a consumed key maps to no action and is not held; others still are (for hold-to-repeat)', () => {
+    const { scene, keyboard } = padScene();
+    const im = createInputManager(scene);
+    const got = [];
+    const keys = [];
+    im.capture({ action: a => got.push(a), key: (e) => { keys.push(e.key); return e.key.length === 1; } });
+    keyboard.emit('keydown', key('KeyX', 'x'));
+    keyboard.emit('keydown', key('KeyX', 'x', true));
+    keyboard.emit('keydown', key('ArrowLeft'));
+    expect(keys).toEqual(['x', 'x', 'ArrowLeft']);
+    expect(got).toEqual([Action.LEFT]);
+    expect(im.isDown(Action.CANCEL)).toBe(false);
+    expect(im.isDown(Action.LEFT)).toBe(true);
+  });
+
+  test('the newest capture gets the input', () => {
+    const { scene, keyboard } = padScene();
+    const im = createInputManager(scene);
+    const a = jest.fn();
+    const b = jest.fn();
+    im.capture({ action: a });
+    const releaseB = im.capture({ action: b });
+    keyboard.emit('keydown', key('ArrowUp'));
+    expect(b).toHaveBeenCalledWith(Action.UP);
+    releaseB();
+    keyboard.emit('keyup', key('ArrowUp'));
+    keyboard.emit('keydown', key('ArrowUp'));
+    expect(a).toHaveBeenCalledWith(Action.UP);
+  });
+});

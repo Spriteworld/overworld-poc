@@ -16,6 +16,26 @@ function maybeSpawnFollower(runner, partyWasEmpty) {
   }
 }
 
+/** The Pokémon ADD_POKEMON just put at the end of the party, or null if it added none (a full party). */
+function addedMon(sizeBefore) {
+  const list = store.state.party.list;
+  return list.length > sizeBefore ? list[list.length - 1] : null;
+}
+
+/**
+ * Offer to nickname the Pokémon just given (OverworldUI `overworld-nickname`), then go on with the script. Skipped
+ * when the command sets `ask_nickname: false`, when nothing was added, or with no UI to ask in.
+ */
+function offerNickname(runner, cmd, mon) {
+  const events = runner._scene.game.events;
+  if (!mon || cmd.ask_nickname === false || !events.listenerCount('overworld-nickname')) {
+    runner._step();
+    return;
+  }
+  events.once('overworld-nickname-complete', () => runner._step());
+  events.emit('overworld-nickname', { pid: mon.pid });
+}
+
 export default {
   give_pokemon(runner, cmd) {
     const specInput = String(cmd.species ?? '');
@@ -29,7 +49,8 @@ export default {
     // gifter's name (`from`, else the NPC running the script, else the map). A blank `from` (Tiled) counts as unset.
     const gifter = cmd.from || runner._owner || runner._scene?.sys?.settings?.key || 'gift';
     const fixed  = giftOt(gifter);
-    const partyWasEmpty = store.state.party.list.length === 0;
+    const sizeBefore    = store.state.party.list.length;
+    const partyWasEmpty = sizeBefore === 0;
     store.commit('party/ADD_POKEMON', {
       natDexId: entry.nat_dex_id,
       level:    cmd.level    ?? 5,
@@ -38,7 +59,9 @@ export default {
       ot:       { tid: cmd.tid ?? fixed.tid, sid: cmd.sid ?? fixed.sid },
     });
     maybeSpawnFollower(runner, partyWasEmpty);
-    runner._step();
+    // A gift that comes already named (`nickname`) isn't offered a nickname.
+    if (cmd.nickname) runner._step();
+    else offerNickname(runner, cmd, addedMon(sizeBefore));
   },
 
   give_starter(runner, cmd) {
@@ -55,7 +78,8 @@ export default {
       runner._step();
       return;
     }
-    const partyWasEmpty = store.state.party.list.length === 0;
+    const sizeBefore    = store.state.party.list.length;
+    const partyWasEmpty = sizeBefore === 0;
     store.commit('party/ADD_POKEMON', {
       natDexId,
       level: cmd.level ?? 5,
@@ -63,7 +87,7 @@ export default {
       ot:    playerOt(store.state.game),
     });
     maybeSpawnFollower(runner, partyWasEmpty);
-    runner._step();
+    offerNickname(runner, cmd, addedMon(sizeBefore));
   },
 
   move_to_box(runner, cmd) {

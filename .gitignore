@@ -32,3 +32,5 @@ python/
 /worlds/_base
 /worlds/kanto
 /worlds/_mapbuild
+
+docs/screenshots*

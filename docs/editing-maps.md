@@ -339,6 +339,7 @@ Quick reference (full list with every option in
 | `set_flag` / `if_flag` | Toggle / branch on a game flag |
 | `heal_party` | Full restore all party Pokémon |
 | `warp_player` / `warp_npc` | Teleport to an anchor/tile |
+| `warp_to_variant` | Fade, restart the current map in another variant, player stays on the same tile |
 | `move_npc` / `move_player` / `walk_to_char` | Animated walk |
 | `face_char` | Turn one char to face another |
 | `camera_pan` / `camera_follow_npc` / `camera_follow_player` | Camera control |

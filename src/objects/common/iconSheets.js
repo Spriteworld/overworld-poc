@@ -2,9 +2,12 @@
  * UI icon helpers.
  *
  *   Types      — individual PNGs at public/ui/types/<name>.png, 128×128.
- *                Loaded in Preload as `type-<lowercase name>` (18 types, no NONE).
+ *                Loaded in Preload, shrunk, as `menu-type-<lowercase name>` (18 types, no NONE).
  *   Categories — individual PNGs at public/ui/categories/<name>.png, 256×256.
- *                Loaded as `category-<lowercase name>` (physical / special / status).
+ *                Loaded, shrunk, as `menu-category-<lowercase name>` (physical / special / status).
+ *
+ * The keys aren't the battle's own `type-*` / `category-*`: the battle loads the full-size icons under those and
+ * outlines them, and a shrunk copy already in that key would stop it (its outline then fills the whole icon).
  *   Statuses   — spritesheet at worlds/_base/tileset/statuses.png, 44×16 per frame, 7 frames.
  *                Loaded in Preload as `statuses`. Layout (top→bottom):
  *                SLP · PSN · BRN · PAR · FRZ · FNT · PKRS.
@@ -33,9 +36,19 @@ export const STATUS_ICON_H   = 16 * STATUS_SCALE;
 export const CATEGORY_ICON_W = 24;
 export const CATEGORY_ICON_H = 24;
 
+/** The texture key of a shrunk type icon (`FIRE` → `menu-type-fire`). */
+export function typeIconKey(type) {
+  return `menu-type-${String(type ?? '').toLowerCase()}`;
+}
+
+/** The texture key of a shrunk move-category icon (`SPECIAL` → `menu-category-special`). */
+export function categoryIconKey(category) {
+  return `menu-category-${String(category ?? '').toLowerCase()}`;
+}
+
 /** Make a type icon Image at (x, y). Top-left origin by default. */
 export function makeTypeIcon(scene, x, y, typeKey, opts = {}) {
-  const key = `type-${String(typeKey ?? '').toLowerCase()}`;
+  const key = typeIconKey(typeKey);
   if (!scene.textures.exists(key)) return null;
   return _makeIcon(scene, x, y, key, null, opts);
 }
@@ -49,7 +62,7 @@ export function makeStatusIcon(scene, x, y, statusKey, opts = {}) {
 
 /** Make a move-category icon. categoryKey: 'PHYSICAL' | 'SPECIAL' | 'STATUS'. */
 export function makeCategoryIcon(scene, x, y, categoryKey, opts = {}) {
-  const key = `category-${String(categoryKey ?? '').toLowerCase()}`;
+  const key = categoryIconKey(categoryKey);
   if (!scene.textures.exists(key)) return null;
   return _makeIcon(scene, x, y, key, null, opts);
 }

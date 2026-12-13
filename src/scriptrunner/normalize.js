@@ -34,31 +34,33 @@ export function normalize(cmds) {
   });
 }
 
+/** Every command the ScriptRunner has a handler for. */
+export const KNOWN_COMMANDS = new Set([
+  'text', 'yes_no', 'give_item', 'remove_item', 'set_flag', 'if_flag',
+  'if_has_item', 'give_pokemon', 'give_starter', 'enable_input', 'disable_input', 'random_var',
+  'move_player', 'move_npc', 'walk_to_char', 'spawn_npc', 'spawn_pkmn', 'remove_npc',
+  'move_to_box', 'if_party_count', 'teach_move', 'warp_player', 'warp_to_variant', 'warp_npc',
+  'walk_warp_continue', 'teleport_to_pokecenter', 'escape_rope', 'wait',
+  'wait_input', 'set_var', 'if_var', 'if_variant', 'if_facing', 'if_npc_at', 'heal_party',
+  'show_exclamation', 'knockback', 'look', 'look-npc', 'face_char', 'movement_behavior',
+  'play_sound', 'stop_sound', 'bgm_start', 'bgm_stop',
+  'fade_out', 'fade_in', 'camera_pan',
+  'camera_follow_player', 'camera_follow_npc',
+  'start_battle',
+  'flock',
+  'parallel',
+  'darkness_enable', 'darkness_disable', 'darkness_set_radius',
+  'add_light', 'remove_light', 'set_light',
+  'show_placeable', 'hide_placeable', 'move_placeable',
+  'call_script',
+  'open_shop',
+]);
+
 /**
  * Validate a command array and return an array of warning strings.
  * Recurses into then/else/yes/no branches.
  */
 export function validate(commands, path = 'root') {
-  const KNOWN = new Set([
-    'text', 'yes_no', 'give_item', 'remove_item', 'set_flag', 'if_flag',
-    'if_has_item', 'give_pokemon', 'give_starter', 'enable_input', 'disable_input', 'random_var',
-    'move_player', 'move_npc', 'walk_to_char', 'spawn_npc', 'spawn_pkmn', 'remove_npc',
-    'move_to_box', 'if_party_count', 'teach_move', 'warp_player', 'warp_npc',
-    'walk_warp_continue', 'teleport_to_pokecenter', 'escape_rope', 'wait',
-    'wait_input', 'set_var', 'if_var', 'if_variant', 'if_facing', 'if_npc_at', 'heal_party',
-    'show_exclamation', 'knockback', 'look', 'look-npc', 'face_char', 'movement_behavior',
-    'play_sound', 'stop_sound', 'bgm_start', 'bgm_stop',
-    'fade_out', 'fade_in', 'camera_pan',
-    'camera_follow_player', 'camera_follow_npc',
-    'start_battle',
-    'flock',
-    'parallel',
-    'darkness_enable', 'darkness_disable', 'darkness_set_radius',
-    'add_light', 'remove_light', 'set_light',
-    'show_placeable', 'hide_placeable', 'move_placeable',
-    'call_script',
-    'open_shop',
-  ]);
   const REQUIRED = {
     text:              ['text'],
     yes_no:            ['text'],
@@ -77,6 +79,7 @@ export function validate(commands, path = 'root') {
     if_party_count:    ['count'],
     teach_move:        ['move'],
     warp_player:       ['map'],
+    warp_to_variant:   ['variant'],
     warp_npc:          ['character'],
     walk_warp_continue: ['map'],
     random_var:        ['key', 'values'],
@@ -105,7 +108,7 @@ export function validate(commands, path = 'root') {
   commands.forEach((cmd, i) => {
     const loc = `${path}[${i}]`;
     if (!cmd.cmd) { warnings.push(`${loc}: missing "cmd" field`); return; }
-    if (!KNOWN.has(cmd.cmd)) { warnings.push(`${loc}: unknown command "${cmd.cmd}"`); return; }
+    if (!KNOWN_COMMANDS.has(cmd.cmd)) { warnings.push(`${loc}: unknown command "${cmd.cmd}"`); return; }
     for (const field of (REQUIRED[cmd.cmd] ?? [])) {
       if (cmd[field] == null) { warnings.push(`${loc} (${cmd.cmd}): missing required field "${field}"`); }
     }

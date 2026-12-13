@@ -248,6 +248,60 @@ describe('give_starter', () => {
   });
 });
 
+// ─── Nickname offer ───────────────────────────────────────────────────────────
+
+describe('nickname offer after give_pokemon / give_starter', () => {
+  /** ADD_POKEMON really adds (pid 500) unless the party is full; the overworld listens for the offer. */
+  function setup() {
+    store.commit.mockImplementation((type) => {
+      if (type === 'party/ADD_POKEMON' && store.state.party.list.length < 6) store.state.party.list.push({ pid: 500 });
+    });
+    const runner = makeRunner();
+    const asked = jest.fn();
+    runner._scene.game.events.on('overworld-nickname', asked);
+    return { runner, asked, events: runner._scene.game.events };
+  }
+  afterEach(() => store.commit.mockReset());
+
+  test.each([
+    ['give_pokemon', { species: 'pikachu' }],
+    ['give_starter', { index: 1 }],
+  ])('%s asks to nickname the new Pokémon and waits for the answer', (name, cmd) => {
+    const { runner, asked, events } = setup();
+    pokemonCmds[name](runner, cmd);
+    expect(asked).toHaveBeenCalledWith({ pid: 500 });
+    expect(runner._step).not.toHaveBeenCalled();
+    events.emit('overworld-nickname-complete');
+    events.emit('overworld-nickname-complete');
+    expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['a gift already named', 'give_pokemon', { species: 'pikachu', nickname: 'Sparky' }],
+    ['ask_nickname: false', 'give_starter', { index: 1, ask_nickname: false }],
+  ])('no offer for %s', (_label, name, cmd) => {
+    const { runner, asked } = setup();
+    pokemonCmds[name](runner, cmd);
+    expect(asked).not.toHaveBeenCalled();
+    expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+
+  test('no offer when the party was full and nothing was added', () => {
+    const { runner, asked } = setup();
+    setParty(6);
+    pokemonCmds.give_pokemon(runner, { species: 'pikachu' });
+    expect(asked).not.toHaveBeenCalled();
+    expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+
+  test('no offer without an overworld UI listening', () => {
+    store.commit.mockImplementation(() => store.state.party.list.push({ pid: 500 }));
+    const runner = makeRunner();
+    pokemonCmds.give_starter(runner, {});
+    expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+});
+
 // ─── move_to_box / heal_party ─────────────────────────────────────────────────
 
 describe('move_to_box', () => {

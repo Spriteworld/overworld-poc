@@ -3,7 +3,8 @@ import store from '../store/index.js';
 import { setGameDef, getGameDef } from '@Data/gameDef.js';
 import {
   storeBag, ownedBadges, caughtSpecies, timeOfDay, worldFeatures, trainerSpritePath, nuzlockeFlag,
-  wildBattle, trainerBattle, trainerLines, scriptBattle, scriptAction, legacyOutcome,
+  wildBattle, trainerBattle, trainerLines, trainerItems, scriptBattle, scriptAction, legacyOutcome,
+  sceneVolume, evolutionPayload, launchPayload,
 } from './toBattleConfig.js';
 
 const scene = (time) => ({
@@ -112,6 +113,28 @@ describe('toBattleConfig builders', () => {
     expect(p.meta).toMatchObject({ kind: 'trainer', isTrainer: true, writeBack: true });
   });
 
+  test('trainerItems: inventory entries expand by qty; names, ids and Tiled class wrappers all resolve', () => {
+    expect(trainerItems([{ name: 'full_restore', qty: 2 }, 'Hyper Potion',
+      { type: 'class', value: { name: 'FULL_HEAL' } }], 3)).toEqual(['full_restore', 'full_restore', 'hyper_potion', 'full_heal']);
+    expect(trainerItems(undefined, 3)).toEqual([]);
+    expect(trainerItems([{ name: '', qty: 1 }, { name: 'potion', qty: 0 }], 3)).toEqual([]);
+  });
+
+  test('trainerItems drops what a trainer cannot use and anything past four, with a warning', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(trainerItems(['poke_ball', 'revive', 'not_an_item', 'x_attack'], 3)).toEqual(['x_attack']);
+    expect(trainerItems([{ name: 'full_restore', qty: 6 }], 3)).toEqual(Array(4).fill('full_restore'));
+    expect(warn).toHaveBeenCalledTimes(4);
+    warn.mockRestore();
+  });
+
+  test('trainerBattle: items become enemy.items; none leaves it out', () => {
+    const p = trainerBattle(scene(), { name: 'TERRY', party: [mon(18, 59)], ai: 'champions',
+      items: [{ name: 'full_restore', qty: 4 }] });
+    expect(p.battle.enemy.items).toEqual(Array(4).fill('full_restore'));
+    expect(trainerBattle(scene(), { name: 'JOEY', party: [mon(19, 5)] }).battle.enemy).not.toHaveProperty('items');
+  });
+
   test('trainerLines: every in-battle line, blanks left out', () => {
     const text = { start: 'Go!', firstDown: ['Hm.', 'Not bad.'], lastSwitchIn: 'Last one!', lastLowHp: 'Hang on!',
       defeat: 'Aww.', victory: 'Ha!', midFight: '' };
@@ -132,11 +155,40 @@ describe('toBattleConfig builders', () => {
     expect(p.battle.enemy.text).toEqual({ start: 'Ready?', lastSwitchIn: 'You\'re tougher than you look!' });
   });
 
+  test('trainerBattle follows the Battle Style option (SHIFT by default)', () => {
+    expect(trainerBattle(scene(), { name: 'JOEY', party: [mon(19, 5)] }).battle.options).toEqual({ battleStyle: 'shift' });
+    store.commit('game/SET_BATTLE_STYLE', 'set');
+    expect(trainerBattle(scene(), { name: 'JOEY', party: [mon(19, 5)] }).battle.options).toEqual({ battleStyle: 'set' });
+    store.commit('game/SET_BATTLE_STYLE', 'shift');
+  });
+
+  test('every battle payload hands the battle message box the text placeholders', () => {
+    store.state.game.rivalName = 'Gary';
+    const p = wildBattle(scene(), mon(16, 3));
+    expect(typeof p.formatText).toBe('function');
+    expect(p.formatText('{rival} and POK{e}MON')).toBe('Gary and POKéMON');
+  });
+
+  test('trainerBattle fills placeholders in the name and lines (the saved rival name)', () => {
+    store.state.game.rivalName = 'Gary';
+    const p = trainerBattle(scene(), { name: '{rival}', party: [mon(4, 5)],
+      text: { defeat: 'WHAT?\nI picked the wrong POK{e}MON!', victory: ['Yeah!', '{rival} is great!'] } });
+    expect(p.battle.enemy.name).toBe('Gary');
+    expect(p.battle.enemy.text).toEqual({ defeat: 'WHAT?\nI picked the wrong POKéMON!', victory: ['Yeah!', 'Gary is great!'] });
+  });
+
   test('scriptBattle with a stand-in player writes nothing back', () => {
     const p = scriptBattle(scene(), { enemy: { party: [mon(16, 3), mon(19, 3)] }, player: { name: 'TUTOR', party: [mon(19, 5)], bag: { potion: 1 } } });
     expect(p.battle.enemy.party).toHaveLength(1);
     expect(p.battle.player).toMatchObject({ name: 'TUTOR', bag: { potion: 1 } });
     expect(p.meta).toMatchObject({ kind: 'script', writeBack: false });
+  });
+
+  test('scriptBattle canLose: no white-out text, and the result is flagged for applyBattleResult', () => {
+    const p = scriptBattle(scene(), { type: 'trainer', enemy: { name: 'GARY', party: [mon(7, 5)] }, canLose: true });
+    expect(p.battle.options.whiteOut).toBe(false);
+    expect(p.meta).toMatchObject({ kind: 'script', writeBack: true, canLose: true });
+    expect(scriptBattle(scene(), { type: 'trainer', enemy: { name: 'GARY', party: [mon(7, 5)] } }).meta.canLose).toBeUndefined();
   });
 
   test('scriptBattle tutorial: the Old Man catches the Weedle with his one ball', () => {
@@ -151,5 +203,37 @@ describe('toBattleConfig builders', () => {
     expect(out.request.kind).toBe('end');
     expect(out.request.result).toMatchObject({ outcome: 'caught', scripted: true });
     expect(p.meta.writeBack).toBe(false);
+  });
+});
+
+describe('scene launch data', () => {
+  let saved;
+  beforeEach(() => { saved = [store.state.game.bgmVolume, store.state.game.sfxVolume]; });
+  afterEach(() => {
+    store.commit('game/SET_BGM_VOLUME', saved[0]);
+    store.commit('game/SET_SFX_VOLUME', saved[1]);
+  });
+
+  test('sceneVolume maps the 0–20 options onto 0–1, and the battle uses it', () => {
+    store.commit('game/SET_BGM_VOLUME', 5);
+    store.commit('game/SET_SFX_VOLUME', 10);
+    expect(sceneVolume()).toEqual({ music: 0.25, sfx: 0.5 });
+    expect(launchPayload(scene(), {}, {}).volume).toEqual({ music: 0.25, sfx: 0.5 });
+  });
+
+  test('evolutionPayload carries the options volume, the nickname and the asset base', () => {
+    store.commit('game/SET_BGM_VOLUME', 4);
+    store.commit('game/SET_SFX_VOLUME', 20);
+    const done = jest.fn();
+    const p = evolutionPayload(mon(1, 16, { nickname: 'BUDDY' }), 2, done);
+    expect(p.volume).toEqual({ music: 0.2, sfx: 1 });
+    expect(p).toMatchObject({ fromSpecies: 1, toSpecies: 2, fromName: 'BUDDY', canCancel: true, onComplete: done });
+    expect(p.toName).toMatch(/ivysaur/i);
+    expect(p.assets).toEqual({ basePath: expect.any(String) });
+    expect(p).not.toHaveProperty('tilesetBaseUrl');
+  });
+
+  test('evolutionPayload names an un-nicknamed Pokémon by species', () => {
+    expect(evolutionPayload(mon(1, 16), 2, () => {}).fromName).toMatch(/bulbasaur/i);
   });
 });

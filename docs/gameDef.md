@@ -91,6 +91,11 @@ Where a new game starts: the scene key and the player's tile (kanto: `KantoHeroH
 
 ---
 
+### `defaultHealLocation` · `{ map, x, y, charLayer }`
+Where a white-out (and `teleport_to_pokecenter`, and `escape_rope` with no outdoor location) sends the player before the save has a heal location of its own. Like FRLG's respawn at home: kanto uses `{ map: 'KantoHeroHouseF1', x: 8, y: 6, charLayer: 'ground' }`, the tile in front of Mom. Unset, the engine falls back to a fixed KantoWorld tile.
+
+---
+
 ### `availablePokemon` · `'gen_1' | 'gen_2' | 'gen_3' | [min, max] | number[]`
 Species pool used for wild encounters and random learnset fallbacks.
 

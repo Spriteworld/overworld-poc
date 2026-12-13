@@ -3,7 +3,7 @@ import Item from './item.js';
 
 // ─── Factories ────────────────────────────────────────────────────────────────
 
-function makeScene({ itemName = 'Potion', charExists = true } = {}) {
+function makeScene({ itemName = 'Potion', quantity = undefined, charExists = true } = {}) {
   const gameEvents = new Phaser.Events.EventEmitter();
   const char = { remove: jest.fn() };
   return {
@@ -11,7 +11,7 @@ function makeScene({ itemName = 'Potion', charExists = true } = {}) {
       events: gameEvents,
       config: { debug: { console: { interactableShout: false } } },
     },
-    getPropertyFromTile: jest.fn(() => itemName),
+    getPropertyFromTile: jest.fn((_obj, key) => (key === 'quantity' ? quantity : itemName)),
     removeInteraction:   jest.fn(),
     characters:          new Map(charExists ? [['item1', char]] : []),
     _char:               char,
@@ -77,7 +77,21 @@ describe('Item event routing', () => {
     scene.game.events.emit('interact-with-obj', makeTile());
     scene.game.events.emit('textbox-disable');
 
-    expect(pickupListener).toHaveBeenCalledWith('Rare Candy');
+    expect(pickupListener).toHaveBeenCalledWith({ name: 'Rare Candy', qty: 1 });
+  });
+
+  test("a ball's quantity goes into the bag, as its item-get box says", () => {
+    const scene = makeScene({ itemName: 'Rare Candy', quantity: 3 });
+    const item  = new Item(scene);
+    item.event();
+
+    const pickupListener = jest.fn();
+    scene.game.events.on('item-pickup', pickupListener);
+
+    scene.game.events.emit('interact-with-obj', makeTile());
+    scene.game.events.emit('textbox-disable');
+
+    expect(pickupListener).toHaveBeenCalledWith({ name: 'Rare Candy', qty: 3 });
   });
 
   test('removes interaction on textbox-disable', () => {

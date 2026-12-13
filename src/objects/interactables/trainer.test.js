@@ -394,6 +394,20 @@ describe('Trainer walk and battle start', () => {
     expect(cfg.text).toMatchObject({ start: 'Go!', defeat: 'Aww.' });
   });
 
+  test('trainer-items go to the battle as the trainer\'s items (none: an empty list)', () => {
+    const items = [{ propertytype: 'inventory-entry', type: 'class', value: { name: 'hyper_potion', qty: 2 } }];
+    const { scene, entry } = spotAndWalk({ 'trainer-items': items });
+    entry.char._pos = { x: 5, y: 8 };
+    scene._moveFinished.next({ charId: 'trainer_joey' });
+    expect(trainerBattle.mock.calls[0][1].items).toEqual(items);
+
+    trainerBattle.mockClear();
+    const plain = spotAndWalk();
+    plain.entry.char._pos = { x: 5, y: 8 };
+    plain.scene._moveFinished.next({ charId: 'trainer_joey' });
+    expect(trainerBattle.mock.calls[0][1].items).toEqual([]);
+  });
+
   test('the battle sprite falls back to the overworld texture', () => {
     const { scene, entry } = spotAndWalk();
     entry.char._pos = { x: 5, y: 8 };

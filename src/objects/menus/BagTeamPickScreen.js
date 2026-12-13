@@ -1,15 +1,17 @@
 import { gameState } from '@Data/gameState.js';
 import store from '../../store/index.js';
 import { applyRareCandy } from '@Data/items/rareCandyEffect.js';
+import { timeOfDay } from '../../battle/toBattleConfig.js';
 import {
   getSpeciesDisplayName, ITEM_IDS, VITAMIN_STATS, applyVitamin, applyPpUp,
 } from '@spriteworld/data';
-import {
-  SX, SY, SW, SH, PAD,
-  TEXT_STYLE, TEXT_STYLE_BOLD, TEXT_STYLE_BODY, TEXT_STYLE_HINT, TEXT_STYLE_SM,
-} from './layout.js';
-import { monHp, moveName, movePp, gameGeneration } from '@Utilities/monInfo.js';
+import { PartyScreen, PARTY_METRICS } from '@spriteworld/battle';
+import { moveName, movePp, gameGeneration } from '@Utilities/monInfo.js';
 import { getDex } from '@Data/dex.js';
+import { ASSETS_BASE } from '../../battle/assetsBase.js';
+import { SX, SY, SW, SH } from './layout.js';
+import { KIT_SCALE, kitMenu } from './kit.js';
+import { partyToMonViews } from './monViewAdapter.js';
 
 /** Items used on a party Pokémon from the bag, and whether they then need a move picked. */
 const PP_ITEMS = ['pp_up', 'pp_max'];
@@ -24,13 +26,17 @@ export function isPartyItem(id) {
   return id === ITEM_IDS.RARE_CANDY || id in VITAMIN_STATS || PP_ITEMS.includes(id);
 }
 
-const ROW_H   = 44;
-const START_Y = SY + 52;
+/** Logical px the party screen keeps clear inside the sub panel's frame (as the POKéMON screen). */
+const INSET = 4;
+/** The PP items' move menu: wide enough for a move name and its PP. */
+const MOVE_MENU_W = 132;
 
 /**
  * Use a bag item on a party Pokémon: Rare Candy, the vitamins (data `applyVitamin`) and PP Up / PP Max
- * (data `applyPpUp`, after a move is picked). Party members are stored Pokémon; the result is committed with
- * `party/APPLY_RARE_CANDY` or `party/SET_MON` and the item is used up only when it had an effect.
+ * (data `applyPpUp`, after a move is picked). The Pokémon is picked on battle's `PartyScreen`, the POKéMON screen's
+ * cards and detail pane, with the item's question in its prompt; a PP item then lists the Pokémon's moves over the
+ * prompt's right end. Party members are stored Pokémon; the result is committed with `party/APPLY_RARE_CANDY` or
+ * `party/SET_MON` and the item is used up only when it had an effect.
  */
 export default class BagTeamPickScreen {
   constructor(menu) {
@@ -39,15 +45,18 @@ export default class BagTeamPickScreen {
     /** Party index whose move is being picked (PP items), or null while picking the Pokémon. */
     this.movePickFor = null;
     this.moveCursor  = 0;
-  }
-
-  _party() {
-    return gameState.party.filter(Boolean);
+    /** The shared party screen while the route is up. */
+    this.screen = null;
   }
 
   _itemId() {
     const useItem = this.menu.pendingUseItem;
     return useItem?.id ?? useItem;
+  }
+
+  _itemName() {
+    const useItem = this.menu.pendingUseItem;
+    return String(useItem?.label ?? useItem ?? 'ITEM').toUpperCase().replace(/É/g, 'é');
   }
 
   _monName(mon) {
@@ -61,111 +70,103 @@ export default class BagTeamPickScreen {
     this.menu.scene.game.events.emit('toast', text);
   }
 
-  build() {
-    if (this.movePickFor != null) { this._buildMovePick(); return; }
-
-    const { scene, reg } = this.menu;
-    const useItem  = this.menu.pendingUseItem;
-    const itemLabel = useItem?.label ?? useItem;
-    const party    = this._party();
-
+  /** The party as mon views (slots as stored, so a view's index is the party slot). */
+  _views() {
     if (!this.menu.dex) this.menu.dex = getDex();
-    const dex = this.menu.dex;
+    return partyToMonViews(gameState.party, this.menu.dex, gameGeneration());
+  }
 
-    reg(scene.add.text(SX + PAD, SY + 4, `USE ${itemLabel.toUpperCase()}`, TEXT_STYLE_BOLD));
-    reg(scene.add.text(SX + PAD, SY + 26, 'Choose a Pokémon', TEXT_STYLE_BODY));
-
-    party.forEach((mon, i) => {
-      const y          = START_Y + i * ROW_H;
-      const isSelected = i === this.cursor;
-      const entry      = dex.getPokemonById(mon.species);
-      const name       = entry ? getSpeciesDisplayName(entry).toUpperCase() : `#${mon.species}`;
-      const hp         = monHp(mon);
-      const fainted    = hp.current <= 0;
-      const color      = fainted ? '#888888' : '#181818';
-
-      this._drawRow(SX + PAD, y, SW - PAD * 2, isSelected);
-      reg(scene.add.text(SX + PAD + 10, y + 6, `${name}  Lv.${mon.level}`, { ...TEXT_STYLE_BOLD, color }));
-      reg(scene.add.text(SX + PAD + 10, y + 24,
-        fainted ? 'Fainted' : `HP ${hp.current} / ${hp.max}`,
-        { ...TEXT_STYLE_SM, color: fainted ? '#cc0000' : '#555555' }
-      ));
+  build() {
+    const { menu } = this;
+    const scale = KIT_SCALE;
+    const rect = { x: INSET, y: INSET, width: SW / scale - INSET * 2, height: SH / scale - INSET * 2 };
+    const screen = new PartyScreen(menu.scene, {
+      theme: menu.theme, rect, shade: false, generation: gameGeneration(), basePath: ASSETS_BASE, add: false,
     });
-
-    reg(scene.add.text(SX + SW - 16, SY + SH - 32, '▲▼ choose   Z  use   X  back', TEXT_STYLE_HINT)).setOrigin(1, 0);
+    screen.setPosition(SX, SY).setScale(scale);
+    menu.reg(screen);
+    this.screen = screen;
+    const party = this._views();
+    const first = Math.max(0, party.findIndex(Boolean));
+    const picking = this.movePickFor != null;
+    screen.open(party, {
+      prompt: picking ? `Boost which of ${this._monName(gameState.party[this.movePickFor])}'s moves?`
+        : `Use ${this._itemName()} on which POKéMON?`,
+      menu: null,
+      index: party[picking ? this.movePickFor : this.cursor] ? (picking ? this.movePickFor : this.cursor) : first,
+      onPick: (index) => { this.cursor = index; this._pick(index); },
+    });
+    if (picking) this._moveMenu(rect);
   }
 
-  _drawRow(x, y, w, isSelected) {
-    const g = this.menu.scene.add.graphics();
-    g.fillStyle(isSelected ? 0xddeeff : 0xf0f0f0, 1);
-    g.fillRoundedRect(x, y, w, ROW_H - 4, 4);
-    if (isSelected) {
-      g.lineStyle(2, 0x3399ff, 1);
-      g.strokeRoundedRect(x, y, w, ROW_H - 4, 4);
-    }
-    this.menu.reg(g);
-  }
-
-  /** The move list for PP Up / PP Max. */
-  _buildMovePick() {
-    const { scene, reg } = this.menu;
-    const mon = this._party()[this.movePickFor];
-    const itemLabel = this.menu.pendingUseItem?.label ?? this._itemId();
-
-    reg(scene.add.text(SX + PAD, SY + 4, `USE ${String(itemLabel).toUpperCase()}`, TEXT_STYLE_BOLD));
-    reg(scene.add.text(SX + PAD, SY + 26, `Boost which of ${this._monName(mon)}'s moves?`, TEXT_STYLE_BODY));
-
-    (mon?.moves ?? []).forEach((m, i) => {
-      const y  = START_Y + i * ROW_H;
+  /** The PP item's moves (PP now / max) over the prompt's right end, as the party screen's action menu. */
+  _moveMenu(rect) {
+    const mon = gameState.party[this.movePickFor];
+    const items = (mon?.moves ?? []).map((m) => {
       const pp = movePp(m);
-      this._drawRow(SX + PAD, y, SW - PAD * 2, i === this.moveCursor);
-      reg(scene.add.text(SX + PAD + 10, y + 6, moveName(m).toUpperCase(), TEXT_STYLE_BOLD));
-      reg(scene.add.text(SX + PAD + 10, y + 24, `PP ${pp.current} / ${pp.max}`, { ...TEXT_STYLE_SM, color: '#555555' }));
+      return { label: moveName(m).toUpperCase(), value: 'move', detail: `${pp.current}/${pp.max}` };
     });
+    items.push({ label: 'CANCEL', value: 'cancel' });
+    const { menuRow } = PARTY_METRICS;
+    const h = items.length * menuRow + 10;
+    const x = rect.x + rect.width - MOVE_MENU_W - 2;
+    const y = rect.y + rect.height - h - 2;
+    this._moveItems = items;
+    this.menu.reg(kitMenu(this.menu.scene, SX + x * KIT_SCALE, SY + y * KIT_SCALE, MOVE_MENU_W * KIT_SCALE, h * KIT_SCALE, {
+      theme: this.menu.theme, items, index: this.moveCursor, rowHeight: menuRow * KIT_SCALE, textSize: 11,
+    }));
+  }
 
-    reg(scene.add.text(SX + SW - 16, SY + SH - 32, '▲▼ choose   Z  use   X  back', TEXT_STYLE_HINT)).setOrigin(1, 0);
+  rebuild() {
+    this.menu._clearSubTexts();
+    this.build();
   }
 
   nav(delta) {
     if (this.movePickFor != null) {
-      const len = this._party()[this.movePickFor]?.moves?.length ?? 0;
-      this.moveCursor = Math.max(0, Math.min(len - 1, this.moveCursor + delta));
-    } else {
-      const len   = this._party().length;
-      this.cursor = Math.max(0, Math.min(len - 1, this.cursor + delta));
+      const len = (this._moveItems ?? []).length;
+      this.moveCursor = (this.moveCursor + delta + len) % Math.max(1, len);
+      this.rebuild();
+      return;
     }
-    this.menu._clearSubTexts();
-    this.build();
+    this.screen?.handle(delta < 0 ? 'up' : 'down');
+    this.cursor = this.screen?.index ?? this.cursor;
   }
 
   /** X while picking a move goes back to the Pokémon list. Returns true when consumed. */
   back() {
     if (this.movePickFor == null) return false;
     this.movePickFor = null;
-    this.menu._clearSubTexts();
-    this.build();
+    this.rebuild();
     return true;
   }
 
   confirm() {
-    const party   = this._party();
-    const itemId  = this._itemId();
-    if (this.movePickFor != null) { this._usePpItem(party[this.movePickFor], this.moveCursor, itemId); return; }
+    if (this.movePickFor != null) {
+      if (this._moveItems?.[this.moveCursor]?.value === 'cancel') { this.back(); return; }
+      this._usePpItem(gameState.party[this.movePickFor], this.moveCursor, this._itemId());
+      return;
+    }
+    this.screen?.handle('confirm');
+  }
 
-    const mon = party[this.cursor];
+  /** A Pokémon was picked on the party screen. */
+  _pick(index) {
+    const mon = gameState.party[index];
+    const itemId = this._itemId();
     if (!mon) return;
     if (itemId === ITEM_IDS.RARE_CANDY) { this._useRareCandy(mon); return; }
     if (itemId in VITAMIN_STATS)        { this._useVitamin(mon, itemId); return; }
     if (PP_ITEMS.includes(itemId)) {
-      this.movePickFor = this.cursor;
+      this.movePickFor = index;
       this.moveCursor  = 0;
-      this.menu._clearSubTexts();
-      this.build();
+      this.rebuild();
     }
   }
 
   _useRareCandy(mon) {
-    const result = applyRareCandy(mon);
+    const time = this.menu.scene.game.scene.getScene?.('TimeOverlay')?.time;
+    const result = applyRareCandy(mon, undefined, { timeOfDay: timeOfDay(time) });
     if (!result.success) { this._toast(result.message); return; }
 
     store.commit('party/APPLY_RARE_CANDY', {
@@ -210,12 +211,13 @@ export default class BagTeamPickScreen {
     this._finish();
   }
 
-  /** Reset and return to the bag. */
+  /** Reset and return to the bag, where it was. */
   _finish() {
     this.menu.pendingUseItem = null;
     this.cursor              = 0;
     this.movePickFor         = null;
     this.moveCursor          = 0;
-    this.menu._transitionTo('bag');
+    this.screen              = null;
+    this.menu._transitionTo('bag', { keep: true });
   }
 }

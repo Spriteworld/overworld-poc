@@ -1,43 +1,68 @@
+// battle widgets: a Window with 4 px of padding each side and text 6 px a character, both recording what is done to
+// them; centreTextOn records the line it was asked for.
+jest.mock('@spriteworld/battle', () => {
+  const chain = (o) => {
+    o.setOrigin = jest.fn((x, y) => { o.origin = [x, y]; return o; });
+    o.setX      = jest.fn(x => { o.x = x; return o; });
+    o.destroy   = jest.fn(() => { o.destroyed = true; });
+    return o;
+  };
+  class Window {
+    constructor(scene, x, y, w, h, opts) {
+      chain(this);
+      Object.assign(this, { x, y, opts });
+      this.resize(w, h);
+    }
+
+    resize(w, h) {
+      this.windowWidth = w;
+      this.windowHeight = h;
+      this.inner = { x: 4, y: 4, width: w - 8, height: h - 8 };
+      return this;
+    }
+  }
+  return {
+    Window,
+    addText: jest.fn((scene, x, y, str, theme, style, opts) =>
+      chain({ x, y, str, theme, style, opts, displayWidth: String(str).length * 6 })),
+    centreTextOn: jest.fn((text, centreY) => { text.centreY = centreY; return text; }),
+  };
+});
+jest.mock('./windowTheme.js', () => ({ currentWindowTheme: jest.fn(() => ({ key: 'test-theme' })) }));
 jest.mock('../store/index.js', () => ({ __esModule: true, default: { state: { game: {} } } }));
 
+import { addText } from '@spriteworld/battle';
+import { currentWindowTheme } from './windowTheme.js';
 import store from '../store/index.js';
+import { KIT_SCALE } from '../objects/menus/kit.js';
 import { toast } from './toast.js';
 
 // ─── Factories ────────────────────────────────────────────────────────────────
 
-const CHAR_W = 10; // fake glyph width at scale 1
-const LINE_H = 24; // fake line height at scale 1
-
-function makeGraphics() {
-  const g = { kind: 'graphics', calls: [], alpha: 1 };
-  for (const m of ['clear', 'fillStyle', 'lineStyle', 'fillRoundedRect', 'strokeRoundedRect']) {
-    g[m] = jest.fn((...args) => { g.calls.push([m, ...args]); return g; });
-  }
-  g.callsTo  = (m) => g.calls.filter(c => c[0] === m).map(c => c.slice(1));
-  g.setDepth = jest.fn(d => { g.depth = d; return g; });
-  g.setAlpha = jest.fn(a => { g.alpha = a; return g; });
-  return g;
+/** A container stand-in that records its children, scale, depth and alpha. */
+function makeContainer(x, y, children) {
+  const c = { x, y, children, alpha: 1, destroyed: false };
+  c.setScale        = jest.fn(s => { c.scale = s; return c; });
+  c.setDepth        = jest.fn(d => { c.depth = d; return c; });
+  c.setScrollFactor = jest.fn(f => { c.scrollFactor = f; return c; });
+  c.setAlpha        = jest.fn(a => { c.alpha = a; return c; });
+  c.destroy         = jest.fn(() => { c.destroyed = true; });
+  return c;
 }
 
-/** A Text stand-in whose display size follows its text and scale, as Phaser's does. */
-function makeText(x, y, text, style) {
-  const t = { kind: 'text', x, y, text, style, scale: 1, alpha: 1 };
-  Object.defineProperty(t, 'displayWidth',  { get: () => t.text.length * CHAR_W * t.scale });
-  Object.defineProperty(t, 'displayHeight', { get: () => LINE_H * t.scale });
-  t.setText     = jest.fn(s => { t.text = s; return t; });
-  t.setScale    = jest.fn(s => { t.scale = s; return t; });
-  t.setPosition = jest.fn((nx, ny) => { t.x = nx; t.y = ny; return t; });
-  t.setDepth    = jest.fn(d => { t.depth = d; return t; });
-  t.setAlpha    = jest.fn(a => { t.alpha = a; return t; });
-  return t;
-}
-
-/** A scene whose tweens and timers are recorded so the test can finish them by hand. */
+/** A scene whose containers, tweens and timers are recorded so the test can finish them by hand. */
 function makeScene() {
+  const containers = [];
   const tweens = [];
   const timers = [];
   const scene = {
-    add: { graphics: jest.fn(() => makeGraphics()), text: jest.fn((...a) => makeText(...a)) },
+    add: {
+      container: jest.fn((...a) => {
+        const c = makeContainer(...a);
+        containers.push(c);
+        return c;
+      }),
+    },
     tweens: {
       add: jest.fn((cfg) => {
         const tw = { cfg, stop: jest.fn(), complete: () => cfg.onComplete?.() };
@@ -53,93 +78,100 @@ function makeScene() {
       }),
     },
   };
-  return { scene, tweens, timers };
+  return { scene, containers, tweens, timers };
 }
 
 function setup(x = 40, y = 30) {
-  const { scene, tweens, timers } = makeScene();
-  const t = toast(scene, x, y);
-  return { t, scene, tweens, timers, bg: t._bg, text: t._text };
+  const made = makeScene();
+  return { t: toast(made.scene, x, y), ...made };
 }
 
-beforeEach(() => { store.state.game = {}; });
+beforeEach(() => {
+  store.state.game = {};
+  jest.clearAllMocks();
+});
 
 // ─── Construction ─────────────────────────────────────────────────────────────
 
 describe('toast()', () => {
-  test('creates a hidden background and text above everything else', () => {
-    const { bg, text } = setup();
-    expect(bg.alpha).toBe(0);
-    expect(text.alpha).toBe(0);
-    expect(text.depth).toBe(Number.MAX_SAFE_INTEGER);
-    expect(bg.depth).toBe(Number.MAX_SAFE_INTEGER - 1);
-    expect(text.style).toMatchObject({ fontSize: '20px', color: '#ffffff' });
+  test('draws nothing until there is a message', () => {
+    const { containers } = setup();
+    expect(containers).toHaveLength(0);
   });
 });
 
-// ─── showMessage: layout ──────────────────────────────────────────────────────
+// ─── showMessage: the window ──────────────────────────────────────────────────
 
-describe('showMessage layout', () => {
-  test('sets the text inside 20 px of padding and draws a box around it', () => {
-    const { t, bg, text } = setup(40, 30);
+describe('showMessage window', () => {
+  test('a window of the current theme, sized to the text, with it centred on the line', () => {
+    const { t, containers } = setup(40, 30);
     t.showMessage('Saved!');
 
-    expect(text.text).toBe('Saved!');
-    expect([text.x, text.y]).toEqual([60, 50]);
-    const w = 6 * CHAR_W + 40;
-    const h = LINE_H + 40;
-    expect(bg.callsTo('fillRoundedRect')).toEqual([[40, 30, w, h, 10]]);
-    expect(bg.callsTo('strokeRoundedRect')).toEqual([[40, 30, w, h, 10]]);
-    expect(bg.callsTo('fillStyle')).toEqual([[0x000000, 1]]);
-    expect(bg.callsTo('lineStyle')).toEqual([[2, 0xffffff, 1]]);
+    const [box, label] = containers[0].children;
+    expect(box.opts.theme).toEqual({ key: 'test-theme' });
+    expect(box.windowWidth).toBe(4 + 6 * 6 + 4);
+    expect(box.windowHeight).toBe(28);
+    expect(label).toMatchObject({ str: 'Saved!', style: 'window', theme: { key: 'test-theme' }, x: 4 });
+    expect(label.opts.size).toBe(12);
+    expect(label.centreY).toBe(14);
   });
 
-  test('scales the text, padding and corner radius by the current UI scale', () => {
-    const { t, bg, text } = setup(40, 30);
-    store.state.game.uiScale = 2;
+  test('top-left at the toast\'s corner, above everything, fixed to the screen', () => {
+    const { t, containers } = setup(40, 30);
     t.showMessage('Hi');
-
-    expect(text.scale).toBe(2);
-    expect([text.x, text.y]).toEqual([80, 70]);
-    expect(bg.callsTo('fillRoundedRect')[0]).toEqual([40, 30, 2 * CHAR_W * 2 + 80, LINE_H * 2 + 80, 20]);
+    expect(containers[0]).toMatchObject({ x: 40, y: 30, depth: Number.MAX_SAFE_INTEGER, scrollFactor: 0 });
   });
 
-  test('clears the previous box before drawing the next', () => {
-    const { t, bg } = setup();
+  test('scaled as the other windows are: the kit scale times the UI scale', () => {
+    const { t, containers } = setup();
+    t.showMessage('one');
+    expect(containers[0].scale).toBe(KIT_SCALE);
+
+    store.state.game.uiScale = 1.5;
+    t.showMessage('two');
+    expect(containers[1].scale).toBe(KIT_SCALE * 1.5);
+  });
+
+  test('takes the theme for each message (Options → Window Theme)', () => {
+    const { t, containers } = setup();
+    currentWindowTheme.mockReturnValueOnce({ key: 'dark' });
+    t.showMessage('Pallet Town');
+    expect(containers[0].children[0].opts.theme).toEqual({ key: 'dark' });
+    expect(addText.mock.calls[0][4]).toEqual({ key: 'dark' });
+  });
+
+  test('a new message replaces the window showing', () => {
+    const { t, containers } = setup();
     t.showMessage('one');
     t.showMessage('three');
-    expect(bg.calls.filter(c => c[0] === 'clear')).toHaveLength(2);
-    expect(bg.callsTo('fillRoundedRect')[1][2]).toBe(5 * CHAR_W + 40);
+    expect(containers[0].destroyed).toBe(true);
+    expect(containers[1].destroyed).toBe(false);
+    expect(containers[1].children[0].windowWidth).toBe(4 + 5 * 6 + 4);
   });
 });
 
 // ─── showMessage: animation ───────────────────────────────────────────────────
 
 describe('showMessage animation', () => {
-  test('fades in over 450 ms, holds 1.5 s, then fades out over 450 ms', () => {
-    const { t, bg, text, tweens, timers } = setup();
+  test('fades in over 450 ms, holds 1.5 s, then fades out over 450 ms and is gone', () => {
+    const { t, containers, tweens, timers } = setup();
     t.showMessage('Hello');
+    const box = containers[0];
 
+    expect(box.alpha).toBe(0);
     expect(tweens).toHaveLength(1);
-    expect(tweens[0].cfg).toMatchObject({ targets: [bg, text], alpha: 1, duration: 450 });
+    expect(tweens[0].cfg).toMatchObject({ targets: box, alpha: 1, duration: 450 });
     expect(timers).toHaveLength(0);
 
     tweens[0].complete();
     expect(timers[0].delay).toBe(1500);
 
     timers[0].fire();
-    expect(tweens[1].cfg).toMatchObject({ targets: [bg, text], alpha: 0, duration: 450 });
+    expect(tweens[1].cfg).toMatchObject({ targets: box, alpha: 0, duration: 450 });
 
     tweens[1].complete();
+    expect(box.destroyed).toBe(true);
     expect(t._tween).toBeNull();
-  });
-
-  test('starts each message from transparent', () => {
-    const { t, bg, text } = setup();
-    bg.alpha = 1;
-    text.alpha = 1;
-    t.showMessage('again');
-    expect([bg.alpha, text.alpha]).toEqual([0, 0]);
   });
 
   test('a new message while fading in stops the running tween', () => {
@@ -158,12 +190,32 @@ describe('showMessage animation', () => {
     expect(timers[0].remove).toHaveBeenCalled();
   });
 
-  test('a new message while fading out stops the fade-out', () => {
-    const { t, tweens, timers } = setup();
+  test('a new message while fading out stops the fade-out, and the old fade can\'t remove the new window', () => {
+    const { t, containers, tweens, timers } = setup();
     t.showMessage('first');
     tweens[0].complete();
     timers[0].fire();
     t.showMessage('second');
     expect(tweens[1].stop).toHaveBeenCalled();
+    expect(containers[1].destroyed).toBe(false);
+  });
+});
+
+// ─── hide ─────────────────────────────────────────────────────────────────────
+
+describe('hide', () => {
+  test('takes the message away at once and stops its fades', () => {
+    const { t, containers, tweens, timers } = setup();
+    t.showMessage('first');
+    tweens[0].complete();
+    t.hide();
+    expect(containers[0].destroyed).toBe(true);
+    expect(timers[0].remove).toHaveBeenCalled();
+    expect(t._box).toBeNull();
+  });
+
+  test('does nothing with no message showing', () => {
+    const { t } = setup();
+    expect(() => t.hide()).not.toThrow();
   });
 });

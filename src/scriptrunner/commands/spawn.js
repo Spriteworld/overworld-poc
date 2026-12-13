@@ -73,13 +73,21 @@ export default {
       return;
     }
     const npcConfig = { id: cmd.name, 'facing-direction': anchor?.facingDir ?? cmd.facing ?? 'down' };
+    // A spawned NPC's script runs on every interaction unless its trigger says `once`. Without
+    // script-repeatable the NPC plugin runs it once per save (flag npc_interacted_<name>), and the
+    // same name is often spawned by several map scripts (Oak in his lab): after the first talk he
+    // would never speak again.
     if (cmd.trigger && Array.isArray(cmd.trigger.script) && cmd.trigger.script.length) {
       npcConfig.properties = [
-        { name: 'script',         value: normalize(cmd.trigger.script) },
-        { name: 'script-trigger', value: cmd.trigger.trigger ?? 'interact' },
+        { name: 'script',            value: normalize(cmd.trigger.script) },
+        { name: 'script-trigger',    value: cmd.trigger.trigger ?? 'interact' },
+        { name: 'script-repeatable', value: cmd.trigger.once !== true },
       ];
     } else if (Array.isArray(cmd.script) && cmd.script.length) {
-      npcConfig.properties = [{ name: 'script', value: normalize(cmd.script) }];
+      npcConfig.properties = [
+        { name: 'script',            value: normalize(cmd.script) },
+        { name: 'script-repeatable', value: true },
+      ];
     }
     npcPlugin.addToScene(cmd.name, spawnTex, coords, npcConfig);
     if (!spawnTex || runner._scene.textures.exists(spawnTex)) {

@@ -1,5 +1,5 @@
 /**
- * Valid trainer-class / AI-type strings accepted by the battle engine: the trainer presets of battle-pr's
+ * Valid trainer-class / AI-type strings accepted by the battle engine: the trainer presets of battle's
  * `AI_PRESETS` (`src/engine/ai/presets.js`, docs/AI.md). The value is passed as `enemy.ai` and as
  * `enemy.trainerClass` (which picks the battle music).
  */

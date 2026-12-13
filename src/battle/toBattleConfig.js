@@ -1,11 +1,13 @@
-import { ScriptedBattle } from '@spriteworld/battle/engine';
+import { ScriptedBattle, aiItemType, MAX_TRAINER_ITEMS } from '@spriteworld/battle/engine';
+import { getBattleItemEffect, getSpeciesDisplayName } from '@spriteworld/data';
 import { getGameDef, battleFeatures } from '@Data/gameDef.js';
-import { dexSpec } from '@Data/dex.js';
+import { dexSpec, getDex } from '@Data/dex.js';
 import { resolveItemId } from '@Data/itemDefs.js';
-import { gameGeneration } from '@Utilities/monInfo.js';
+import { gameGeneration, monIsShiny } from '@Utilities/monInfo.js';
 import { battleThemeSpec } from '@Utilities/windowTheme.js';
 import { getBattleTheme } from '@Utilities/tiles.js';
 import { rng } from '@Utilities/rng.js';
+import { expandText, expandPages } from '@Utilities/textTokens.js';
 import store from '../store/index.js';
 import { ASSETS_BASE } from './assetsBase.js';
 
@@ -57,7 +59,7 @@ export function ownedBadges(flags = store.state.game.gameFlags, def = getGameDef
 }
 
 /** Dex numbers registered as caught (Repeat Ball, the critical capture chance). */
-export function caughtSpecies(entries = store.state.pokedex.entries) {
+export function caughtSpecies(entries = store.getters['pokedex/entries']) {
   return Object.entries(entries ?? {}).filter(([, e]) => e?.caught).map(([id]) => Number(id));
 }
 
@@ -84,7 +86,7 @@ export function playerSide(s = store) {
     party: s.state.party.list,
     bag: storeBag(s),
     badges: ownedBadges(s.state.game.gameFlags),
-    caughtSpecies: caughtSpecies(s.state.pokedex.entries),
+    caughtSpecies: caughtSpecies(s.getters?.['pokedex/entries'] ?? s.state.pokedex.entries),
   };
 }
 
@@ -103,6 +105,42 @@ function baseConfig(scene, type) {
 }
 
 /**
+ * The battle and evolution scenes' `volume` ({music, sfx}, 0–1) from the game's options (0–20).
+ * @param {object} [g] - the game store state
+ * @returns {{music: number, sfx: number}}
+ */
+export function sceneVolume(g = store.state.game) {
+  return { music: (g.bgmVolume ?? 12) / 20, sfx: (g.sfxVolume ?? 20) / 20 };
+}
+
+/**
+ * EvolutionScene launch data for a stored Pokémon evolving into `into`: one builder for every evolution
+ * (after a battle, Rare Candy), so they all show the nickname, use the options' volume and load from the asset base.
+ * @param {object} mon - the stored Pokémon
+ * @param {number} into - the species it evolves into
+ * @param {function(boolean): void} onComplete - called with whether it evolved
+ * @returns {object}
+ */
+export function evolutionPayload(mon, into, onComplete) {
+  const dex = getDex();
+  const nameOf = id => {
+    try { return getSpeciesDisplayName(dex.getPokemonById(id)) || `#${id}`; } catch { return `#${id}`; }
+  };
+  return {
+    fromSpecies: mon.species,
+    toSpecies:   into,
+    fromName:    mon.nickname || nameOf(mon.species),
+    toName:      nameOf(into),
+    shiny:       monIsShiny(mon),
+    gender:      mon.gender ?? null,
+    assets:      { basePath: ASSETS_BASE },
+    volume:      sceneVolume(),
+    canCancel:   true,
+    onComplete,
+  };
+}
+
+/**
  * Wrap a battle (config or driver) as the `battle-start` payload.
  * @param {object} scene - the map scene (its battle-theme map setting picks the background)
  * @param {object} battle - a BattleConfig or a driver
@@ -115,8 +153,10 @@ export function launchPayload(scene, battle, meta) {
     assets: { basePath: ASSETS_BASE, background: getBattleTheme(scene) },
     theme: battleThemeSpec(),
     speed: TEXT_SPEED[g.textSpeed] ?? 1,
-    volume: { music: (g.bgmVolume ?? 12) / 20, sfx: (g.sfxVolume ?? 20) / 20 },
+    volume: sceneVolume(g),
     fov: g.fov,
+    // The battle's message box fills in the same placeholders as the overworld text box ({rival}, {player}, {e}, …).
+    formatText: expandText,
     meta: { writeBack: true, nuzlockeFlag: null, ...meta },
   };
 }
@@ -196,27 +236,64 @@ export function trainerLines(text = {}, teamSize = 1) {
 }
 
 /**
+ * battle's `enemy.items` from a trainer's item list (Tiled `trainer-items` / start_battle `items`): up to
+ * MAX_TRAINER_ITEMS (4) item ids, each used once by the AI (battle docs/AI.md "Trainer items").
+ * - An entry is an `inventory-entry` (`{name, qty}`, qty copies), or a bare item name or id.
+ * - Names go through data's item lookup, so `Full Restore`, `FULL_RESTORE` and `full_restore` are the same item.
+ * - Items a trainer can't use in the generation (balls, revives, PP items, unknown names) are dropped with a
+ *   warning, and so is anything past the fourth item.
+ * @param {Array<{name: string, qty?: number}|string>|undefined} entries
+ * @param {number|string} generation
+ * @returns {string[]}
+ */
+export function trainerItems(entries, generation) {
+  const out = [];
+  for (const raw of Array.isArray(entries) ? entries : []) {
+    const entry = raw && raw.type === 'class' && 'value' in raw ? raw.value : raw;
+    const name = typeof entry === 'string' ? entry : entry?.name;
+    if (typeof name !== 'string' || name.trim() === '') continue;
+    const qty = typeof entry === 'string' ? 1 : Math.max(0, Math.floor(entry.qty ?? 1));
+    const effect = getBattleItemEffect(name.trim(), generation);
+    if (!aiItemType(effect)) {
+      console.warn(`[trainerItems] a trainer can't use "${name}" in Gen ${generation}; dropped`);
+      continue;
+    }
+    for (let i = 0; i < qty; i++) out.push(effect.id);
+  }
+  if (out.length > MAX_TRAINER_ITEMS) {
+    console.warn(`[trainerItems] a trainer carries at most ${MAX_TRAINER_ITEMS} items; dropped ${out.slice(MAX_TRAINER_ITEMS).join(', ')}`);
+  }
+  return out.slice(0, MAX_TRAINER_ITEMS);
+}
+
+/**
  * A trainer battle.
  * @param {object} scene
  * @param {object} trainer
- * @param {string} trainer.name
+ * @param {string} trainer.name - may use placeholders, e.g. `{rival}` (textTokens.js)
  * @param {object[]} trainer.party - stored Pokémon
  * @param {string} [trainer.ai] - the AI type (aiTypes.js)
  * @param {number} [trainer.prizeMoney]
  * @param {string|null} [trainer.sprite] - a path under basePath (trainerSpritePath)
  * @param {TrainerText} [trainer.text] - the trainer's lines in battle (trainerLines)
+ * @param {Array<object|string>} [trainer.items] - items the trainer's AI may use (trainerItems)
  */
-export function trainerBattle(scene, { name, party, ai = 'trainer', prizeMoney = 0, sprite = null, text = {} }) {
-  const lines = trainerLines(text, party.length);
+export function trainerBattle(scene, { name, party, ai = 'trainer', prizeMoney = 0, sprite = null, text = {}, items = [] }) {
+  // The name and lines take the text box's placeholders ({rival}, {player}, {e}, …: textTokens.js).
+  const lines = Object.fromEntries(Object.entries(trainerLines(text, party.length)).map(([k, v]) => [k, expandPages(v)]));
   const config = {
     ...baseConfig(scene, 'trainer'),
+    // The Battle Style option: SHIFT offers a switch before the trainer's next Pokémon.
+    options: { battleStyle: store.state.game.battleStyle === 'set' ? 'set' : 'shift' },
     player: playerSide(),
     enemy: {
-      name, party, ai, trainerClass: ai, prizeMoney,
+      name: expandText(name), party, ai, trainerClass: ai, prizeMoney,
       ...(sprite ? { sprite } : {}),
       ...(Object.keys(lines).length ? { text: lines } : {}),
     },
   };
+  const bag = trainerItems(items, config.generation);
+  if (bag.length) config.enemy.items = bag;
   return launchPayload(scene, config, { kind: 'trainer', isTrainer: true });
 }
 
@@ -230,9 +307,11 @@ export function trainerBattle(scene, { name, party, ai = 'trainer', prizeMoney =
  * @param {{name?: string, party?: object[], bag?: Object.<string, number>}} [opts.player] - a stand-in player
  * @param {boolean} [opts.tutorial] - play the battle from `script`
  * @param {boolean} [opts.alwaysCatch] - every ball catches (the tutorial's `force_catch`)
+ * @param {boolean} [opts.canLose] - a loss isn't a white-out (`can_lose`): no white-out text, and
+ *   applyBattleResult heals the party instead of charging money and warping
  * @param {Array<object>} [opts.script] - ScriptedBattle entries (tutorial)
  */
-export function scriptBattle(scene, { type = 'wild', enemy, player = null, tutorial = false, alwaysCatch = false, script = [] }) {
+export function scriptBattle(scene, { type = 'wild', enemy, player = null, tutorial = false, alwaysCatch = false, canLose = false, script = [] }) {
   let payload;
   if (type === 'trainer') {
     payload = trainerBattle(scene, enemy);
@@ -249,11 +328,12 @@ export function scriptBattle(scene, { type = 'wild', enemy, player = null, tutor
     };
   }
   if (alwaysCatch) config.options = { ...config.options, alwaysCatch: true };
+  if (canLose) config.options = { ...config.options, whiteOut: false };
   if (tutorial) {
     config.options = { ...config.options, exp: false, pokerus: false };
     payload.battle = new ScriptedBattle(config, { script });
   }
-  payload.meta = { ...payload.meta, kind: 'script', writeBack: !player && !tutorial };
+  payload.meta = { ...payload.meta, kind: 'script', writeBack: !player && !tutorial, ...(canLose ? { canLose: true } : {}) };
   return payload;
 }
 

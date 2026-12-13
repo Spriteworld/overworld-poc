@@ -516,6 +516,72 @@ describe('warp_player', () => {
   });
 });
 
+describe('warp_to_variant', () => {
+  function setup({ known = ['player'], positions = { player: { x: 7, y: 9 } }, layers = { player: 'upper' } } = {}) {
+    const player = makeChar('player', { getFacingDirection: jest.fn(() => 'right') });
+    const scene  = makeScene({ chars: [player], ge: makeGridEngine({ known, positions, layers }) });
+    scene.config = { mapName: 'Lab' };
+    return { player, scene, runner: makeRunner(scene) };
+  }
+
+  test('locks the player and fades out, then restarts this map with the variant on the same tile', () => {
+    const { player, scene, runner } = setup();
+    movement.warp_to_variant(runner, { variant: 'night' });
+
+    expect(player.disableMovement).toHaveBeenCalled();
+    expect(scene.game.events.emit).toHaveBeenCalledWith('script-runner-end');
+    expect(scene.cameras.main.fadeOut).toHaveBeenCalledWith(500, 0, 0, 0);
+    expect(runner._startScene).not.toHaveBeenCalled();
+
+    scene.fadeHandlers.camerafadeoutcomplete();
+    expect(store.commit).toHaveBeenCalledWith('game/SET_PLAYER_FACING', 'right');
+    expect(runner._startScene).toHaveBeenCalledWith('Lab', {
+      playerLocation: { x: 7, y: 9, charLayer: 'upper' },
+      variant: 'night',
+    });
+    expect(runner._step).not.toHaveBeenCalled();
+  });
+
+  test('reads the position after the fade, not before', () => {
+    const { scene, runner } = setup();
+    movement.warp_to_variant(runner, { variant: 'night' });
+    scene.gridEngine.getPosition.mockReturnValue({ x: 8, y: 9 });
+    scene.fadeHandlers.camerafadeoutcomplete();
+    expect(runner._startScene.mock.calls[0][1].playerLocation).toEqual({ x: 8, y: 9, charLayer: 'upper' });
+  });
+
+  test('an empty variant goes back to the base map', () => {
+    const { scene, runner } = setup();
+    movement.warp_to_variant(runner, { variant: '' });
+    scene.fadeHandlers.camerafadeoutcomplete();
+    expect(runner._startScene).toHaveBeenCalledWith('Lab', { playerLocation: { x: 7, y: 9, charLayer: 'upper' } });
+  });
+
+  test('defaults the layer to ground', () => {
+    const { scene, runner } = setup({ layers: {} });
+    movement.warp_to_variant(runner, { variant: 'night' });
+    scene.fadeHandlers.camerafadeoutcomplete();
+    expect(runner._startScene.mock.calls[0][1].playerLocation.charLayer).toBe('ground');
+  });
+
+  test('falls back to the stored player tile when the player is not on the grid', () => {
+    const { scene, runner } = setup({ known: [] });
+    store.state.game.playerTile = { x: 2, y: 3, charLayer: 'ground' };
+    movement.warp_to_variant(runner, { variant: 'night' });
+    scene.fadeHandlers.camerafadeoutcomplete();
+    expect(runner._startScene).toHaveBeenCalledWith('Lab', { playerLocation: { x: 2, y: 3, charLayer: 'ground' }, variant: 'night' });
+  });
+
+  test('without a current map it warns and steps', () => {
+    const { scene, runner } = setup();
+    scene.config = {};
+    movement.warp_to_variant(runner, { variant: 'night' });
+    expect(warnSpy).toHaveBeenCalled();
+    expect(runner._step).toHaveBeenCalledTimes(1);
+    expect(scene.cameras.main.fadeOut).not.toHaveBeenCalled();
+  });
+});
+
 describe('walk_warp_continue', () => {
   function setup(positions = { player: { x: 0, y: 0 } }) {
     const player = makeChar('player', { getFacingDirection: jest.fn(() => 'right') });

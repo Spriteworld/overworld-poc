@@ -1,6 +1,6 @@
 import {
   test, expect, launch, teleport, face, step, player, playBattle, waitBackOnMap, waitForEvent, events, clearEvents,
-  storeState, closeText, setParty, fullParty, STRONG, findObjects, standFacing, press, inputOn, textboxOpen,
+  storeState, closeText, setParty, fullParty, STRONG, answerNickname, findObjects, standFacing, press, inputOn, textboxOpen,
   battleStatus, waitForMap, texts,
 } from './fixtures.js';
 
@@ -56,12 +56,13 @@ test('catch with a full party: the Pokémon goes to the box and the Pokédex mar
 
   const end = await playBattle(page, { choose: throwFirstBall });
   expect(end.result.catches?.length ?? (end.result.caught ? 1 : 0)).toBe(1);
+  await answerNickname(page, 'CATCHY'); // back on the map, the catch is offered a nickname
   await waitBackOnMap(page, 'Test');
 
   const st = await storeState(page);
   expect(st.party).toHaveLength(6);
   const caught = st.box.at(-1);
-  expect(caught).toMatchObject({ ball: 'master_ball' });
+  expect(caught).toMatchObject({ ball: 'master_ball', nickname: 'CATCHY' });
   expect(st.pokedex.entries[caught.species]).toMatchObject({ caught: true });
   expect(st.bag.pokeballs ?? []).not.toContainEqual(expect.objectContaining({ id: 'master_ball' }));
 });
@@ -75,7 +76,9 @@ test('white-out: losing costs money, heals the party and sends the player to the
 
   const end = await playBattle(page);
   expect(end.result.outcome).toBe('lose');
-  const heal = before.healLocation ?? { map: 'KantoWorld', x: 74, y: 287 };
+  // No Pokémon Center visited yet: the world's default (Kanto: the player's house), else the engine's fallback.
+  const heal = before.healLocation ?? await page.evaluate(() => window.__sw.getGameDef().defaultHealLocation)
+    ?? { map: 'KantoWorld', x: 74, y: 287 };
   await waitBackOnMap(page, heal.map, { timeout: 60_000 });
   await expect.poll(() => player(page)).toMatchObject({ x: heal.x, y: heal.y });
 
@@ -136,6 +139,14 @@ test('trainer: sight, intro text, battle, prize money, defeated flag, then post-
 
   const start = await waitForEvent(page, 'battle-start', { timeout: 20_000 });
   expect(start.meta).toMatchObject({ isTrainer: true });
+  // Keep the engine's log: the scene drops its driver when it closes.
+  await page.evaluate(() => {
+    window.__swBattleLog = null;
+    const grab = setInterval(() => {
+      const s = window.__sw.game.scene.getScene('BattleScenePR');
+      if (s?.driver?.log) { window.__swBattleLog = s.driver.log; clearInterval(grab); }
+    }, 20);
+  });
   const end = await playBattle(page);
   expect(end.result.outcome).toBe('win');
   expect(end.result.money).toBeGreaterThan(0);
@@ -144,6 +155,11 @@ test('trainer: sight, intro text, battle, prize money, defeated flag, then post-
   const st = await storeState(page);
   expect(st.flags[flag]).toBe(true);
   expect(st.money).toBe(1000 + end.result.money);
+  // Each Pokémon he sent out is seen in the Pokédex (src/battle/seenDriver.js), none caught.
+  const sentOut = await page.evaluate(() => window.__swBattleLog.all
+    .filter(e => e.type === 'switch:in' && e.side === 1).map(e => Number(e.species)));
+  expect(sentOut.length).toBeGreaterThan(0);
+  for (const id of sentOut) expect(st.pokedex.entries[id]).toMatchObject({ seen: true, caught: false });
 
   // Beaten: no second battle, and Z gets the post-defeat line.
   await expect.poll(() => inputOn(page)).toBe(true);
@@ -241,6 +257,7 @@ test('nuzlocke: the first catch in a zone sets its flag, and the next battle the
   expect(first.meta.nuzlockeFlag).toBe('nuzlocke_caught_area4_grass');
   const end = await playBattle(page, { choose: throwFirstBall });
   expect(end.result.catches, JSON.stringify({ outcome: end.result.outcome, turns: end.result.turns, screens: [...end.screens] })).toHaveLength(1);
+  await answerNickname(page);
   await waitBackOnMap(page, 'Test');
   expect((await storeState(page)).flags.nuzlocke_caught_area4_grass).toBe(true);
 

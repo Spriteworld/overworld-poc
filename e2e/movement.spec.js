@@ -195,7 +195,8 @@ test('effect zones: each effect_type on the map builds its effect', async ({ pag
 });
 
 test('zone weather: crossing into a zone with other weather fades it out and back in', async ({ page, errors }) => {
-  await launch(page, 'scene:KantoWorld');
+  // With a Pokémon, or Oak stops the player leaving Pallet Town for Route 1.
+  await launch(page, 'scene:KantoWorld', { flags: { has_pokemon: true } });
   // A zone with weather whose top edge has a walkable column into the zone above (Pallet Town's rain → Route 1).
   const zone = await page.evaluate(() => {
     const g = window.__sw.game;
@@ -265,7 +266,8 @@ test('zone weather: crossing into a zone with other weather fades it out and bac
 });
 
 test('zone music: crossing into a zone with other music cross-fades the tracks', async ({ page, errors }) => {
-  await launch(page, 'scene:KantoWorld');
+  // With a Pokémon, or Oak stops the player leaving Pallet Town for Route 1.
+  await launch(page, 'scene:KantoWorld', { flags: { has_pokemon: true } });
   // Pallet Town has its own music; Route 1 above it has none yet, so give it a track for the test.
   const zone = await page.evaluate(() => {
     const g = window.__sw.game;

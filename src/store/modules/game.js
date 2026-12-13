@@ -4,6 +4,12 @@ import { getGameDef } from '@Data/gameDef.js';
 import { FOV_MIN, FOV_MAX, FOV_DEFAULT } from '@Utilities/fovZoom.js';
 import { clampUiScale } from '@Utilities/uiScale.js';
 
+/** Nickname Pokémon option: 'ask' (YES / NO, the games' way), 'off' (never asked), 'always' (nuzlocke: named every time). */
+export const NICKNAME_MODES = ['ask', 'off', 'always'];
+/** Battle style option: 'shift' (offered a switch when a trainer's Pokémon faints) or 'set' (not). */
+export const BATTLE_STYLES = ['shift', 'set'];
+const oneOf = (list, v, fallback) => (list.includes(v) ? v : fallback);
+
 const clampFov = (v) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(FOV_MAX, Math.max(FOV_MIN, n)) : FOV_DEFAULT;
@@ -38,6 +44,8 @@ export default {
     sfxVolume:    2,           // 0–20 (each step = 5%)
     alwaysRun:    false,       // move at run speed without holding B (requires Running Shoes)
     autoSurf:     false,       // walking into water auto-mounts surf (requires has_surf)
+    nicknameMode: 'ask',       // offer a nickname for new Pokémon: 'ask' | 'off' | 'always' (NICKNAME_MODES)
+    battleStyle:  'shift',     // trainer battles: 'shift' offers a switch before their next Pokémon, 'set' doesn't
     uiScale:      1.0,         // multiplier on HUD/menu sizes — bigger value = larger UI
     fov:          FOV_DEFAULT, // overworld field of view, 0 (GBA 15x10 tiles, default) – 10 (widest)
     windowTheme:  'auto',      // battle-pr UI theme for menus, textbox and battles: 'auto' | 'light' | 'dark' (docs/MenuThemes.md)
@@ -81,6 +89,12 @@ export default {
     SET_AUTO_SURF(state, v) {
       state.autoSurf = !!v;
     },
+    SET_NICKNAME_MODE(state, v) {
+      state.nicknameMode = oneOf(NICKNAME_MODES, v, 'ask');
+    },
+    SET_BATTLE_STYLE(state, v) {
+      state.battleStyle = oneOf(BATTLE_STYLES, v, 'shift');
+    },
     SET_UI_SCALE(state, v) {
       state.uiScale = clampUiScale(v);
     },
@@ -116,6 +130,8 @@ export default {
       if (opts.sfxVolume != null) state.sfxVolume = opts.sfxVolume;
       if (opts.alwaysRun != null) state.alwaysRun = !!opts.alwaysRun;
       if (opts.autoSurf  != null) state.autoSurf  = !!opts.autoSurf;
+      if (opts.nicknameMode != null) state.nicknameMode = oneOf(NICKNAME_MODES, opts.nicknameMode, 'ask');
+      if (opts.battleStyle  != null) state.battleStyle  = oneOf(BATTLE_STYLES, opts.battleStyle, 'shift');
       if (opts.uiScale   != null) state.uiScale   = clampUiScale(opts.uiScale);
       if (opts.fov       != null) state.fov       = clampFov(opts.fov);
       if (opts.windowTheme != null) state.windowTheme = opts.windowTheme || 'auto';
@@ -163,6 +179,7 @@ export default {
       state.trainerId = saved.trainerId ?? generateTid();
       state.secretId  = saved.secretId ?? generateTid();
       if (saved.playerName   != null) state.playerName   = saved.playerName;
+      if (saved.rivalName    != null) state.rivalName    = saved.rivalName;
       if (saved.playerSprite != null) state.playerSprite = saved.playerSprite;
       if (saved.onBike        != null) state.onBike        = saved.onBike;
       if (saved.onSurf        != null) state.onSurf        = saved.onSurf;

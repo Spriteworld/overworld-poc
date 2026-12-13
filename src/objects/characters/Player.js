@@ -141,7 +141,7 @@ export default class extends Character {
     const im = getInputManager();
 
     let moveSpeed = 4;
-    const hasShoes = this.config.scene.game.config.gameFlags.has_running_shoes;
+    const hasShoes = store.state.game.gameFlags.has_running_shoes;
     const runHeld  = !!im?.isDown(Action.RUN);
     // alwaysRun on → runs by default, B walks. Off → walks by default, B runs.
     // Maps can disable running entirely via map-settings.can_run (e.g. ceremony
@@ -181,6 +181,7 @@ export default class extends Character {
     Character.prototype.bikeOnEnter.call(this);
     const cam = this.config.scene.cameras.main;
     cam.setFollowOffset((cam.followOffset.x - Tile.WIDTH / 2) + 8, cam.followOffset.y);
+    this._setOnBike(true);
   }
 
   /** Override: restore texture/mapping and undo the camera x shift. */
@@ -188,6 +189,28 @@ export default class extends Character {
     Character.prototype.bikeOnExit.call(this);
     const cam = this.config.scene.cameras.main;
     cam.setFollowOffset((cam.followOffset.x + Tile.WIDTH / 2) - 8, cam.followOffset.y);
+    this._setOnBike(false);
+  }
+
+  /**
+   * The BIKE state owns the store's `onBike` and `player-bike-change`, so every way off the bike (the Bicycle, a
+   * warp to a no-bike map, riding into water with autoSurf, A at the water) leaves them right. Only on a change:
+   * a loaded save that was on the bike enters BIKE with `onBike` already set.
+   */
+  _setOnBike(on) {
+    if (store.state.game.onBike === on) return;
+    store.commit('game/SET_ON_BIKE', on);
+    this.config.scene.game.events.emit('player-bike-change', on);
+  }
+
+  /**
+   * Can the player get onto (x, y) by surfing from land? It must be water with no rock, wall or building on another
+   * layer (`hasNonWaterCollision`) and nobody on it: the mount hops onto the tile, so anything else would put the
+   * player inside it. Used by A at the water, autoSurf and the Surf item.
+   */
+  canSurfOnto(x, y) {
+    const scene = this.config.scene;
+    return !!scene.isWaterTile?.(x, y) && !scene.hasNonWaterCollision?.(x, y) && !scene.isCharacterOnTile?.(x, y);
   }
 
   /**
@@ -306,7 +329,8 @@ export default class extends Character {
     // react. Gen 3-style: release, re-press, dismount.
     const im = getInputManager();
     const FRESH_PRESS_MS = 150;
-    if ((im?.getDuration(dir) ?? 0) > FRESH_PRESS_MS) {
+    // dir is a Direction ('UP'); the InputManager holds Actions ('up'), keyed by the same names.
+    if ((im?.getDuration(Action[dir]) ?? 0) > FRESH_PRESS_MS) {
       this.look(dir);
       return;
     }
@@ -399,15 +423,17 @@ export default class extends Character {
 
     // Fallback: mount surf when facing a water tile. has_surf gates the
     // actual mount; without it, surface a Gen 3-style hint so the player
-    // knows why nothing happened. Skip both if the tile isn't water.
+    // knows why nothing happened. Skip both if the tile isn't water, and
+    // don't mount onto water with a rock, wall or someone on it (canSurfOnto).
     if (!store.state.game.onSurf && this.config.scene.isWaterTile?.(facingTile.x, facingTile.y)) {
-      if (store.state.game.gameFlags?.has_surf) {
-        this.stateMachine.setState(this.stateDef.SURF);
-        store.commit('game/SET_ON_SURF', true);
+      if (!store.state.game.gameFlags?.has_surf) {
+        this.config.scene.game.events.emit('textbox-changedata',
+          'The water is a deep blue...');
         return true;
       }
-      this.config.scene.game.events.emit('textbox-changedata',
-        'The water is a deep blue...');
+      if (this._isHopping || !this.canSurfOnto(facingTile.x, facingTile.y)) return false;
+      this.stateMachine.setState(this.stateDef.SURF);
+      store.commit('game/SET_ON_SURF', true);
       return true;
     }
 
@@ -437,11 +463,13 @@ export default class extends Character {
       const targetIsWater = !!this.config.scene.isWaterTile?.(target.x, target.y);
 
       if (targetIsWater && !inSurf) {
-        // Auto-mount path: both flags set and not already mid-move.
+        // Auto-mount path: both flags set, not already mid-move, and water
+        // the mount can hop onto (no rock, wall or someone there).
         if (
           store.state.game.autoSurf &&
           store.state.game.gameFlags?.has_surf &&
-          !this.gridengine.isMoving(this.config.id)
+          !this.gridengine.isMoving(this.config.id) &&
+          this.canSurfOnto(target.x, target.y)
         ) {
           autoSurfStep = true;
         } else {

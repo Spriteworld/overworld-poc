@@ -290,38 +290,12 @@ describe('OverworldEncounter init', () => {
   });
 });
 
-// ─── table parsing ────────────────────────────────────────────────────────────
+// ─── table names ────────────────────────────────────────────────────────────
 
-describe('OverworldEncounter _parseEncounterTable', () => {
+describe('OverworldEncounter._extractTableNames', () => {
   const plugin = () => new OverworldEncounter(makeScene());
 
-  test('null or empty input gives null', () => {
-    expect(plugin()._parseEncounterTable(null)).toBeNull();
-    expect(plugin()._parseEncounterTable([])).toBeNull();
-    expect(plugin()._parseEncounterTable([[{ value: { grass: [] } }]])).toBeNull();
-  });
-
-  test('unwraps class wrappers into named tables of slots', () => {
-    const t = plugin()._parseEncounterTable([tableFragment('route1', { grass: [PIDGEY()], surf: [{ species: 'Tentacool', rarity: 1 }] })]);
-    expect(t).toEqual({
-      route1: { name: 'route1', slots: { grass: [PIDGEY()], surf: [{ species: 'Tentacool', rarity: 1 }] } },
-    });
-  });
-
-  test('accepts plain objects and merges tables of the same name', () => {
-    const t = plugin()._parseEncounterTable([
-      [{ name: 'r', grass: [PIDGEY()] }],
-      [{ name: 'r', surf: [{ species: 'Tentacool', rarity: 1 }] }],
-    ]);
-    expect(Object.keys(t.r.slots)).toEqual(['grass', 'surf']);
-  });
-
-  test('drops entries without a species and empty slots', () => {
-    const t = plugin()._parseEncounterTable([[{ name: 'r', grass: [{ rarity: 5 }, PIDGEY()], surf: [], night: [{ rarity: 1 }] }]]);
-    expect(t.r.slots).toEqual({ grass: [PIDGEY()] });
-  });
-
-  test('_extractTableNames lists the names in a fragment', () => {
+  test('lists the names in a fragment', () => {
     const p = plugin();
     expect(p._extractTableNames([...tableFragment('a', {}), { name: 'b' }, { value: {} }])).toEqual(['a', 'b']);
     expect(p._extractTableNames('nope')).toEqual([]);
@@ -425,9 +399,9 @@ describe('OverworldEncounter _buildWild', () => {
     });
   });
 
-  test('marks the species seen in the Pokédex', () => {
+  test('does not mark the species seen: spawns are built ahead across the map', () => {
     plugin()._buildWild(tile, TABLE);
-    expect(store.commit).toHaveBeenCalledWith('pokedex/SEE', 16);
+    expect(store.commit).not.toHaveBeenCalledWith('pokedex/SEE', expect.anything());
   });
 
   test('an unknown species warns and falls back to a random one', () => {
@@ -612,6 +586,12 @@ describe('OverworldEncounter battle', () => {
     expect(wildBattle).toHaveBeenCalledWith(scene, spawn.wild.mon, { zone: spawn.wild.tile });
     expect(battle).toHaveBeenCalledWith({ wild: spawn.wild.mon, zone: spawn.wild.tile });
     expect(plugin._behaviour.ow_enc_2_2.mode).toBe('battling');
+  });
+
+  test('neither spawning nor starting a battle marks the Pokédex: the battle does, when it appears', () => {
+    const { scene } = setup();
+    enter(scene, 2, 2);
+    expect(store.commit).not.toHaveBeenCalledWith('pokedex/SEE', expect.anything());
   });
 
   test('the trigger follows the Pokémon\'s current position', () => {

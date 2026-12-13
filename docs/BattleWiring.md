@@ -156,6 +156,10 @@ The Gen 3 rules (pokeemerald `pokemon.c`):
   call the adapter.
 - **OverworldUI:**
   - Launch, get and stop `SCENE_KEY` (imported from `@spriteworld/battle`).
+  - Launch it through `withPokedexSeen(payload)` (`src/battle/seenDriver.js`): the battle becomes a driver that
+    passes everything to the engine and commits `pokedex/SEE` for each `switch:in` on the enemy side, so the
+    Pokédex marks what the player actually saw (a trainer's whole team only if the battle reaches it). Skipped
+    when nothing is written back (a `scripted` battle or `meta.writeBack: false`).
   - Rewrite `battle-complete` from the `BattleResult`:
     - `result.party` → `party/SYNC_AFTER_BATTLE`, matched by `pid`, writing the stored shape field for field.
     - `result.catches` → party or box, setting `tid`, `ball` and the Pokédex caught flag.
@@ -181,7 +185,7 @@ The Gen 3 rules (pokeemerald `pokemon.c`):
 - **Box:** the `box` array in the party store holds the same shape. It is saved per slot (`sw_box_slot<n>`), filled by
   catches when the party is full and by the `move_to_box` script command, and emptied through the PC
   (`src/utilities/PcMenu.js`, `party/WITHDRAW_FROM_BOX`).
-- **Readers:** the menus (TeamScreen, now through `monViewAdapter`; MonDetail, helpers, BagTeamPick), Rare Candy, `REPLACE_MOVE`, `ADD_POKEMON`,
+- **Readers:** the menus (TeamScreen, now through `monViewAdapter`; helpers, BagTeamPick), Rare Candy, `REPLACE_MOVE`, `ADD_POKEMON`,
   healing and the debug party builder move to the new field names (about 45 references in 15 files).
 
 ## 5. Steps
@@ -210,7 +214,7 @@ Each step leaves both projects green: character `npx jest`, then `npm run build`
    - Rare Candy reads data's level-up learnset for the generation (`getLevelUpMoves`; it used to look up FRLG
      learnsets by dex number, which never matched), the species' growth rate, and a held Everstone
      (`holdEffectOf`).
-   - The menus (TeamScreen, MonDetail, helpers, BagTeamPick, MovesPanel, pokemonStats) and the debug party read the
+   - The menus (TeamScreen, helpers, BagTeamPick, MovesPanel) and the debug party read the
      stored fields. The summary shows the PKRS icon while infected and a smiley once cured.
 3. **character overworld:** vitamins and PP items in the Bag, the Pokérus day tick, the summary icons.
    *Done (2026-12-03):* BagTeamPickScreen uses Rare Candy, the vitamins (`applyVitamin`) and PP Up / PP Max
@@ -274,6 +278,20 @@ Item names resolve through the world's item registry, so the integration suite r
 move, the next Pokémon in, no new moves) and forces the catch and escape rolls through the battle's `rng.force`.
 battle-pr's side of the contract (stored Pokémon in, the same records out, the bag adapter) is its
 `src/engine/storedMon.test.js`.
+
+### Trainer items
+
+A trainer's items reach battle's `enemy.items` from the Tiled `trainer-items` property (trainer.js) or a
+`start_battle`'s `items` (scriptrunner `commands/battle.js`). Both are `inventory-entry` lists (`name`, `qty`).
+`toBattleConfig.js trainerItems` expands each entry by its qty and resolves names through data's
+`getBattleItemEffect`. It drops anything battle's `aiItemType` says a trainer can't use, and anything past the
+fourth item, with a warning, so a map typo never stops a battle from starting. When the AI uses an item follows
+battle's rules (docs/AI.md "Trainer items").
+
+FRLG trainers get their `trainers.h` `.items`: `frlg_events.Trainers.items` → `build_kanto_frlg.py` writes
+`trainer-items`. Tests: `toBattleConfig.test.js` (trainerItems), `battle.integration.test.js` (a hurt Champion
+uses a Full Restore in the real engine), and `trainerItems.maps.test.js`, which checks every item list in the
+checked-out worlds' maps.
 
 ### Not wired yet
 

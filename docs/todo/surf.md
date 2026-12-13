@@ -1,6 +1,6 @@
 # Surf — Implementation TODO
 
-Status: **implemented** — see the `SURF` state in `src/objects/characters/Player.js`, the HM03 branch of `use-key-item` in `src/scenes/misc/OverworldUI.js`, and the implicit surf table in `src/objects/interactables/encounter.js`. This doc is kept as the original design record. Remaining water mechanics (Waterfall, Dive, currents, fishing) are tracked in `docs/gen3-requirements.md` §15.
+Status: **implemented** — see the `SURF` state in `src/objects/characters/Player.js`, the HM03 item's `onUse` (@spriteworld/data `HM03Surf.js`, run by `src/utilities/keyItemUse.js`), and the implicit surf table in `src/objects/interactables/encounter.js`. This doc is kept as the original design record. Remaining water mechanics (Waterfall, Dive, currents, fishing) are tracked in `docs/gen3-requirements.md` §15.
 
 Most of the plumbing mirrors the existing Bicycle flow — same state-machine shape, same texture-swap hook, same key-item entry point. The only genuinely new work is water-tile detection, the mount/dismount boundary, and surf-only encounter tables.
 

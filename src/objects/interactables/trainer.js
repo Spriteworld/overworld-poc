@@ -322,6 +322,8 @@ export default class {
         defeat:       getPropertyValue(obj.properties, 'text-post-defeat'),
         victory:      getPropertyValue(obj.properties, 'text-won-fight'),
       },
+      // Items the trainer's AI may use (`trainer-items`: inventory-entry list; toBattleConfig.js trainerItems).
+      items:      this.scene.getPropertyFromTile(obj, 'trainer-items') ?? [],
     });
   }
 

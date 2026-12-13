@@ -28,7 +28,10 @@ test.describe('press-Z interactions (KantoHeroHouseF2)', () => {
     await standFacing(page, pc.x, pc.y);
     await press(page, 'z');
     expect(await waitForEvent(page, 'computer-open')).toEqual({ type: 'personalComputer' });
-    expect(await waitForEvent(page, 'computer-ui-open')).toEqual({ type: 'personalComputer' });
+    // OverworldUI runs the PC menus (PcMenu) with input off, starting with the boot-up line.
+    await expect.poll(async () => (await texts(page)).some(t => t.endsWith('booted up the PC.'))).toBe(true);
+    expect(await page.evaluate(() => !!window.__sw.game.scene.getScene('OverworldUI')._pcMenu)).toBe(true);
+    expect(await inputOn(page)).toBe(false);
   });
 
   test('Z facing nothing does nothing', async ({ page, errors }) => {
@@ -98,7 +101,7 @@ test('item ball: Z picks it up into the bag, once', async ({ page, errors }) => 
   await press(page, 'z');
   expect(await waitForEvent(page, 'textbox-changedata')).toBe('You found a SUPER POTION!');
   await closeText(page);
-  expect(await waitForEvent(page, 'item-pickup')).toBe(ball.props.item);
+  expect(await waitForEvent(page, 'item-pickup')).toEqual({ name: ball.props.item, qty: 1 });
   const after = await storeState(page);
   expect(after.bag.medicine).toContainEqual(expect.objectContaining({ id: 'super_potion', quantity: 1 }));
   const held = bag => Object.values(bag).filter(Array.isArray).flat().reduce((n, e) => n + (e.quantity ?? 1), 0);
@@ -165,6 +168,46 @@ test('trigger (interact): the mart counter opens the shop', async ({ page, error
   await press(page, 'z'); // BUY
   const shop = await waitForEvent(page, 'shop-open');
   expect(shop.items.length).toBeGreaterThan(0);
+});
+
+// A map_enter cutscene that starts as the warp fades in must keep input locked to the end: the fade-in used to
+// hand input back 500ms in, while the clerk was still talking.
+test('map_enter cutscene: the Viridian Mart clerk holds the player until the parcel is given', async ({ page, errors }) => {
+  await launch(page, 'scene:KantoViridianCity', { flags: { has_pokemon: true, has_pokedex: false, got_oaks_parcel: false } });
+  const door = (await findObjects(page, 'warp')).find(o => o.name === 'ViridianPokeMartNoPokedex');
+  const stood = await standFacing(page, door.x, door.y);
+  const key = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[stood.dir];
+  await page.keyboard.down(key);
+  expect(await waitForEvent(page, 'textbox-changedata', { timeout: 20_000 })).toBe('Hey!\nYou came from PALLET TOWN?');
+  await page.keyboard.up(key);
+
+  await page.waitForTimeout(1_000); // past the 500ms fade-in
+  expect(await inputOn(page)).toBe(false);
+  const at = await player(page);
+  await press(page, 'ArrowLeft', 300);
+  expect(await player(page)).toMatchObject({ x: at.x, y: at.y });
+
+  // Every text page until the parcel is given: input stays off throughout, also while the player walks to the
+  // counter. The clerk's lines follow each other at once, so press Z a page at a time rather than closeText.
+  const done = async () => (await storeState(page)).flags.got_oaks_parcel === true;
+  const box = () => page.evaluate(() => {
+    const t = window.__sw.game.scene.getScene('OverworldUI')?.textbox;
+    return { page: t?._pageIdx ?? 0, disables: (window.__swEvents ?? []).filter(e => e.name === 'textbox-disable').length };
+  });
+  for (let i = 0; i < 20 && !(await done()); i++) {
+    await expect.poll(async () => (await textboxOpen(page)) || (await done()), { timeout: 15_000 }).toBe(true);
+    if (await done()) break;
+    expect(await inputOn(page)).toBe(false);
+    const before = await box();
+    await press(page, 'z');
+    await expect.poll(async () => {
+      const now = await box();
+      return now.page !== before.page || now.disables > before.disables;
+    }, { timeout: 5_000, intervals: [50] }).toBe(true);
+  }
+  expect(await done()).toBe(true);
+  expect(await texts(page)).toContain('Okay, thanks! Please say hi to\nPROF. OAK for me, too.');
+  await expect.poll(() => inputOn(page)).toBe(true);
 });
 
 // Known gap: the Kanto maps place item balls whose item the world never registers (all TMs, berries,

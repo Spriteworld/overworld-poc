@@ -782,20 +782,26 @@ export default class extends MovableSprite {
   }
 
   /**
-   * Subscribe to the leader's position-change stream and walk this character
-   * onto each tile the leader just vacated. Mirrors the player_mon follower.
+   * Walk this character onto each tile its leader leaves, in step with it (Gen 3 "walk-behind", as the player_mon
+   * follower does): each step starts as the leader starts its own, at the leader's speed, so the two move together
+   * without stopping at every tile. GridEngine keeps the tile the leader is leaving blocked until its step ends, so
+   * while following this character collides with no character (its path is tiles the leader has just stood on;
+   * tiles still block it). Stopping gives back its speed and collision groups.
    */
   _startBreadcrumbFollow(leaderId) {
     const ge = this.gridengine;
     const followerId = this.config.id;
     if (!ge?.hasCharacter(followerId) || !ge.hasCharacter(leaderId)) return;
     this._stopBreadcrumbFollow();
-    // Use positionChangeFinished so the leader has fully vacated the tile before
-    // the follower's pathfind runs — otherwise a colliding follower (anything
-    // except collides:false like playerMon) treats the leader as a path blocker.
-    this._followTrailSub = ge.positionChangeFinished().subscribe(({ charId, exitTile }) => {
+    this._followRestore = {
+      speed:  ge.getSpeed?.(followerId),
+      groups: ge.getCollisionGroups?.(followerId),
+    };
+    ge.setCollisionGroups?.(followerId, []);
+    this._followTrailSub = ge.positionChangeStarted().subscribe(({ charId, exitTile }) => {
       if (charId !== leaderId) return;
       if (!ge.hasCharacter(followerId)) return;
+      ge.setSpeed?.(followerId, ge.getSpeed(leaderId));
       ge.moveTo(followerId, exitTile, {
         noPathFoundStrategy: 'STOP',
         pathBlockedStrategy: 'WAIT',
@@ -809,6 +815,13 @@ export default class extends MovableSprite {
     if (this._followTrailSub) {
       this._followTrailSub.unsubscribe();
       this._followTrailSub = null;
+    }
+    const restore = this._followRestore;
+    this._followRestore = null;
+    const ge = this.gridengine;
+    if (restore && ge?.hasCharacter?.(this.config.id)) {
+      if (restore.speed != null) ge.setSpeed?.(this.config.id, restore.speed);
+      if (restore.groups) ge.setCollisionGroups?.(this.config.id, restore.groups);
     }
     this._followStarted = false;
   }

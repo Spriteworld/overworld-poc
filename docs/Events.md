@@ -27,14 +27,15 @@ These are emitted on `this.game.events` / `scene.game.events` so all running sce
 | Event | Emitter | Listener | Description |
 |-------|---------|----------|-------------|
 | `interact-with-obj` | `Player` | interactable plugins (`npc`, `sign`, `item`, `trainer`, `script`, `computer`, …) | Player pressed interact (Z) on an object. Payload: the interaction tile (`{ obj, … }`). |
-| `item-pickup` | `item.js` | `OverworldUI` | Item picked up after the dialog closes. Payload: item id/name, or `{ name, qty }`. `OverworldUI` commits the bag mutation. |
+| `item-get` | `itemGet()` / `keyGet()` (`src/utilities/itemGet.js`): `give_item`, `item.js`, `set_flag has_pokedex` | `OverworldUI` | The player got an item: `showItemGet` plays the fanfare (a key item's own, `key_item_get`) and pops a box up mid-screen with the item's icon, name and quantity (`POTION ×2`; no count for a key item), shakes it and shrinks it away. Payload `{ id, qty, done }`, or `{ name, done }` from `keyGet` for something that isn't a bag item (the Pokédex: key-item fanfare, just the name, no icon); `done` is called once the box has gone (straight away when nothing listens). |
+| `item-pickup` | `item.js` | `OverworldUI` | Item picked up after the dialog closes. Payload: item id/name, or `{ name, qty }` (`item.js` sends the ball's `quantity`, default 1). `OverworldUI` commits the bag mutation. |
 | `player-blocked-tile` | `Player` / `Character` | `warp.js` | The player bumped into a blocked tile (door / edge warps). Payload: the target tile. |
-| `player-bike-change` / `player-surf-change` | `OverworldUI` / `Character` | `player.js` | Bike or surf turned on / off. |
+| `player-bike-change` / `player-surf-change` | `Player` (BIKE state, on a change of `onBike`) / `Character` | `player.js` | Bike or surf turned on / off. |
 | `player-sprite-change` | `OptionScreen` | `OverworldUI` | The Character option changed. Payload: sprite key. |
 | `follower-pokemon-change` | `OptionScreen`, scripts `give_pokemon` / `give_starter` (first Pokémon, with `follower_pokemon` set) | `player.js` | Follower Pokémon on / off. |
-| `use-key-item` | `BagScreen`, `OverworldUI` (registered item) | `OverworldUI` | Use a key item (bike, rod…) in the overworld. Payload: item id or name. |
+| `use-key-item` | `BagScreen`, `OverworldUI` (registered item, not while the textbox is open) | `OverworldUI` → `useKeyItem` (`src/utilities/keyItemUse.js`) | Use a key item (bike, rod…) in the overworld: the item's `onUse`, else the map's item script; one that does nothing here shows Oak's "Now isn't the time to use that." (`NOT_THE_TIME`). Payload: item id or name. |
 | `map-enter` | `GameMap.loadMap()` | `OverworldUI` | A map scene finished loading. Payload: `mapName` string. `OverworldUI` shows it as a toast. |
-| `toast` | menus, `InputManager` (pad connected) | `OverworldUI` | Display a toast notification. Payload: `string`. |
+| `toast` | menus, `InputManager` (pad connected), `KantoWorld` (location name) | `OverworldUI` | Display a toast notification: one line in a window of the current window theme, top left (`toast.js`). Payload: `string`. |
 
 ### Textbox and scripts
 

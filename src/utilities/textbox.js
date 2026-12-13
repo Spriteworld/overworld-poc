@@ -1,23 +1,8 @@
-import { getInputManager, getKeybindLabel, Action } from './InputManager.js';
+import { getInputManager, Action } from './InputManager.js';
 import store from '../store/index.js';
-import { getSpeciesDisplayName } from '@spriteworld/data';
-import { getGameDef } from '../data/gameDef.js';
 import { Window } from '@spriteworld/battle';
 import { currentWindowTheme } from './windowTheme.js';
-import { getDex } from '@Data/dex.js';
-
-// Lazily-built nat_dex_id → display-name map shared across all TextBox instances.
-let _speciesMap = null;
-function getSpeciesName(natDexId) {
-  if (!_speciesMap) {
-    const dex = getDex();
-    _speciesMap = {};
-    for (const p of Object.values(dex.pokedex)) {
-      if (p.nat_dex_id != null) _speciesMap[p.nat_dex_id] = getSpeciesDisplayName(p);
-    }
-  }
-  return _speciesMap[Number(natDexId)] ?? `#${natDexId}`;
-}
+import { expandText } from './textTokens.js';
 
 const CHAR_DELAY  = { normal: 30, fast: 10, instant: 0 }; // ms per character per speed
 const CLOSE_DELAY = 500;  // ms after Z before textbox-disable fires
@@ -141,15 +126,7 @@ class TextBox {
     this._cancelPending();
     const raw = Array.isArray(text) ? text.join('\n') : text;
 
-    const starters = getGameDef()?.starterMon;
-    const str = raw
-      .replace(/\{e\}/g, 'é')
-      .replace(/\{E\}/g, 'É')
-      .replace(/\{player\}/gi, store.state.game.playerName)
-      .replace(/\{rival\}/gi, store.state.game.rivalName)
-      .replace(/\{species:(\d+)\}/gi, (_, id) => getSpeciesName(id)?.toUpperCase())
-      .replace(/\{starter:(\d+)\}/gi, (_, id) => getSpeciesName(starters?.[id - 1])?.toUpperCase())
-      .replace(/\{KEYBIND\.([^}]+)\}/gi, (_, action) => getKeybindLabel(action.toLowerCase()));
+    const str = expandText(raw);
     this._pages   = this._paginate(str);
     this._pageIdx = 0;
     this._typeCurrentPage();

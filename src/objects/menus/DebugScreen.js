@@ -1,9 +1,6 @@
 import Scenes from '@Scenes';
 import { WORLD_FILES, WORLD_MAP_KEYS, INSIDE_MAP_SCENE_KEYS } from '@/worlds/registry.js';
-import {
-  SX, SY, SW, SH,
-  TEXT_STYLE_BOLD, TEXT_STYLE_BODY, TEXT_STYLE_HINT, UI_COLORS,
-} from './layout.js';
+import { KitPanel, PANEL, columnLayout, mapLabel } from './kitPanel.js';
 import { safeSetPosition } from '@Utilities/safeSetPosition.js';
 import store from '../../store/index.js';
 
@@ -12,20 +9,27 @@ const TILE_PX = 32;
 
 const TABS = ['WARP', 'DEBUG', 'FLAGS'];
 
-const TAB_W    = Math.floor(SW / TABS.length);
-const TAB_Y    = SY + 16;
-const LIST_Y   = SY + 54;
-const ROW_H    = 22;
-const LABEL_W  = 300;
-const MAX_ROWS = Math.floor((SH - LIST_Y - 28) / ROW_H);
+/** What each tab is for, in the message box. */
+const TAB_HELP = Object.freeze({
+  WARP:  'Go straight to a place: a spot on the world map, or a map of its own.',
+  DEBUG: 'Turn a debug setting on or off. The map reloads when you leave.',
+  FLAGS: 'Turn a game flag on or off. The map reloads when you leave.',
+});
+
+/** A list row's height (logical px). */
+const ROW = 16;
+/** ON and OFF's colours. */
+const ON_COLOR = '#309030';
+const OFF_COLOR = '#c03030';
 
 /**
- * Debug screen for the pause menu.
+ * Debug screen for the pause menu, in battle's UI kit as the bag: the tab as a pager (◄ WARP ►), the cursor entry on
+ * a card, the keys, the tab's entries in a list on the right and what the tab does in the message box.
  *
  * Tabs:
  *   WARP  — teleport to any zone in kanto.world (dynamic list)
  *   DEBUG — toggle game.config.debug booleans; reloads the map in-place
- *   FLAGS — toggle game.config.gameFlags booleans; reloads the map in-place
+ *   FLAGS — toggle the game flags (store.state.game.gameFlags) booleans; reloads the map in-place
  *
  * Navigation:
  *   ◀/▶  switch tabs
@@ -103,7 +107,7 @@ export default class DebugScreen {
   }
 
   _flagItems() {
-    const flags = this._scene.game.config.gameFlags || {};
+    const flags = store.state.game.gameFlags || {};
     return Object.entries(flags)
       .filter(([, v]) => typeof v === 'boolean')
       .map(([k]) => ({ type: 'flag', key: k, label: k }));
@@ -120,62 +124,48 @@ export default class DebugScreen {
       ? Object.assign({}, store.state.game.gameFlags)
       : null;
 
-    const reg   = obj => this._menu.reg(obj);
-    const scene = this._scene;
-
-    // Tab bar
-    TABS.forEach((label, i) => {
-      const cx     = SX + i * TAB_W + TAB_W / 2;
-      const active = i === this._tabIndex;
-      const style  = active ? TEXT_STYLE_BOLD : { ...TEXT_STYLE_BODY, color: UI_COLORS.dim };
-      reg(scene.add.text(cx, TAB_Y, label, style)).setOrigin(0.5, 0);
-      if (active) {
-        const ul = scene.add.graphics();
-        ul.lineStyle(2, UI_COLORS.line);
-        ul.lineBetween(cx - 28, TAB_Y + 18, cx + 28, TAB_Y + 18);
-        reg(ul);
-      }
+    const kit = new KitPanel(this._menu);
+    const L = columnLayout(PANEL);
+    const tab = TABS[this._tabIndex];
+    kit.pager(L.pager, tab, this._tabIndex, TABS.length);
+    this._card(kit, L.card);
+    kit.hints(L.hints, ['◄ ►  TAB', '▲▼  CHOOSE', `Z  ${tab === 'WARP' ? 'WARP' : 'SWITCH'}    X  BACK`]);
+    this._top = kit.list(L.list, this._items, {
+      cursor: this._cursor, top: this._top, rowHeight: ROW, empty: 'NOTHING HERE',
+      draw: (item, row) => {
+        const isWarp = item.type === 'warp' || item.type === 'warp-world';
+        kit.textOn(row.x, row.cy, isWarp ? mapLabel(item.label) : item.label, row.style, { size: isWarp ? 12 : 11 });
+        if (!isWarp) this._onOff(kit, row.right, row.cy, this._read(item), { size: 11, originX: 1 });
+      },
     });
+    kit.message(L.message, TAB_HELP[tab]);
+  }
 
-    // Separator
-    const sep = scene.add.graphics();
-    sep.lineStyle(1, UI_COLORS.rule);
-    sep.lineBetween(SX + 8, LIST_Y - 6, SX + SW - 8, LIST_Y - 6);
-    reg(sep);
+  /** ON or OFF in green or red. */
+  _onOff(kit, x, cy, on, opts) {
+    const t = kit.textOn(x, cy, on ? 'ON' : 'OFF', 'window', opts);
+    t.setColor?.(on ? ON_COLOR : OFF_COLOR);
+    return t;
+  }
 
-    // Item rows
-    const visible = this._items.slice(this._top, this._top + MAX_ROWS);
-
-    if (visible.length === 0) {
-      reg(scene.add.text(SX + 16, LIST_Y, 'Nothing here.', TEXT_STYLE_BODY));
-    } else {
-      visible.forEach((item, row) => {
-        const y        = LIST_Y + row * ROW_H;
-        const selected = this._top + row === this._cursor;
-        const pfx      = selected ? '►' : ' ';
-        const color    = selected ? UI_COLORS.selected : UI_COLORS.text;
-
-        if (item.type === 'warp' || item.type === 'warp-world') {
-          reg(scene.add.text(SX + 16, y, pfx + item.label, { ...TEXT_STYLE_BODY, color }));
-        } else {
-          const val      = this._read(item);
-          const valLabel = val ? 'ON' : 'OFF';
-          const valColor = val ? '#309030' : '#c03030';
-          reg(scene.add.text(SX + 16,           y, pfx + item.label, { ...TEXT_STYLE_BODY, color }));
-          reg(scene.add.text(SX + 16 + LABEL_W, y, valLabel,         { ...TEXT_STYLE_BODY, color: valColor }));
-        }
-      });
+  /** The cursor entry: where a warp goes, or a setting's name and whether it is on. */
+  _card(kit, r) {
+    const inner = kit.window(r, 'info').inner;
+    const item = this._items[this._cursor];
+    if (!item) return;
+    const cx = r.x + r.width / 2;
+    const cy = r.y + inner.y + inner.height / 2;
+    const wrap = inner.width - 8;
+    if (item.type === 'warp' || item.type === 'warp-world') {
+      kit.textOn(cx, cy - 16, 'WARP TO', 'infoDim', { size: 10, originX: 0.5 });
+      kit.textOn(cx, cy, mapLabel(item.label), 'info', { size: 12, originX: 0.5, wrap, align: 'center' });
+      const where = item.type === 'warp-world' ? `WORLD  ${item.tileX}, ${item.tileY}` : 'ITS OWN MAP';
+      kit.textOn(cx, cy + 16, where, 'infoDim', { size: 10, originX: 0.5 });
+      return;
     }
-
-    // Scroll arrows
-    if (this._top > 0) {
-      reg(scene.add.text(SX + SW - 24, LIST_Y, '▲', TEXT_STYLE_HINT));
-    }
-    if (this._top + MAX_ROWS < this._items.length) {
-      reg(scene.add.text(SX + SW - 24, SY + SH - 44, '▼', TEXT_STYLE_HINT));
-    }
-
-    reg(scene.add.text(SX + SW - 16, SY + SH - 32, '◀▶ tab   ▲▼ scroll   X  back', TEXT_STYLE_HINT)).setOrigin(1, 0);
+    kit.textOn(cx, cy - 18, item.type === 'flag' ? 'FLAG' : 'DEBUG', 'infoDim', { size: 10, originX: 0.5 });
+    kit.textOn(cx, cy - 2, item.label, 'info', { size: 11, originX: 0.5, wrap, align: 'center' });
+    this._onOff(kit, cx, cy + 18, this._read(item), { size: 14, originX: 0.5 });
   }
 
   // ─── Flag read / write ────────────────────────────────────────────────────
@@ -190,22 +180,17 @@ export default class DebugScreen {
     return !!v;
   }
 
+  /** Set a debug setting (game.config.debug). Flags go to the store instead (confirm()). */
   _write(item, val) {
     const parts = item.key.split('.');
-    const root  = item.type === 'debug'
-      ? this._scene.game.config.debug
-      : this._scene.game.config.gameFlags;
-    let obj = root;
+    let obj = this._scene.game.config.debug;
     for (let i = 0; i < parts.length - 1; i++) obj = obj[parts[i]];
     obj[parts[parts.length - 1]] = val;
   }
 
-  _persist(item) {
-    const storageKey = item.type === 'debug' ? 'spriteworld_debug' : 'spriteworld_gameflags';
-    const data = item.type === 'debug'
-      ? this._scene.game.config.debug
-      : this._scene.game.config.gameFlags;
-    localStorage.setItem(storageKey, JSON.stringify(data));
+  /** Keep the debug settings across reloads. (Flags are saved with the game.) */
+  _persistDebug() {
+    localStorage.setItem('spriteworld_debug', JSON.stringify(this._scene.game.config.debug));
   }
 
   // ─── Navigation / interaction ─────────────────────────────────────────────
@@ -221,9 +206,7 @@ export default class DebugScreen {
   nav(dir) {
     if (!this._items.length) return;
     this._cursor = (this._cursor + dir + this._items.length) % this._items.length;
-    if (this._cursor < this._top)             this._top = this._cursor;
-    if (this._cursor >= this._top + MAX_ROWS) this._top = this._cursor - MAX_ROWS + 1;
-    this._render();
+    this._render(); // the list scrolls to keep the cursor in view
   }
 
   confirm() {
@@ -271,10 +254,11 @@ export default class DebugScreen {
     }
 
     const newVal = !this._read(item);
-    this._write(item, newVal);
-    this._persist(item);
     if (item.type === 'flag') {
       store.commit('game/PATCH_FLAGS', { [item.key]: newVal });
+    } else {
+      this._write(item, newVal);
+      this._persistDebug();
     }
     this._dirty = true;
     this._render();

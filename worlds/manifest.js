@@ -42,17 +42,30 @@ export function resolveWorldAtBoot() {
   if (loadSlotRaw) {
     const slot = parseInt(loadSlotRaw, 10);
     if (Number.isFinite(slot) && slot >= 1 && slot <= 3) {
-      const raw = localStorage.getItem(`sw_game_slot${slot}`);
-      if (raw) {
-        try {
-          const saved = JSON.parse(raw);
-          const world = worldFromSceneKey(saved.currentMap)
-                     ?? worldFromSceneKey(saved.gameDef?.startScene);
-          if (world) return world;
-        } catch { /* fall through */ }
-      }
+      const world = worldOfSave(slot);
+      if (world) return world;
     }
   }
 
-  return null;
+  // Boot loads the active save (Preload) before the title screen: its world's items must be registered by
+  // then, or bag/LOAD drops every saved item it cannot resolve.
+  const active = parseInt(localStorage.getItem('sw_active_slot'), 10);
+  return worldOfSave(Number.isFinite(active) ? active : 1);
+}
+
+/**
+ * The world a save slot plays in, from its map (or its game's overworld or start scene). Load it before the
+ * save: the bag resolves its items against the world's registered ones.
+ * @param {number} slot - 1–3
+ * @returns {string|null} the world id, or null for an empty or unreadable slot
+ */
+export function worldOfSave(slot) {
+  const raw = localStorage.getItem(`sw_game_slot${slot}`);
+  if (!raw) return null;
+  try {
+    const saved = JSON.parse(raw);
+    return worldFromSceneKey(saved.currentMap)
+        ?? worldFromSceneKey(saved.gameDef?.overworldScene)
+        ?? worldFromSceneKey(saved.gameDef?.startScene);
+  } catch { return null; }
 }

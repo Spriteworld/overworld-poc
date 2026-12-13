@@ -46,7 +46,7 @@ function makeScene({ mapVars = {} } = {}) {
 }
 
 function makeRunner(scene = makeScene()) {
-  return { _scene: scene, _step: jest.fn() };
+  return { _scene: scene, _step: jest.fn(), _abort: jest.fn() };
 }
 
 /** Run start_battle and capture the battle-start payload. */
@@ -280,6 +280,17 @@ describe('start_battle (trainer)', () => {
     const { battle } = start({ type: 'trainer', team: [{ species: 'onix' }], 'use-ai': 'elite_four' });
     expect(battle.enemy.ai).toBe('elite_four');
   });
+
+  test('items (Tiled inventory-entry list) are handed on unwrapped for trainerItems', () => {
+    const { battle } = start({ type: 'trainer', team: [{ species: 'onix' }], items: [
+      { propertytype: 'inventory-entry', type: 'class', value: { name: 'full_restore', qty: 4 } },
+    ] });
+    expect(battle.enemy.items).toEqual([{ name: 'full_restore', qty: 4 }]);
+  });
+
+  test('no items: an empty list', () => {
+    expect(start({ type: 'trainer', team: [{ species: 'onix' }] }).battle.enemy.items).toEqual([]);
+  });
 });
 
 // ─── start_battle: player override ────────────────────────────────────────────
@@ -385,8 +396,10 @@ describe('start_battle completion', () => {
     const { runner } = start({ team: [{ species: 'pidgey' }] }, makeRunner(scene));
 
     scene.game.events.emit('battle-complete', { outcome });
-
     expect(scene.mapVars.battle_result).toBe(word);
+    expect(runner._step).not.toHaveBeenCalled();
+
+    scene.game.events.emit('post-battle-overworld-ready', { whiteOut: false });
     expect(runner._step).toHaveBeenCalledTimes(1);
   });
 
@@ -396,6 +409,8 @@ describe('start_battle completion', () => {
 
     scene.game.events.emit('battle-complete', { outcome: 'win' });
     scene.game.events.emit('battle-complete', { outcome: 'lose' });
+    scene.game.events.emit('post-battle-overworld-ready', {});
+    scene.game.events.emit('post-battle-overworld-ready', {});
 
     expect(scene.mapVars.battle_result).toBe('won');
     expect(runner._step).toHaveBeenCalledTimes(1);
@@ -407,8 +422,30 @@ describe('start_battle completion', () => {
     const { runner } = start({ team: [{ species: 'pidgey' }] }, makeRunner(scene));
 
     scene.game.events.emit('battle-complete', { outcome: 'win' });
+    scene.game.events.emit('post-battle-overworld-ready', { whiteOut: false });
 
     expect(scene.mapVars).toBeUndefined();
+    expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+
+  test('a white-out drops the rest of the script', () => {
+    const scene = makeScene();
+    const { runner } = start({ team: [{ species: 'pidgey' }] }, makeRunner(scene));
+
+    scene.game.events.emit('battle-complete', { outcome: 'lose' });
+    scene.game.events.emit('post-battle-overworld-ready', { whiteOut: true });
+
+    expect(runner._step).not.toHaveBeenCalled();
+    expect(runner._abort).toHaveBeenCalledTimes(1);
+  });
+
+  test('a ready event without a payload continues', () => {
+    const scene = makeScene();
+    const { runner } = start({ team: [{ species: 'pidgey' }] }, makeRunner(scene));
+
+    scene.game.events.emit('battle-complete', { outcome: 'win' });
+    scene.game.events.emit('post-battle-overworld-ready');
+
     expect(runner._step).toHaveBeenCalledTimes(1);
   });
 

@@ -1,9 +1,11 @@
 /**
  * Jest stand-in for `@spriteworld/battle`. The real package pulls in the whole
  * battle engine and its Phaser scenes; character tests only need the UI theme
- * registry (real, from battle-pr) and inert widgets.
+ * registry, the party layout metrics and the list scroll rule (real, from battle) and inert widgets.
  */
 const themes = require('../../battle/src/scenes/ui/themes.js');
+const { PARTY_METRICS, partyLayout } = require('../../battle/src/scenes/party/partyLayout.js');
+const { scrollTop } = require('../../battle/src/scenes/ui/cursor.js');
 
 const noop = function () { return this; };
 const inert = {
@@ -42,8 +44,22 @@ function addText() {
   return { ...inert, displayWidth: 0, displayHeight: 0 };
 }
 
+/** Texts are placed, not measured: centring leaves them where they are. */
+const centreTextOn = text => text;
+const capsInk = () => null;
+const capsCentreY = (ink, height, fallback) => fallback;
+/** Nothing loads in a test: the texture is never there yet. */
+const ensureTexture = () => false;
+
 module.exports = {
   ...themes,
+  PARTY_METRICS,
+  partyLayout,
+  scrollTop,
+  centreTextOn,
+  capsInk,
+  capsCentreY,
+  ensureTexture,
   Window,
   Menu,
   MessageBox: Window,

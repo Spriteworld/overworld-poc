@@ -129,3 +129,52 @@ describe('Character.addAutoSpin spin-directions', () => {
     expect(pickedFrom({ 'spin-directions': 'sideways' })).toHaveLength(4);
   });
 });
+
+// ─── Breadcrumb follow ───────────────────────────────────────────────────────
+
+describe('Character breadcrumb follow', () => {
+  function setup() {
+    const scene = makeScene();
+    let onStart = null;
+    const speeds = { player: 8, Oak: 4 };
+    const groups = { player: ['geDefault'] };
+    scene.gridEngine = {
+      addCharacter: jest.fn(),
+      hasCharacter: () => true,
+      getSpeed: (id) => speeds[id],
+      setSpeed: jest.fn((id, v) => { speeds[id] = v; }),
+      getCollisionGroups: (id) => groups[id],
+      setCollisionGroups: jest.fn((id, g) => { groups[id] = g; }),
+      moveTo: jest.fn(),
+      stopMovement: jest.fn(),
+      positionChangeStarted: () => ({ subscribe: (fn) => { onStart = fn; return { unsubscribe: () => { onStart = null; } }; } }),
+    };
+    const follower = makeCharacter(scene, { id: 'player', spin: false });
+    return { ge: scene.gridEngine, follower, speeds, groups, start: (e) => onStart?.(e) };
+  }
+
+  test('steps onto the tile the leader leaves as the leader starts, at its speed, through its exit tile', () => {
+    const { ge, follower, speeds, groups, start } = setup();
+    follower.setMovementBehavior('follow', 'Oak');
+    // GridEngine keeps the leader's exit tile blocked until its step ends: the follower collides with no one.
+    expect(groups.player).toEqual([]);
+    start({ charId: 'someoneElse', exitTile: { x: 9, y: 9 } });
+    expect(ge.moveTo).not.toHaveBeenCalled();
+    start({ charId: 'Oak', exitTile: { x: 3, y: 4 } });
+    expect(speeds.player).toBe(4);
+    expect(ge.moveTo).toHaveBeenCalledWith('player', { x: 3, y: 4 }, expect.any(Object));
+  });
+
+  test('stopping gives back the speed and collision groups, and steps no more', () => {
+    const { ge, follower, speeds, groups, start } = setup();
+    follower.setMovementBehavior('follow', 'Oak');
+    start({ charId: 'Oak', exitTile: { x: 3, y: 4 } });
+    follower.setMovementBehavior('none');
+    expect(speeds.player).toBe(8);
+    expect(groups.player).toEqual(['geDefault']);
+    expect(ge.stopMovement).toHaveBeenCalledWith('player');
+    ge.moveTo.mockClear();
+    start({ charId: 'Oak', exitTile: { x: 3, y: 5 } });
+    expect(ge.moveTo).not.toHaveBeenCalled();
+  });
+});

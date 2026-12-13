@@ -2,6 +2,7 @@ import { Items, Tile } from '@Objects';
 import { getPropertyValue, checkOnlyIf } from '@Utilities';
 import store from '../../store/index.js';
 import { resolveItemId, getItemLabel } from '@Data/itemDefs.js';
+import { itemGet } from '@Utilities/itemGet.js';
 
 export default class {
   constructor(scene) {
@@ -62,8 +63,9 @@ export default class {
       const id = resolveItemId(item);
       const label = id ? getItemLabel(id).toUpperCase() : item;
       this.scene.game.events.emit('textbox-changedata', `You found a ${label}!`, tile.obj);
+      itemGet(this.scene.game, id, { qty }); // the fanfare and the item's box, over the message
       this.scene.game.events.once('textbox-disable', () => {
-        this.scene.game.events.emit('item-pickup', item);
+        this.scene.game.events.emit('item-pickup', { name: item, qty });
         let char = this.scene.characters.get(tile.obj.id);
         if (typeof char === 'undefined') { return; }
         char.remove();

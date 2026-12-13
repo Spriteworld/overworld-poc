@@ -168,6 +168,19 @@ describe('validate', () => {
       .toEqual(['root[0] (give_item): missing required field "item"']);
   });
 
+  test('accepts warp_to_variant with a variant, including a blank one (the base map)', () => {
+    expect(validate([
+      { cmd: 'warp_to_variant', variant: 'night' },
+      { cmd: 'warp_to_variant', variant: '' },
+    ])).toEqual([]);
+    expect(validate(normalize([tiled('warp_to_variant', { variant: '' })]))).toEqual([]);
+  });
+
+  test('warns about a warp_to_variant without a variant', () => {
+    expect(validate([{ cmd: 'warp_to_variant' }]))
+      .toEqual(['root[0] (warp_to_variant): missing required field "variant"']);
+  });
+
   test('accepts flock (a handler in commands/spawn.js)', () => {
     expect(validate([{ cmd: 'flock', species: 'pidgey' }])).toEqual([]);
   });

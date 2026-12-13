@@ -27,6 +27,8 @@ import shader_sandstorm     from '@Worlds/_base/shaders/sandstorm.png';
 import shader_snow0         from '@Worlds/_base/shaders/snow0.png';
 import shader_snow1         from '@Worlds/_base/shaders/snow1.png';
 import { ITEM_IDS } from '@spriteworld/data';
+import { typeIcon, categoryIcon, TYPES as BATTLE_TYPES } from '@spriteworld/battle';
+import { typeIconKey, categoryIconKey } from '@Objects/common/iconSheets.js';
 
 export default class extends Phaser.Scene {
   constructor() {
@@ -98,8 +100,13 @@ export default class extends Phaser.Scene {
       'steel', 'fairy',
     ];
     const CATEGORY_NAMES = ['physical', 'special', 'status'];
-    TYPE_NAMES.forEach(t     => this._loadResized(`type-${t}`,     `ui/types/${t}.png`,     24, 24));
-    CATEGORY_NAMES.forEach(c => this._loadResized(`category-${c}`, `ui/categories/${c}.png`, 24, 24));
+    // The menus' shrunk copies get their own keys (iconSheets.js). The full-size icons go under the battle
+    // package's keys: its party screen (pause menu → POKéMON) and battle outline them from those.
+    TYPE_NAMES.forEach(t     => this._loadResized(typeIconKey(t),     `ui/types/${t}.png`,     24, 24));
+    CATEGORY_NAMES.forEach(c => this._loadResized(categoryIconKey(c), `ui/categories/${c}.png`, 24, 24));
+    for (const icon of [...BATTLE_TYPES.map(typeIcon), ...CATEGORY_NAMES.map(categoryIcon)]) {
+      this.load.image(icon.key, icon.path);
+    }
 
     for (const skin of windowSkins) {
       this.load.image(`win_${skin.key}`, `ui/windows/${skin.file}`);
@@ -184,9 +191,7 @@ export default class extends Phaser.Scene {
     }
 
     // Apply test-harness flags AFTER loadGame() so they override any saved state.
-    // Write to both game.config.gameFlags (Phaser-level) and the Vuex store.
     if (startState?.flags) {
-      Object.assign(this.game.config.gameFlags, startState.flags);
       store.commit('game/PATCH_FLAGS', startState.flags);
     }
 
@@ -254,7 +259,7 @@ export default class extends Phaser.Scene {
       }
     }
 
-    if (this.game.config.gameFlags.has_bike) {
+    if (store.state.game.gameFlags.has_bike) {
       const hasBicycle = store.state.bag.keyItems.some(e => e.id === ITEM_IDS.BICYCLE);
       if (!hasBicycle) {
         store.commit('bag/PICKUP', { id: ITEM_IDS.BICYCLE, qty: 1 });

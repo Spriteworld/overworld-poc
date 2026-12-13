@@ -7,7 +7,6 @@ import { config } from '@Data'
 import { Game, Tile } from '@Objects'
 import { EventBus } from '@Utilities';
 import Debug from '@Data/debug.js';
-import GameFlags from '@Data/gameFlags.js';
 
 export default {
   name: 'PhaserGame',
@@ -30,7 +29,6 @@ export default {
     await document.fonts.ready;
     this.game = new Game(config);
     this.game.config.debug     = this._loadStored('spriteworld_debug',     Debug);
-    this.game.config.gameFlags = this._loadStored('spriteworld_gameflags', GameFlags);
     // test.html (src/test-main.js) creates window.__sw for the Playwright tests (e2e/).
     if (window.__sw) window.__sw.game = this.game;
 

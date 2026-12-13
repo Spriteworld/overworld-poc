@@ -4,6 +4,7 @@ import { getGameDef } from '@Data/gameDef.js';
 import { rng } from '@Utilities/rng.js';
 import { gameGeneration, movePp, newMoveSlot, sameMove } from '@Utilities/monInfo.js';
 import { getDex, dexSpec } from '@Data/dex.js';
+import { sanitizeName } from '@Utilities/sanitizeName.js';
 
 
 /** Party members are stored Pokémon (data `StoredMon`): moves are `{id, pp, ppUps}`. */
@@ -67,6 +68,15 @@ export default {
     SET_MON(state, mon) {
       const i = state.list.findIndex(p => p?.pid === mon?.pid);
       if (i >= 0) state.list[i] = mon;
+    },
+
+    /**
+     * Name a Pokémon in the party or the box (matched by `pid`). The name is sanitized (src/utilities/sanitizeName.js)
+     * so it can't break the text boxes or menus; an empty or unusable name clears the nickname.
+     */
+    SET_NICKNAME(state, { pid, nickname }) {
+      const mon = [...state.list, ...state.box].find(m => m?.pid === pid);
+      if (mon) mon.nickname = sanitizeName(nickname) || null;
     },
 
     /**

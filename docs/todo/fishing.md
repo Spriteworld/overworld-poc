@@ -180,7 +180,10 @@ Tiled-side work:
 
 ## 5. Cast trigger: key-item flow
 
-`src/scenes/misc/OverworldUI.js:290–303` — extend the existing `use-key-item` handler:
+Give the three rod classes in @spriteworld/data an `onUse(field)` (its `docs/items.md`, "Using a key item"):
+`useKeyItem` (`src/utilities/keyItemUse.js`) already runs it and shows Oak's line when it returns false. The
+rods need two things the field context doesn't have yet, added in `fieldFor`: whether the map has a fishing table,
+and a `fish(tier)` move that starts the cast. The code below is the original sketch of that move.
 
 ```js
 this.game.events.on('use-key-item', (itemName) => {
@@ -302,7 +305,7 @@ All of these are owned by Player during FISHING — created in `_enterCastPhase`
 3. `src/objects/characters/Player.js` — register FISHING state, implement `fishingOnUpdate` and phase helpers (`_enterWaitPhase`, `_rollNibble`, `_enterNibblePhase`, `_enterHookPhase`, `_enterReelPhase`).
 4. `src/objects/GameMap.js` — `isWaterTile(x, y)` helper (shared with Surf; exists).
 5. `src/objects/interactables/encounter.js` — export `buildFishingBattle(scene, rodTier)`; factor shared pieces out of `_buildWildBattle`.
-6. `src/scenes/misc/OverworldUI.js` — extend `use-key-item` for the three rods.
+6. @spriteworld/data `OldRod.js` / `GoodRod.js` / `SuperRod.js` — an `onUse`; `src/utilities/keyItemUse.js` — a `fish(tier)` move in `fieldFor`.
 7. Tilesets with water (`worlds/_base/tileset/`, `worlds/kanto/tilesets/`) — add `water: true` to water tiles, or reuse the `water` layer.
 8. Map JSONs with reachable water — add `old-rod` / `good-rod` / `super-rod` entries to their `encounter-table` in map-settings.
 9. Assets — `red_fish.png`, `leaf_fish.png` (per-direction frames; 4×1 minimum), `bobber.png`. Register in `worlds/_base/characters/sprites/index.js` and preload.

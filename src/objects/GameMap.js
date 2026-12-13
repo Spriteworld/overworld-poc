@@ -187,6 +187,10 @@ export default class extends Phaser.Scene {
    * Call this from the subclass `create()` hook after assets are loaded.
    */
   loadMap() {
+    // Scripts running on this map visit (see ScriptRunner). A new set each
+    // load: Phaser reuses the scene object, and a script a warp left
+    // unfinished on the last visit mustn't count here.
+    this._scriptRunners = new Set();
     const isWarpArrival = !!(this.config.warpLocationName || Object.keys(this.config.playerLocation ?? {}).length > 0);
     if (!isWarpArrival) {
       this.registry.set('player_input', true);
@@ -281,11 +285,13 @@ export default class extends Phaser.Scene {
     // When arriving via a warp the previous scene already faded to black.
     // Start a camera fade-in here so the screen stays dark until map_enter
     // scripts have had a chance to run (they fire in the first update tick,
-    // before the first render).
+    // before the first render). Hand input back when it ends, unless a script
+    // is still running (a map_enter cutscene, e.g. the Viridian Mart clerk):
+    // that script's end gives it back (OverworldUI's script-runner-end).
     if (isWarpArrival) {
       this.cameras.main.fadeIn(500, 0, 0, 0);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
-        this.registry.set('player_input', true);
+        if (!this._scriptRunners?.size) this.registry.set('player_input', true);
       });
     }
 

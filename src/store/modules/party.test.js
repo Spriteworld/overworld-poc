@@ -135,3 +135,24 @@ describe('party store: PC box', () => {
     expect(state.box).toHaveLength(1);
   });
 });
+
+describe('party store: nicknames', () => {
+  test('SET_NICKNAME names a party or boxed Pokémon by pid, sanitized', () => {
+    const state = fresh();
+    state.list = [{ pid: 1, nickname: null }];
+    state.box  = [{ pid: 2, nickname: null }];
+    party.mutations.SET_NICKNAME(state, { pid: 1, nickname: '  {rival}\nSparky  ' });
+    party.mutations.SET_NICKNAME(state, { pid: 2, nickname: 'Boxy' });
+    expect(state.list[0].nickname).toBe('rival Spar');
+    expect(state.box[0].nickname).toBe('Boxy');
+  });
+
+  test('SET_NICKNAME clears the nickname for an empty or unusable name, and ignores an unknown pid', () => {
+    const state = fresh();
+    state.list = [{ pid: 1, nickname: 'Old' }];
+    party.mutations.SET_NICKNAME(state, { pid: 1, nickname: '🔥' });
+    expect(state.list[0].nickname).toBeNull();
+    party.mutations.SET_NICKNAME(state, { pid: 99, nickname: 'Ghost' });
+    expect(state.list).toEqual([{ pid: 1, nickname: null }]);
+  });
+});

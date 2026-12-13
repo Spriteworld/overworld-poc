@@ -1,4 +1,4 @@
-// battle-pr widgets: a Window with 8 px of horizontal and 10 px of vertical padding, a recording Menu,
+// battle widgets: a Window with 8 px of horizontal and 10 px of vertical padding, a recording Menu,
 // text whose width is 6 px per character, and an ink probe the test can set.
 let mockInk = null;
 jest.mock('@spriteworld/battle', () => {

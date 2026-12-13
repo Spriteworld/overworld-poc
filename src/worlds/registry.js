@@ -19,6 +19,8 @@ export const WORLD_FILES = [];
 export const INSIDE_MAP_SCENE_KEYS = [];
 export const WORLD_SCENES = {};
 export const WORLD_GAME_DEFS = {};
+/** Each world's Town Map: `{ data, image }`, the JSON and PNG townmap.py writes to worlds/<world>/townmap/. */
+export const TOWN_MAPS = [];
 export const SOUND_REGISTRY = {
   bgm: { ...baseSounds.bgm },
   se:  { ...baseSounds.se  },
@@ -48,6 +50,8 @@ export function registerWorld(config) {
   Object.assign(WORLD_SCENES, config.scenes ?? {});
 
   if (config.gameDef) WORLD_GAME_DEFS[config.gameDef.id] = config.gameDef;
+
+  if (config.townMap) TOWN_MAPS.push(config.townMap);
 
   if (config.sprites) Object.assign(Tileset.sprites, config.sprites);
   if (config.trainerSprites) Object.assign(Tileset.trainer, config.trainerSprites);

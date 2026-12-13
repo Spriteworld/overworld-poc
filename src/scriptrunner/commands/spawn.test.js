@@ -155,7 +155,10 @@ describe('spawn_npc', () => {
       script: [{ type: 'class', propertytype: 'cmd-text', value: { text: 'hi' } }],
     });
     const config = scene.mapPlugins.npc.addToScene.mock.calls[0][3];
-    expect(config.properties).toEqual([{ name: 'script', value: [{ cmd: 'text', text: 'hi' }] }]);
+    expect(config.properties).toEqual([
+      { name: 'script',            value: [{ cmd: 'text', text: 'hi' }] },
+      { name: 'script-repeatable', value: true },
+    ]);
   });
 
   test('a trigger block wins over script and defaults trigger to interact', () => {
@@ -166,9 +169,19 @@ describe('spawn_npc', () => {
       trigger: { script: [{ cmd: 'text', text: 'hey' }] },
     });
     expect(scene.mapPlugins.npc.addToScene.mock.calls[0][3].properties).toEqual([
-      { name: 'script',         value: [{ cmd: 'text', text: 'hey' }] },
-      { name: 'script-trigger', value: 'interact' },
+      { name: 'script',            value: [{ cmd: 'text', text: 'hey' }] },
+      { name: 'script-trigger',    value: 'interact' },
+      { name: 'script-repeatable', value: true },
     ]);
+  });
+
+  test('trigger.once makes the script run once per save (not repeatable)', () => {
+    const scene = makeScene();
+    spawn.spawn_npc(makeRunner(scene), {
+      name: 'bob',
+      trigger: { script: [{ cmd: 'wait' }], once: true },
+    });
+    expect(scene.mapPlugins.npc.addToScene.mock.calls[0][3].properties[2]).toEqual({ name: 'script-repeatable', value: false });
   });
 
   test('trigger block passes an explicit trigger type through', () => {

@@ -16,7 +16,7 @@ import darknessCmds    from './commands/darkness.js';
 import placeableCmds   from './commands/placeable.js';
 import shopCmds        from './commands/shop.js';
 
-const HANDLERS = {
+export const HANDLERS = {
   ...dialogueCmds,
   ...itemCmds,
   ...flagCmds,
@@ -56,6 +56,12 @@ const HANDLERS = {
  *   scene with their parent but do not claim `scene._activeScriptRunner` and
  *   do not emit script-runner-start/end events, so the parent stays the
  *   single owner of those signals for the duration of the run.
+ *
+ * Every running top-level runner is also in the set `scene._scriptRunners`.
+ * Unlike `_activeScriptRunner` (one slot, the latest runner), the set stays
+ * right when scripts overlap; GameMap's warp fade-in reads it so it doesn't hand
+ * input back in the middle of a map_enter cutscene. GameMap.loadMap() starts a
+ * new set, so a runner left unfinished by a warp can't hold a later visit.
  */
 export default class ScriptRunner {
   constructor(scene, commands, options = {}) {
@@ -82,6 +88,8 @@ export default class ScriptRunner {
     }
     if (!this._isChild) {
       this._scene._activeScriptRunner = this;
+      this._runners = this._scene._scriptRunners ??= new Set();
+      this._runners.add(this);
       this._scene.game.events.emit('script-runner-start');
     }
     if (this._debug()) console.log(`[ScriptRunner${this._isChild ? '(child)' : ''}] start — queue:`, this._queue.map(c => c.cmd));
@@ -99,6 +107,7 @@ export default class ScriptRunner {
       if (this._debug()) console.log(`[ScriptRunner${this._isChild ? '(child)' : ''}] done`);
       if (!this._isChild) {
         delete this._scene._activeScriptRunner;
+        this._leaveScriptRunners();
         this._scene.game.events.emit('script-runner-end');
       }
       this._onDone?.();
@@ -163,9 +172,15 @@ export default class ScriptRunner {
       if (this._scene?._activeScriptRunner === this) {
         delete this._scene._activeScriptRunner;
       }
+      this._leaveScriptRunners();
       this._scene?.game?.events?.emit?.('script-runner-end');
     }
     this._onDone?.();
+  }
+
+  /** Take this runner out of the set of running scripts it joined. */
+  _leaveScriptRunners() {
+    this._runners?.delete(this);
   }
 
   // ─── Helpers (used by command handlers via runner._*) ─────────────────────
@@ -291,6 +306,17 @@ export default class ScriptRunner {
     if (direction === 'right') return { dx:  1, dy:  0 };
 
     const srcId  = direction === 'away_from_player' ? 'player' : (sourceId ?? 'player');
+
+    // Pushing a character away from itself (e.g. a trigger tile knocking the
+    // player back) has no source offset to work from: push it back the way it
+    // came, i.e. opposite to the direction it is facing.
+    if (srcId === targetId) {
+      const facing = this._scene.characters?.get(targetId)?.getFacingDirection?.()
+        ?? this._scene.gridEngine?.getFacingDirection?.(targetId);
+      const back = { up: { dx: 0, dy: 1 }, down: { dx: 0, dy: -1 }, left: { dx: 1, dy: 0 }, right: { dx: -1, dy: 0 } };
+      return back[facing] ?? { dx: 0, dy: 0 };
+    }
+
     const srcPos = this._scene.gridEngine?.getPosition(srcId);
     const tgtPos = this._scene.gridEngine?.getPosition(targetId);
     if (!srcPos || !tgtPos) return { dx: 0, dy: 0 };

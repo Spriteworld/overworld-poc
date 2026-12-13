@@ -3,8 +3,10 @@ jest.mock('../../store/index.js', () => ({
   default: { state: { bag: {} }, commit: jest.fn() },
 }));
 
+import { EventEmitter } from 'node:events';
 import store from '../../store/index.js';
 import { registerItemDefs } from '../../data/itemDefs.js';
+import { ITEM_GET_EVENT } from '../../utilities/itemGet.js';
 import items from './items.js';
 
 // ─── Factories ────────────────────────────────────────────────────────────────
@@ -50,6 +52,28 @@ describe('give_item', () => {
     expect(runner._step).toHaveBeenCalledTimes(1);
   });
 
+  test('plays the item-get fanfare and box, and goes on only once it has gone', () => {
+    const runner = makeRunner();
+    runner._scene.game = { events: new EventEmitter() };
+    const shown = [];
+    runner._scene.game.events.on(ITEM_GET_EVENT, payload => shown.push(payload));
+    items.give_item(runner, { cmd: 'give_item', item: { item: 'potion' }, qty: 4 });
+    expect(shown.map(({ id, qty }) => ({ id, qty }))).toEqual([{ id: 'potion', qty: 4 }]);
+    expect(runner._step).not.toHaveBeenCalled();
+    shown[0].done();
+    expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+
+  test('an unknown item has no fanfare: the script just goes on', () => {
+    const runner = makeRunner();
+    runner._scene.game = { events: new EventEmitter() };
+    const shown = jest.fn();
+    runner._scene.game.events.on(ITEM_GET_EVENT, shown);
+    items.give_item(runner, { cmd: 'give_item', item: 'no_such_item' });
+    expect(shown).not.toHaveBeenCalled();
+    expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+
   test('defaults to one item', () => {
     items.give_item(makeRunner(), { cmd: 'give_item', item: 'Potion' });
     expect(store.commit).toHaveBeenCalledWith('bag/PICKUP', { name: 'Potion', qty: 1 });
@@ -70,20 +94,16 @@ describe('give_item', () => {
 // ─── remove_item ──────────────────────────────────────────────────────────────
 
 describe('remove_item', () => {
-  test('uses the item once per quantity and continues', () => {
+  test('removes the quantity from the bag and continues', () => {
     const runner = makeRunner();
     items.remove_item(runner, { cmd: 'remove_item', item: { item: 'potion' }, qty: 3 });
-    expect(store.commit.mock.calls).toEqual([
-      ['bag/USE_ITEM', 'potion'],
-      ['bag/USE_ITEM', 'potion'],
-      ['bag/USE_ITEM', 'potion'],
-    ]);
+    expect(store.commit.mock.calls).toEqual([['bag/REMOVE_ITEM', { id: 'potion', qty: 3 }]]);
     expect(runner._step).toHaveBeenCalledTimes(1);
   });
 
-  test('defaults to removing one', () => {
-    items.remove_item(makeRunner(), { cmd: 'remove_item', item: 'bicycle' });
-    expect(store.commit).toHaveBeenCalledTimes(1);
+  test('defaults to removing one; a key item goes through REMOVE_ITEM too (USE_ITEM never takes one)', () => {
+    items.remove_item(makeRunner(), { cmd: 'remove_item', item: { item: 'oaks_parcel' } });
+    expect(store.commit.mock.calls).toEqual([['bag/REMOVE_ITEM', { id: 'oaks_parcel', qty: 1 }]]);
   });
 
   test('qty 0 removes nothing but still continues', () => {

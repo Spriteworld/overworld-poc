@@ -2,7 +2,7 @@ jest.mock('../store/index.js', () => ({ __esModule: true, default: { state: { ga
 jest.mock('../worlds/registry.js', () => ({ SOUND_REGISTRY: { bgm: {}, se: {} } }));
 
 import store from '../store/index.js';
-import { playBgm, stopBgm, stopSfx, BGM_FADE_MS } from './AudioManager.js';
+import { playBgm, stopBgm, stopSfx, duckBgm, BGM_FADE_MS } from './AudioManager.js';
 
 /** Minimal Phaser stand-ins: one game (events + STEP), a scene with a sound manager. */
 function makeGame() {
@@ -155,5 +155,32 @@ describe('playBgm cross-fade', () => {
     scene.events.emit('shutdown');
     expect(playing()).toEqual([]);
     expect(c.destroyed).toBe(true);
+  });
+});
+
+describe('duckBgm (the item-get fanfare)', () => {
+  test('fades the music out, keeps it down for the jingle, then fades it back', () => {
+    const a = playBgm(scene, 'route1');
+    duckBgm(scene, 1000, { out: 100, back: 400 });
+    game.step(100);
+    expect(a.volume).toBe(0);
+    expect(a.isPlaying).toBe(true);
+    game.step(800);
+    expect(a.volume).toBe(0);
+    game.step(100); // the jingle is over
+    game.step(200);
+    expect(a.volume).toBeCloseTo(0.25);
+    game.step(200);
+    expect(a.volume).toBeCloseTo(0.5);
+  });
+
+  test('a track started during the jingle plays as usual, and is left at full volume after', () => {
+    playBgm(scene, 'route1');
+    duckBgm(scene, 500, { out: 100 });
+    game.step(100);
+    const b = playBgm(scene, 'pallet', true, { fade: 0 });
+    expect(b.volume).toBeCloseTo(0.5);
+    game.step(1000);
+    expect(b.volume).toBeCloseTo(0.5);
   });
 });
