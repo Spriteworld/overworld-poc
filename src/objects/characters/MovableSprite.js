@@ -93,15 +93,6 @@ export default class MovableSprite extends Phaser.GameObjects.Sprite {
   }
 
   /**
-   * Turn this sprite to face another character identified by its GridEngine ID.
-   * @param {string} charId - The GridEngine character ID to face toward.
-   * @returns {void}
-   */
-  lookAt(charId) {
-    return this.gridengine.turnTowards(this.config.id, this.gridengine.getFacingPosition(charId));
-  }
-
-  /**
    * Move the sprite one tile in the given cardinal direction.
    * @param {string} dir - Direction constant (UP | DOWN | LEFT | RIGHT).
    * @returns {boolean|void} False if the direction is invalid.
@@ -156,38 +147,6 @@ export default class MovableSprite extends Phaser.GameObjects.Sprite {
    */
   getFacingPosition() {
     return this.gridengine.getFacingPosition(this.config.id);
-  }
-
-  /**
-   * Returns true if the tile above is not blocked.
-   * @returns {boolean}
-   */
-  canMoveUp() {
-    return this.canMove(Direction.UP);
-  }
-
-  /**
-   * Returns true if the tile below is not blocked.
-   * @returns {boolean}
-   */
-  canMoveDown() {
-    return this.canMove(Direction.DOWN);
-  }
-
-  /**
-   * Returns true if the tile to the left is not blocked.
-   * @returns {boolean}
-   */
-  canMoveLeft() {
-    return this.canMove(Direction.LEFT);
-  }
-
-  /**
-   * Returns true if the tile to the right is not blocked.
-   * @returns {boolean}
-   */
-  canMoveRight() {
-    return this.canMove(Direction.RIGHT);
   }
 
   /**
@@ -286,26 +245,6 @@ export default class MovableSprite extends Phaser.GameObjects.Sprite {
     }
   }
 
-  /**
-   * Returns true if this sprite's current tile position falls within the
-   * rectangular area defined by the two corner tiles (inclusive).
-   * @param {{x:number,y:number}} topLeft - Top-left corner of the area.
-   * @param {{x:number,y:number}} bottomRight - Bottom-right corner of the area.
-   * @returns {boolean}
-   */
-  isInArea(topLeft, bottomRight) {
-    let charXY = this.getPosition();
-    let coords = [];
-    
-    // generate a list of coords from top left to bottom right
-    for (let x = topLeft.x; x <= bottomRight.x; x++) {
-      for (let y = topLeft.y; y <= bottomRight.y; y++) {
-        coords.push(Vector2(x, y));
-      }
-    }
-    return coords.some(c => c.x === charXY.x && c.y === charXY.y);
-  }
-    
   /**
    * Destroy this sprite, remove it from the scene's character map, and
    * deregister it from GridEngine.
