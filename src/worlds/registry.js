@@ -3,6 +3,7 @@ import Tileset from '@Tileset';
 import { SpriteworldMap } from '@Maps';
 import baseSounds from '@Worlds/_base/sounds.json';
 import { registerItemDefs } from '@Data/itemDefs.js';
+import { registerWorldFlags } from '@Data/gameFlags.js';
 
 export const MAP_REGISTRY = {
   'Spriteworld': SpriteworldMap,
@@ -60,6 +61,7 @@ export function registerWorld(config) {
   if (config.sounds?.se)  Object.assign(SOUND_REGISTRY.se,  config.sounds.se);
 
   if (config.items) registerItemDefs(config.items);
+  if (config.flags) registerWorldFlags(config.flags);
 }
 
 const SHARED = {

@@ -141,6 +141,18 @@ export function evolutionPayload(mon, into, onComplete) {
 }
 
 /**
+ * Write an evolution the player let happen: the party member becomes `into` and the Pokédex marks `into` caught
+ * (the games register an evolved Pokémon as owned). Every evolution (after a battle, Rare Candy) goes through here.
+ * @param {number} pid - the party member's personality
+ * @param {number} into - the species it evolved into
+ * @param {object} [s] - the store
+ */
+export function commitEvolution(pid, into, s = store) {
+  s.commit('party/EVOLVE', { pid, targetSpecies: into });
+  s.commit('pokedex/CATCH', into);
+}
+
+/**
  * Wrap a battle (config or driver) as the `battle-start` payload.
  * @param {object} scene - the map scene (its battle-theme map setting picks the background)
  * @param {object} battle - a BattleConfig or a driver

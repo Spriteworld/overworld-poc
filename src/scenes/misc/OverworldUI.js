@@ -17,7 +17,7 @@ import { multiplayerClient } from '@/multiplayer/Client.js';
 import { SCENE_KEY, EVOLUTION_SCENE_KEY } from '@spriteworld/battle';
 import { applyBattleResult } from '../../battle/applyBattleResult.js';
 import { withPokedexSeen } from '../../battle/seenDriver.js';
-import { evolutionPayload } from '../../battle/toBattleConfig.js';
+import { evolutionPayload, commitEvolution } from '../../battle/toBattleConfig.js';
 import { moveName } from '@Utilities/monInfo.js';
 import { getDex } from '@Data/dex.js';
 import { defaultHealLocation } from '@Data/gameDef.js';
@@ -374,7 +374,7 @@ export default class extends Phaser.Scene {
 
       this.scene.launch(EVOLUTION_SCENE_KEY, evolutionPayload(p, readyToEvolve, (didEvolve) => {
         if (didEvolve) {
-          store.commit('party/EVOLVE', { pid, targetSpecies: readyToEvolve });
+          commitEvolution(pid, readyToEvolve);
         } else {
           store.commit('party/CLEAR_READY_TO_EVOLVE', pid);
         }
@@ -555,7 +555,7 @@ export default class extends Phaser.Scene {
       if (queue.length === 0) { onDone(); return; }
       const [evo, ...rest] = queue;
       this.scene.launch(EVOLUTION_SCENE_KEY, evolutionPayload(evo.mon, evo.into, (didEvolve) => {
-        if (didEvolve) store.commit('party/EVOLVE', { pid: evo.pid, targetSpecies: evo.into });
+        if (didEvolve) commitEvolution(evo.pid, evo.into);
         runEvolutions(rest, onDone);
       }));
     };

@@ -1,4 +1,4 @@
-import defaultFlags from '@Data/gameFlags.js';
+import { defaultGameFlags } from '@Data/gameFlags.js';
 import { generateTid } from '@Utilities/tid.js';
 import { getGameDef } from '@Data/gameDef.js';
 import { FOV_MIN, FOV_MAX, FOV_DEFAULT } from '@Utilities/fovZoom.js';
@@ -30,7 +30,7 @@ export default {
     playerFacing:  'down',
     currentMap:   getGameDef().startScene,
     playerTile:   { ...getGameDef().startTile },
-    gameFlags:    { ...defaultFlags },
+    gameFlags:    defaultGameFlags(),
     mapVars:      {},          // per-scene temporary variables: { [sceneName]: { [key]: value } }
     mapVariant:   null,        // variant string of the current map (passed via warp-variant)
     playtime:     0,           // accumulated seconds from previous sessions
@@ -217,7 +217,7 @@ export default {
       state.playerFacing        = 'down';
       state.currentMap          = getGameDef().startScene;
       state.playerTile          = { ...getGameDef().startTile };
-      state.gameFlags           = { ...defaultFlags };
+      state.gameFlags           = defaultGameFlags();
       state.mapVars             = {};
       state.mapVariant          = null;
       state.playtime            = 0;

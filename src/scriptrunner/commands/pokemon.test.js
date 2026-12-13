@@ -59,9 +59,24 @@ function addedMon() {
   return calls[0][1];
 }
 
+/** Make the mocked party/ADD_POKEMON push a Pokémon, as the real mutation does when the party has room. */
+function addForReal() {
+  store.commit.mockImplementation((type, p) => {
+    if (type === 'party/ADD_POKEMON' && store.state.party.list.length < 6) {
+      store.state.party.list.push({ pid: 900, species: p.natDexId });
+    }
+  });
+}
+
+/** The species committed as caught to the Pokédex. */
+function caught() {
+  return store.commit.mock.calls.filter(([type]) => type === 'pokedex/CATCH').map(([, id]) => id);
+}
+
 let warnSpy;
 beforeEach(() => {
   jest.clearAllMocks();
+  store.commit.mockImplementation(() => {});
   setParty(1);
   store.state.game.gameFlags = {};
   gameDef.starterMon = [1, 4, 7];
@@ -109,6 +124,21 @@ describe('give_pokemon', () => {
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Unknown species'));
     expect(store.commit).not.toHaveBeenCalled();
     expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+
+  describe('Pokédex', () => {
+    test('marks the gift caught', () => {
+      addForReal();
+      pokemonCmds.give_pokemon(makeRunner(), { species: 'pikachu', nickname: 'Sparky' });
+      expect(caught()).toEqual([25]);
+    });
+
+    test('marks nothing when the party is full and nothing was added', () => {
+      addForReal();
+      setParty(6);
+      pokemonCmds.give_pokemon(makeRunner(), { species: 'pikachu' });
+      expect(caught()).toEqual([]);
+    });
   });
 
   describe('original trainer', () => {
@@ -200,6 +230,12 @@ describe('give_starter', () => {
 
     expect(addedMon()).toEqual({ natDexId: 1, level: 5, ot: { tid: 0x2345, sid: 0x0042 } });
     expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+
+  test('marks the starter caught', () => {
+    addForReal();
+    pokemonCmds.give_starter(makeRunner(), { index: 2 });
+    expect(caught()).toEqual([4]);
   });
 
   test('index is 1-based and level is passed through', () => {
@@ -344,7 +380,7 @@ describe('if_party_count', () => {
   }
 
   test.each([
-    // size, op, count, expected
+    // size, comparison, count, expected
     [1, undefined, undefined, 'then'], // defaults: eq 1
     [2, undefined, undefined, 'else'],
     [3, 'eq',  3, 'then'],
@@ -357,17 +393,23 @@ describe('if_party_count', () => {
     [4, 'gt',  3, 'then'],
     [3, 'gt',  3, 'else'],
     [0, 'eq',  0, 'then'],
-  ])('party of %p, op %p, count %p → %s', (size, op, count, expected) => {
-    expect(branchFor(size, { op, count })).toBe(expected);
+    [3, 'neq', 3, 'else'],
+    [2, 'neq', 3, 'then'],
+  ])('party of %p, comparison %p, count %p → %s', (size, comparison, count, expected) => {
+    expect(branchFor(size, { comparison, count })).toBe(expected);
   });
 
-  test('an unknown op fails', () => {
-    expect(branchFor(1, { op: 'ne', count: 2 })).toBe('else');
+  test('an unknown comparison fails', () => {
+    expect(branchFor(1, { comparison: 'ne', count: 2 })).toBe('else');
   });
 
-  test('Object.prototype names are unknown ops, not functions', () => {
-    expect(branchFor(1, { op: 'toString', count: 1 })).toBe('else');
-    expect(branchFor(1, { op: 'constructor', count: 1 })).toBe('else');
+  test('the old op field is not read', () => {
+    expect(branchFor(2, { op: 'gte', count: 1 })).toBe('else'); // still the default, eq 1
+  });
+
+  test('Object.prototype names are unknown comparisons, not functions', () => {
+    expect(branchFor(1, { comparison: 'toString', count: 1 })).toBe('else');
+    expect(branchFor(1, { comparison: 'constructor', count: 1 })).toBe('else');
   });
 
   test('missing branches default to empty lists', () => {
@@ -384,7 +426,7 @@ describe('if_party_count', () => {
   test('logs the comparison in debug mode', () => {
     const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     setParty(2);
-    pokemonCmds.if_party_count(makeRunner({ debug: true }), { op: 'gte', count: 2 });
+    pokemonCmds.if_party_count(makeRunner({ debug: true }), { comparison: 'gte', count: 2 });
     expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('pass'));
     logSpy.mockRestore();
   });

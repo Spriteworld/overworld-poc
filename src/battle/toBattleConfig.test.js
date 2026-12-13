@@ -4,7 +4,7 @@ import { setGameDef, getGameDef } from '@Data/gameDef.js';
 import {
   storeBag, ownedBadges, caughtSpecies, timeOfDay, worldFeatures, trainerSpritePath, nuzlockeFlag,
   wildBattle, trainerBattle, trainerLines, trainerItems, scriptBattle, scriptAction, legacyOutcome,
-  sceneVolume, evolutionPayload, launchPayload,
+  sceneVolume, evolutionPayload, commitEvolution, launchPayload,
 } from './toBattleConfig.js';
 
 const scene = (time) => ({
@@ -241,6 +241,15 @@ describe('scene launch data', () => {
     expect(p.toName).toMatch(/ivysaur/i);
     expect(p.assets).toEqual({ basePath: expect.any(String) });
     expect(p).not.toHaveProperty('tilesetBaseUrl');
+  });
+
+  test('commitEvolution changes the species and marks the evolved form caught', () => {
+    store.commit('pokedex/RESET');
+    const m = mon(1, 16);
+    store.state.party.list.push(m);
+    commitEvolution(m.pid, 2);
+    expect(store.state.party.list[0].species).toBe(2);
+    expect(store.state.pokedex.entries[2]).toEqual({ seen: true, caught: true });
   });
 
   test('evolutionPayload names an un-nicknamed Pokémon by species', () => {

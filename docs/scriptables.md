@@ -235,7 +235,7 @@ on once the box has gone.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `key` | string | ✅ | Flag name in `gameFlags` (e.g. `"has_running_shoes"`) |
-| `value` | boolean | ✅ | `true` or `false` |
+| `value` | boolean | ✅ | `true` or `false`. Any other value is stored as a boolean (`!!value`): flags are on/off; use `set_var` for a number |
 
 ```json
 { "cmd": "set_flag", "key": "has_running_shoes", "value": true }
@@ -286,7 +286,8 @@ Put the male text in `else` so unknown sprites fall back to it:
 
 ### `give_pokemon`
 
-Add a Pokémon to the player's party. Does nothing if the party is already full (6 Pokémon).
+Add a Pokémon to the player's party, and mark its species seen and caught in the Pokédex. Does nothing if the party
+is already full (6 Pokémon).
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -309,7 +310,8 @@ means the NPC. `tid` / `sid` are JSON-only, since a Tiled int field can't be lef
 ### `give_starter`
 
 Add the active gameDef's starter to the party: entry `index` of `starterMon` (1-based), with the player as its
-original trainer. Logs a warning and does nothing when the gameDef has no `starterMon` or no entry at that index.
+original trainer, and mark its species seen and caught in the Pokédex. Logs a warning and does nothing when the
+gameDef has no `starterMon` or no entry at that index.
 Emits `follower-pokemon-change` when it fills an empty party.
 
 | Field | Type | Required | Description |
@@ -921,14 +923,14 @@ Branch based on the number of Pokémon currently in the party.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `count` | number | ✅ | Number to compare against |
-| `op` | string | — | Comparison: `lt`, `lte`, `eq`, `gte`, `gt` (default: `eq`) |
+| `comparison` | string | — | Comparison: `lt`, `lte`, `eq`, `neq`, `gte`, `gt` (default: `eq`). `in` / `nin` from the `compare-op` enum always fail here |
 | `then` | command[] | — | Commands to run if the comparison is true |
 | `else` | command[] | — | Commands to run if the comparison is false |
 
 ```json
 {
   "cmd": "if_party_count",
-  "op": "lt",
+  "comparison": "lt",
   "count": 6,
   "then": [{ "cmd": "give_pokemon", "species": "pikachu", "level": 10 }],
   "else": [{ "cmd": "text", "text": "Your party is full!" }]

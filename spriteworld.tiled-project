@@ -1779,7 +1779,7 @@
                     "value": "yes_no"
                 },
                 {
-                    "name": "else",
+                    "name": "no",
                     "type": "list",
                     "value": [
                     ]

@@ -473,7 +473,7 @@ zone gets `options.canCatch: false`, and a fresh zone's flag goes in `meta.nuzlo
 |------|---------|
 | `src/data/config.js` | Phaser game config — renderer (1920×1024, `Scale.RESIZE`, pixel art, 30 fps), plugins (gridEngine, animatedTiles, rexAnchor), scenes |
 | `src/data/debug.js` | Debug flags — console logging, visual overlays, StateMachine logging |
-| `src/data/gameFlags.js` | Game state — has_pokemon, has_bike, HM abilities, story progress |
+| `src/data/gameFlags.js` | Base game-flag defaults (has_pokemon, has_bike, HM abilities); `defaultGameFlags()` adds each world's `flags.js` |
 | `src/data/gameDef.js` | Active game definition — species pool, exp rate, game mode, learnsets |
 | `src/data/gameDefs/` | `index.js` (registers the defs in `WORLD_GAME_DEFS`), `nuzlocke.js`, `randomizer.js`; the world defs are `worlds/<world>/gameDef.js` |
 | `src/data/party.js` | Default party definition (`defaultParty`) |

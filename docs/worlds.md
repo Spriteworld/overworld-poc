@@ -52,6 +52,7 @@ registerWorld({
   insideMapSceneKeys: ['KantoHeroHouseF1', ...],
   scenes:             { KantoPalletTown, KantoRoute1, ... },
   gameDef:            gameDef,
+  flags:              flags,     // ./flags.js
 });
 ```
 
@@ -63,7 +64,7 @@ A world without a gameDef can't be selected from the TitleScreen new-game wizard
 
 ### `flags.js` — Story Flags
 
-Default values for this world's progression flags (e.g. `has_pokemon`, `has_cut`, `visited_pewter`). These are loaded into the game state at new-game time and toggled by scripts/events as the player progresses. Each world tracks its own progression.
+Default values for this world's progression flags (e.g. `has_pokemon`, `has_cut`, `visited_pewter`), passed as `registerWorld({ flags })`. A new game (`game/RESET`) starts from `defaultGameFlags()` (`src/data/gameFlags.js`): the game's own base flags (HMs, Pokédex, follower, debug), then the world's flags over them, so a world's value wins. Scripts and events then toggle them as the player progresses. A save keeps its own flags, so changing a default only affects new games. The world editor's Flags editor writes this file.
 
 ### `items.js` and `items/` — World Items
 
@@ -177,8 +178,8 @@ All world data flows through `src/worlds/registry.js`. The registries are global
 | `WORLD_GAME_DEFS` | GameDef ID → game definition object |
 | `SOUND_REGISTRY` | `{ bgm, se }`: the base sounds plus each world's `sounds` |
 
-`registerWorld()` also merges a world's `sprites` / `trainerSprites` into `Tileset.sprites` / `Tileset.trainer`
-and registers its `items`.
+`registerWorld()` also merges a world's `sprites` / `trainerSprites` into `Tileset.sprites` / `Tileset.trainer`,
+registers its `items`, and adds its `flags` to the new-game flag defaults (`registerWorldFlags`, `src/data/gameFlags.js`).
 
 ### Shared Tilesets
 

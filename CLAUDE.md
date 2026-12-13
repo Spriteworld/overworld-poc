@@ -67,7 +67,7 @@ All characters use `StateMachine` (`src/objects/StateMachine.js`) for state tran
 ### Key Config Files
 - `src/data/config.js` — Phaser game config (plugins, scenes, renderer settings)
 - `src/data/debug.js` — debug flags (console logging, visual overlays, StateMachine logging)
-- `src/data/gameFlags.js` — game state (items, story progress, HM abilities, visited locations)
+- `src/data/gameFlags.js` — base game-flag defaults (HMs, Pokédex, follower, debug); each world adds its story flags with `registerWorld({ flags })` (`worlds/<id>/flags.js`)
 
 ### Map Format
 Tiled Editor JSON. Required layers: `sky`, `top`, `ground`, `floor`. Interaction objects go on an "interactions" object layer. World maps are generated from Tiled masters by `python3 worlds/_mapbuild/update_maps.py <world> [stage]` (see `docs/editing-maps.md`). The random test maps in `src/maps/random/` are generated too: edit `src/maps/random/master/` and run `python3 worlds/_mapbuild/update_maps.py kanto extras`.

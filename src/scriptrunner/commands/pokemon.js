@@ -22,6 +22,11 @@ function addedMon(sizeBefore) {
   return list.length > sizeBefore ? list[list.length - 1] : null;
 }
 
+/** The Pokédex marks a Pokémon the player now owns (a gift or starter) as caught, as a catch in battle does. */
+function markOwned(mon) {
+  if (mon?.species != null) store.commit('pokedex/CATCH', mon.species);
+}
+
 /**
  * Offer to nickname the Pokémon just given (OverworldUI `overworld-nickname`), then go on with the script. Skipped
  * when the command sets `ask_nickname: false`, when nothing was added, or with no UI to ask in.
@@ -58,10 +63,12 @@ export default {
       shiny:    cmd.shiny    ?? false,
       ot:       { tid: cmd.tid ?? fixed.tid, sid: cmd.sid ?? fixed.sid },
     });
+    const mon = addedMon(sizeBefore);
+    markOwned(mon);
     maybeSpawnFollower(runner, partyWasEmpty);
     // A gift that comes already named (`nickname`) isn't offered a nickname.
     if (cmd.nickname) runner._step();
-    else offerNickname(runner, cmd, addedMon(sizeBefore));
+    else offerNickname(runner, cmd, mon);
   },
 
   give_starter(runner, cmd) {
@@ -86,8 +93,10 @@ export default {
       // The starter is the player's own, as in the games.
       ot:    playerOt(store.state.game),
     });
+    const mon = addedMon(sizeBefore);
+    markOwned(mon);
     maybeSpawnFollower(runner, partyWasEmpty);
-    offerNickname(runner, cmd, addedMon(sizeBefore));
+    offerNickname(runner, cmd, mon);
   },
 
   move_to_box(runner, cmd) {
@@ -98,10 +107,10 @@ export default {
   if_party_count(runner, cmd) {
     const len  = store.state.party.list.length;
     const n    = cmd.count ?? 1;
-    const ops  = { lt: len < n, lte: len <= n, eq: len === n, gte: len >= n, gt: len > n };
-    const op   = cmd.op ?? 'eq';
-    const pass = Object.hasOwn(ops, op) ? ops[op] : false;
-    if (runner._debug()) console.log(`[ScriptRunner] if_party_count — count: ${len}, op: "${op}", target: ${n} → ${pass ? 'pass' : 'fail'}`);
+    const ops  = { lt: len < n, lte: len <= n, eq: len === n, neq: len !== n, gte: len >= n, gt: len > n };
+    const comparison = cmd.comparison ?? 'eq';
+    const pass = Object.hasOwn(ops, comparison) ? ops[comparison] : false;
+    if (runner._debug()) console.log(`[ScriptRunner] if_party_count — count: ${len}, comparison: "${comparison}", target: ${n} → ${pass ? 'pass' : 'fail'}`);
     runner._branch(pass ? (cmd.then ?? []) : (cmd.else ?? []));
   },
 

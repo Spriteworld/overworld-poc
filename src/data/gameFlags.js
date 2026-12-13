@@ -1,4 +1,9 @@
-export default {
+/**
+ * Game flag defaults. These are the flags the game itself reads (HMs, the Pokédex, the follower, debug); a world adds
+ * and overrides its own story flags with `registerWorld({ flags })` (worlds/<id>/flags.js, docs/worlds.md).
+ * A new game starts from `defaultGameFlags()` (game/RESET).
+ */
+const BASE_FLAGS = {
   // pallet
   has_pokemon: false,
   has_pokedex: false,
@@ -65,3 +70,21 @@ export default {
   // debug
   debug_fill_pokedex: false,
 };
+
+export default BASE_FLAGS;
+
+/** Story flags registered by the loaded worlds (registerWorld({ flags })). */
+const worldFlags = {};
+
+/**
+ * Add a world's flag defaults. A later world's value wins over an earlier one's.
+ * @param {Record<string, *>} flags
+ */
+export function registerWorldFlags(flags) {
+  Object.assign(worldFlags, flags);
+}
+
+/** The flags a new game starts with: the base flags, then every registered world's. */
+export function defaultGameFlags() {
+  return { ...BASE_FLAGS, ...worldFlags };
+}
