@@ -8,7 +8,7 @@
  */
 
 /** Options → UI Scale's steps. */
-export const UI_SCALES = [0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5];
+export const UI_SCALES = [0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0];
 
 export const UI_SCALE_MIN = UI_SCALES[0];
 export const UI_SCALE_DEFAULT = 1.0;

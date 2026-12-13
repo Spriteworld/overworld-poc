@@ -6,14 +6,16 @@
 //   SHOTS_SCREENS=bag,battle       only screens whose name contains one of these
 //   SHOTS_OUT=docs/screenshots/ui  output folder (relative to the project)
 
+import { UI_SCALES } from '../src/utilities/uiScale.js';
+
 /**
  * battle-pr's registered themes (`themeKeys()`; 'auto' is left out, it resolves to one of these). The overworld run
  * fails if the game registers a theme missing here, so a new theme is not silently skipped.
  */
 export const ALL_THEMES = ['dark', 'light'];
 
-/** Options → UI Scale's steps (src/utilities/uiScale.js UI_SCALES). */
-export const ALL_SCALES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5];
+/** Options → UI Scale's steps. */
+export const ALL_SCALES = UI_SCALES;
 
 const list = (v) => (v ?? '').split(',').map(s => s.trim()).filter(Boolean);
 

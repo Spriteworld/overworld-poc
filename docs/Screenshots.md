@@ -6,7 +6,7 @@ with a row per theme and a column per scale. Use it to check a menu or theme cha
 
 ```bash
 npm run shots:ui                                  # every theme, scales 0.8 / 1 / 1.5, 1920x1080
-SHOTS_SCALES=all npm run shots:ui                 # every UI scale step (0.8 … 1.5)
+SHOTS_SCALES=all npm run shots:ui                 # every UI scale step (0.8 … 2.0)
 SHOTS_THEMES=light SHOTS_SCREENS=bag npm run shots:ui  # one theme, only the bag screens
 SHOTS_VIEWPORTS=1920x1080,1280x720 npm run shots:ui # several window sizes (the gallery has a picker)
 npm run shots:gallery                             # rewrite index.html from the PNGs already there
@@ -22,7 +22,7 @@ All options are environment variables (`shots/options.js`).
 | Variable | Default | Meaning |
 |---|---|---|
 | `SHOTS_THEMES` | `dark,light` | Window themes, comma-separated |
-| `SHOTS_SCALES` | `0.8,1,1.5` | UI scales; `all` = every step the option offers (0.8 to 1.5 in 0.1 steps) |
+| `SHOTS_SCALES` | `0.8,1,1.5` | UI scales; `all` = every step the option offers (0.8 to 2.0 in 0.1 steps) |
 | `SHOTS_VIEWPORTS` | `1920x1080` | Browser window sizes, `WIDTHxHEIGHT`, comma-separated |
 | `SHOTS_SCREENS` | (all) | Only screens whose name contains one of these words, e.g. `bag,battle,pc-` |
 | `SHOTS_OUT` | `docs/screenshots/ui` | Output folder, relative to the project |
