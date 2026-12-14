@@ -54,13 +54,18 @@ test('using the Town Map shows where the player is, the cursor names squares, B 
   await expect.poll(() => townMap(page)).toBeNull();
   await expect.poll(() => inputOn(page)).toBe(true);
 
-  // Opened again (the image is loaded now, so it's built while the scene creates): the same map, not a blank screen.
+  // The Pokédex's AREA page and the quest log add a cropped frame to the same texture (townMapImage.js), which
+  // Phaser then makes the texture's default frame.
+  await page.evaluate(() => { window.__sw.game.textures.get('townmap-kanto').add('area-test', 0, 160, 160, 320, 320); });
+
+  // Opened again (the image is loaded now, so it's built while the scene creates): the whole map, not a blank
+  // screen and not the crop.
   await page.evaluate(() => window.__sw.game.events.emit('use-key-item', 'town_map'));
   await expect.poll(async () => (await townMap(page))?.name ?? null).toBe('Pallet Town');
   expect(await page.evaluate(() => {
     const s = window.__sw.game.scene.getScene('TownMap');
-    return s.children.list.filter(o => o.type === 'Image').map(o => o.texture.key);
-  })).toEqual(['townmap-kanto']);
+    return s.children.list.filter(o => o.type === 'Image').map(o => [o.texture.key, o.frame.name, o.displayWidth, o.displayHeight]);
+  })).toEqual([['townmap-kanto', '__BASE', 480, 320]]);
   await press(page, 'x');
   await expect.poll(() => townMap(page)).toBeNull();
   await expect.poll(() => inputOn(page)).toBe(true);

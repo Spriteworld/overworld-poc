@@ -18,6 +18,35 @@ const DEPTH       = Number.MAX_SAFE_INTEGER - 10;
 const FF_HOLD_MS = 1000;
 const FF_TICK_MS = 80;
 
+/**
+ * Split `text` into pages of at most 2 lines each. A blank line ends the page (the FRLG text's `\p`),
+ * so the next page starts on the top line instead of with an empty one.
+ * @param {string} text - Raw text; `\n` breaks lines.
+ * @param {(line: string) => string[]} wrap - Word-wraps one line to the box's width.
+ * @returns {string[]} The pages, each its lines joined with `\n`; `['']` for no text.
+ */
+export function paginate(text, wrap) {
+  const pages = [];
+  let page = [];
+  const flush = () => {
+    if (page.length) pages.push(page.join('\n'));
+    page = [];
+  };
+  for (const para of text.split('\n')) {
+    const wrapped = wrap(para).filter(line => line.trim() !== '');
+    if (!wrapped.length) {
+      flush();
+      continue;
+    }
+    for (const line of wrapped) {
+      page.push(line);
+      if (page.length === 2) flush();
+    }
+  }
+  flush();
+  return pages.length ? pages : [''];
+}
+
 class TextBox {
   /**
    * @param {Phaser.Scene} scene - The Phaser scene this textbox belongs to.
@@ -252,25 +281,12 @@ class TextBox {
   }
 
   /**
-   * Split `text` into pages of at most 2 wrapped lines each.
+   * Split `text` into pages of at most 2 wrapped lines each (`paginate`).
    * @param {string} text - Raw text to paginate.
    * @returns {string[]} Array of page strings, one entry per two-line page.
    */
   _paginate(text) {
-    const lines = [];
-    for (const para of text.split('\n')) {
-      const wrapped = this._textObj.getWrappedText(para);
-      if (wrapped.length === 0) {
-        lines.push('');
-      } else {
-        lines.push(...wrapped);
-      }
-    }
-    const pages = [];
-    for (let i = 0; i < lines.length; i += 2) {
-      pages.push(lines.slice(i, i + 2).join('\n'));
-    }
-    return pages.length ? pages : [''];
+    return paginate(text, line => this._textObj.getWrappedText(line));
   }
 
   /**

@@ -175,8 +175,10 @@ export default class TownMap extends Phaser.Scene {
     // The map, framed.
     this.add.rectangle(this._mapX - 1, this._mapY - 1, this._mapW + 2, this._mapH + 2).setOrigin(0)
       .setStrokeStyle(2, FRAME);
+    // The whole image (`__BASE`): the Pokédex's AREA page and the quest log add cropped frames to the same texture
+    // (townMapImage.js), and Phaser makes the first frame added a texture's default.
     if (this.textures.exists(key)) {
-      this.add.image(this._mapX, this._mapY, key).setOrigin(0).setScale(MAP_SCALE);
+      this.add.image(this._mapX, this._mapY, key, '__BASE').setOrigin(0).setScale(MAP_SCALE);
     }
 
     // Footer: the name of the square under the cursor, and its landmark.

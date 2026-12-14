@@ -27,36 +27,36 @@ Each master is backed up to `<name>.json.bak-frlg` before the first write.
 The script also writes `_base/tileset/frlg_extra.json` / `.png` and adds
 entrance warps and `warpLocation`s to `kanto.json`.
 
-Requires Python 3 with Pillow (no numpy). A full run takes about 30 s.
+Requires Python 3 with Pillow (no numpy). A full run takes about 50 s.
 
 ## Current output
 
 | | `kanto_inside.json` | `kanto_dungeons.json` |
 |---|---|---|
-| Locations generated | 124 | 46 |
+| Locations generated | 124 | 47 (+ Mt. Moon 1F, hosted) |
 | Canvas | 160 × 445 (was 100 × 100) | 300 × 548 (was 300 × 100) |
 | Tiles reused from the project tilesets | 29,411 (incl. padding) | 26,377 (incl. padding) |
 | Tiles from `frlg_extra` | 20,395 | 74,466 (incl. padding) |
 
-- **`frlg_extra`** has 1,911 tiles.
+- **`frlg_extra`** has 1,918 tiles.
 - **Warps:** 599 generated in the two interior masters, plus 110 entrance
   warps in `kanto.json`.
   - 589 resolve to an existing scene and `warpLocation`.
   - 5 are FRLG dynamic warps (`_lastmap_`).
-  - 5 need wiring by hand (below).
+  - 1 needs wiring by hand (below).
 - **Collision** matches FRLG's walkability on every land and water tile of
   every generated map. This is checked by script: 69,553 land and 1,000
   water tiles. Every padding tile collides.
 - **Slicing:** a test run of all three rebuild stages (`worlds/_mapbuild/update_maps.py kanto`) on a copy
   creates 227 scenes with no warnings. Every direct warp in the sliced
-  scenes then reaches an existing scene and `warpLocation`, except the three
-  hand-built Mt. Moon warps listed under "Needs wiring by hand".
+  scenes then reaches an existing scene and `warpLocation`. All 20 Mt. Moon
+  warps (1F, B1F, B2F and the two Route 4 doors) were also walked in game.
 - **Events added** across the three masters:
   - 221 NPCs, 243 signs and 20 house/static Pokémon;
   - 6 static battles: Zapdos, Articuno, Moltres, Mewtwo and the 2 Power
     Plant Electrodes;
   - 2 trainers (the Cerulean and Route 24 Rocket grunts);
-  - 2 items and 4 hidden items.
+  - 1 item and 4 hidden items.
 
   Every FRLG item, hidden item, trainer and static Pokémon of a covered map
   is now present. This was checked by script.
@@ -75,7 +75,7 @@ Every map in the decomp's `data/maps/map_groups.json` is included except:
 - **Already hand-built:**
   - Pokémon Centers, Pokémon Center 2F and Marts, which stay generic.
   - The players' house, rival's house, Oak's lab, Viridian house.
-  - The eight gyms, Viridian Forest, Mt. Moon 1F.
+  - The eight gyms and Viridian Forest.
 - **Not Kanto:** the Sevii Islands, Mt. Ember, Trainer Tower, Navel/Birth
   Island, the Link rooms and the outdoor towns/routes.
 
@@ -155,9 +155,40 @@ Tower, …) get no padding, because the void is black too.
   (48 × 40 in FRLG) slices to 88 × 64. Warps, items and grass zones are
   shifted by the same amount.
 
-**Packing.** Generated locations are shelf-packed below the existing content,
-with a 1-tile gap. The canvas is resized to fit, growing or shrinking, and
-existing tiles and objects keep their coordinates.
+**Packing.** A location already in the master keeps its place on a rerun, so
+its tiles and objects don't move. New ones are shelf-packed below the
+existing content, with a 1-tile gap. The canvas is resized to fit, growing or
+shrinking, and existing tiles and objects keep their coordinates.
+
+**Hosted maps.** A map in `HOSTED` is generated inside a hand-made location
+instead of a location of its own, at a fixed offset. Its rectangle is redrawn
+from the decomp on every run, while the hand-made tiles around it and the
+location's own objects stay. Its warps, items and events are generated as
+usual, and its map settings are merged into the host's. The host keeps its
+`encounter-table` and `isCave`.
+
+- **Mt. Moon 1F** (48 × 40) sits at (10, 9) in the hand-made `MtMoonF1`
+  (69 × 58). Around it are the pool alcove with a Clefairy to the west, and
+  the Zubat chamber to the east, with its `MtMoonF1ZubatTrigger`, which is
+  inside the FRLG rectangle at (55, 15). It is a one-off (`once`): the three
+  Zubats show a `!`, fly off north through the rock, and are removed, and the
+  map var `zubat_hidden` keeps them away afterwards.
+- The host must be named as the generated location would be, and the
+  rectangle must fit inside it, or the script stops.
+
+**Tilesets.** `frlg_extra` is always the last tileset of a master. When it
+was not, the script moves it last and renumbers every gid, and the master's
+`*_gid_map.json` with it, so new `frlg_extra` tiles never shift another
+tileset's gids.
+
+**Water.** FRLG water converts to the still gen3_outside frame (4130). Before
+writing, the script swaps it for the animated tile (4129) on the `water`
+layer, as `update_maps.py` does, so reruns don't churn it.
+
+**Layout as Tiled saves it.** Generated objects are written with their
+properties sorted and an `opacity`, as Tiled saves them. A rerun with no
+decomp change rewrites the masters, `frlg_extra` and the gid maps
+byte for byte, and so does opening and saving a master in Tiled.
 
 **Reruns.** Everything generated carries the property `frlg-gen = true`. A
 rerun removes those objects and locations, clears their tiles, and builds
@@ -237,7 +268,7 @@ the decomp parsing in `frlg_events.py`) checks every FRLG `object_event` and
   entrance warps (see above);
 - the hand-built maps listed in `HAND_EVENTS`, at a fixed offset from
   their location. These are the players' and rival's houses, Oak's lab,
-  the Viridian house, the eight gyms, Viridian Forest and Mt. Moon 1F.
+  the Viridian house, the eight gyms and Viridian Forest.
   The offsets were found by tile matching, then checked by voting the
   hand-made objects' positions.
 
@@ -262,7 +293,7 @@ object already stands for it:
 | sign `bg_event`, or a prop (clipboard, Town Map, …) with text | `sign` |
 
 - **Text** is the first `msgbox`/`message` of the script.
-  - `\p` becomes a blank line.
+  - `\p` becomes a blank line, which the textbox takes as a page break.
   - `{PLAYER}`/`{RIVAL}` become `{player}`/`{rival}`.
   - `é` becomes `{e}`.
   - Other control codes are dropped.
@@ -340,29 +371,8 @@ above.
 
 **Warps with no target.** These have a `warp` object but no destination:
 
-- **Mt. Moon B1F is not in the master yet.**
-  - The hand-built B1F (sections `MtMoonBF1A`, `B` and `C`) was not FRLG's
-    layout, which is one map, and none of it was in the decomps. It was
-    removed from `kanto_dungeons.json` with its tiles, its placeholder
-    ladders and the 1F warps into it.
-  - `MtMoon_B1F` is no longer in `SKIP_MAPS`, so the next run of this
-    script generates FRLG's B1F as `MtMoonBF1` (scene `KantoMtMoonBF1`)
-    and wires `MtMoonBF2` warps 0–3 to it. Until then those warps have no
-    target.
-  - B1F warps 0–2 lead to the hand-built `MtMoonF1`. To wire them, give
-    `MtMoonF1`'s ladders `warpLocation`s and add `MAP_MT_MOON_1F` to
-    `EXISTING_DEST`.
 - **`IndigoPlateauPokemonCenterF1` warp 2 → Pokémon Center 2F.** The master
   has no PC 2F.
-
-**Hand-built Mt. Moon warps with a missing target.** These are not generated,
-and they predate this work:
-
-- `MtMoonF1`'s ladders down to B1F have no warp: their warps went to the
-  removed hand-built B1F. Point them at `KantoMtMoonBF1`'s `MtMoonBF1W0`–`W2`
-  once it is generated.
-- Route 4's `MtMoonF1East` goes to scene `KantoMtMoonF2`, which doesn't
-  exist. In FRLG this door is B1F warp 7, so it should go to `MtMoonBF1W7`.
 
 **Outdoor doors that keep their hand-made warp:**
 

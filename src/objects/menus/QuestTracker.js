@@ -165,7 +165,7 @@ export default class QuestTracker {
     const perRow = Math.max(1, Math.floor((TRACKER.width - 12) / CELL_W));
     const groupH = g => GROUP_HEAD + Math.ceil(g.cells.length / perRow) * CELL_H;
     const body = groups.reduce((h, g) => h + groupH(g), 0) + GROUP_GAP * (groups.length - 1);
-    const r = { x: TRACKER.x, y: top, width: TRACKER.width, height: head + body + 8 };
+    const r = { x: TRACKER.x, y: top, width: TRACKER.width, height: head + body + 14 };
     const inner = kit.window(r).inner;
     const x = r.x + inner.x + 4;
     let y = r.y + inner.y + 1;
