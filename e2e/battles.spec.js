@@ -32,9 +32,17 @@ const throwFirstBall = (s) => {
   return ['z'];
 };
 
+/** The post-FX on the current map's camera (time-of-day tint, weather …), by name. */
+const cameraFx = page => page.evaluate(() => {
+  const game = window.__sw.game;
+  return game.scene.getScene(game.registry.get('map')).cameras.main.postPipelines.map(p => p.name);
+});
+
 test('wild battle: a grass step starts it, winning returns to the map with the party written back', async ({ page, errors }) => {
   test.setTimeout(120_000);
   await launch(page, 'Test', { party: [STRONG] });
+  const fxBefore = await cameraFx(page);
+  expect(fxBefore).toContain('fx_time_overlay');
   const start = await walkIntoGrass(page);
   expect(start.battle.type).toBe('wild');
   expect(start.meta).toMatchObject({ kind: 'wild', writeBack: true });
@@ -44,6 +52,8 @@ test('wild battle: a grass step starts it, winning returns to the map with the p
   await waitBackOnMap(page, 'Test');
   await expect.poll(() => inputOn(page)).toBe(true);
   expect((await events(page)).map(e => e.name)).toEqual(expect.arrayContaining(['battle-complete', 'post-battle-overworld-ready']));
+  // The battle's wipe comes off the map's camera, and only it: the time of day (and weather) are still there.
+  expect(await cameraFx(page)).toEqual(fxBefore);
   const [lead] = (await storeState(page)).party;
   expect(lead).toMatchObject({ species: 150, level: 100, pid: 90_000 });
   expect(lead.moves.map(m => m.id ?? m.name)).not.toContain('me first'); // moves come from the Gen 3 decomp learnset

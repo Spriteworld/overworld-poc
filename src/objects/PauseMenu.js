@@ -13,14 +13,16 @@ import UserScreen        from './menus/UserScreen.js';
 import OptionScreen      from './menus/OptionScreen.js';
 import DebugScreen       from './menus/DebugScreen.js';
 import OnlineScreen      from './menus/OnlineScreen.js';
+import QuestLogScreen, { questLogShown } from './menus/QuestLogScreen.js';
+import QuestTracker      from './menus/QuestTracker.js';
 import { kitMenu, kitWindow } from './menus/kit.js';
 import { applyMenuTheme, currentWindowTheme } from '@Utilities/windowTheme.js';
 
 
 const MENU_DEPTH = Number.MAX_SAFE_INTEGER - 100;
 
-const MENU_KEYS   = ['pokedex', 'team', 'bag', 'user', 'option', 'online', 'save', 'debug', 'close'];
-const MENU_LABELS = ['POKÉDEX', 'POKÉMON', 'BAG', null /* playerName */, 'OPTION', 'ONLINE', 'SAVE', 'DEBUG', 'CLOSE'];
+const MENU_KEYS   = ['pokedex', 'team', 'bag', 'quests', 'user', 'option', 'online', 'save', 'debug', 'close'];
+const MENU_LABELS = ['POKÉDEX', 'POKÉMON', 'BAG', 'QUEST LOG', null /* playerName */, 'OPTION', 'ONLINE', 'SAVE', 'DEBUG', 'CLOSE'];
 
 /**
  * Classic Pokémon-style pause menu living in OverworldUI's display list.
@@ -28,7 +30,7 @@ const MENU_LABELS = ['POKÉDEX', 'POKÉMON', 'BAG', null /* playerName */, 'OPTI
  * Public API (called by OverworldUI keyboard handler):
  *   open(), close(), moveUp(), moveDown(), moveLeft(), moveRight(), confirm(), back()
  *
- * Windows and lists are battle-pr UI kit widgets themed by the window theme
+ * Windows and lists are battle UI kit widgets themed by the window theme
  * (docs/MenuThemes.md); `refreshTheme()` re-skins everything.
  *
  * Each sub-screen is a separate class in src/objects/menus/.
@@ -61,6 +63,9 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
     this.optionScreen      = new OptionScreen(this);
     this.debugScreen       = new DebugScreen(this);
     this.onlineScreen      = new OnlineScreen(this);
+    this.questLogScreen    = new QuestLogScreen(this);
+    /** Beside the main menu: the followed quests and this route's POKéMON. */
+    this.questTracker      = new QuestTracker(this);
 
     /** Set by BagScreen.confirm() before transitioning to bag-team-pick. */
     this.pendingUseItem = null;
@@ -105,6 +110,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
       .map((key, i) => ({ key, label: MENU_LABELS[i] ?? gameState.game.playerName.toUpperCase() }))
       .filter(({ key }) => {
         if (key === 'pokedex') return !!flags.has_pokedex;
+        if (key === 'quests')  return questLogShown();
         if (key === 'debug')   return !!import.meta.env.VITE_DEBUG;
         return true;
       });
@@ -148,18 +154,21 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
       this._showSubPanel();
       this._transitionTo(this._currentScreen, { keep: true });
     } else {
+      this._clearSubTexts();
+      this.questTracker.build();
       this._updateCursor();
     }
   }
 
   // ─── Visibility helpers ──────────────────────────────────────────────────
 
-  /** Reveal the main item list and hide the sub-panel. */
+  /** Reveal the main item list (and the tracker beside it) and hide the sub-panel. */
   _showMainPanel() {
     this._mainMenu.setVisible(true);
     this._subBg.setAlpha(1);
     this._subBg.setVisible(false);
     this._clearSubTexts();
+    this.questTracker.build();
     this._updateCursor();
   }
 
@@ -229,6 +238,9 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
       case 'online':
         this.onlineScreen.show();
         break;
+      case 'quests':
+        this.questLogScreen.build();
+        break;
       default:
         this._buildPlaceholderScreen(name);
         break;
@@ -260,6 +272,8 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
       this.theme = applyMenuTheme(currentWindowTheme());
       this._buildSubPanel();
     }
+    // The tracker shows where the player is in its own toast; one still fading on the map would say it twice.
+    this.scene.toast?.hide?.();
     this._rebuildMainPanel();
     this.bringToTop(this._content);
     this._showMainPanel();
@@ -287,6 +301,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
       case 'debug':       this.debugScreen.nav(-1);          return;
       case 'online':      this.onlineScreen.nav(-1);         return;
       case 'user':        this.userScreen.nav(-1);           return;
+      case 'quests':      this.questLogScreen.nav(-1);       return;
       case null: break;
       default: return;
     }
@@ -306,6 +321,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
       case 'debug':       this.debugScreen.nav(1);           return;
       case 'online':      this.onlineScreen.nav(1);          return;
       case 'user':        this.userScreen.nav(1);            return;
+      case 'quests':      this.questLogScreen.nav(1);        return;
       case null: break;
       default: return;
     }
@@ -330,6 +346,9 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
     if (this._currentScreen === 'debug') {
       this.debugScreen.tabNav(-1);
     }
+    if (this._currentScreen === 'quests') {
+      this.questLogScreen.tabNav(-1);
+    }
   }
 
   /** Navigate right (tab/slot change) in screens that support it. */
@@ -349,6 +368,9 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
     if (this._currentScreen === 'debug') {
       this.debugScreen.tabNav(1);
     }
+    if (this._currentScreen === 'quests') {
+      this.questLogScreen.tabNav(1);
+    }
   }
 
   /**
@@ -365,6 +387,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
       case 'debug':          this.debugScreen.confirm();         return null;
       case 'online':         this.onlineScreen.confirm();        return null;
       case 'user':           this.userScreen.confirm();          return null;
+      case 'quests':         this.questLogScreen.confirm();      return null;
       case null:             return this._activeItems()[this._selectedIndex].key;
       default:             return null;
     }
@@ -385,6 +408,9 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
         break;
       case 'pokedex':
         if (this.pokedexScreen.back()) return false; // the entry's pages → the list
+        break;
+      case 'quests':
+        if (this.questLogScreen.back()) return false; // a quest's page → the log
         break;
       case 'bag-team-pick':
         if (this.bagTeamPickScreen.back()) return false; // move pick → Pokémon pick
@@ -418,6 +444,7 @@ export default class PauseMenu extends Phaser.GameObjects.Container {
     if (type === 'team' || type === 'team-detail') this.teamScreen.reset();
     if (type === 'pokedex') this.pokedexScreen.reset();
     if (type === 'option')  this.optionScreen.reset();
+    if (type === 'quests')  this.questLogScreen.reset();
     if (type === 'user')    this.userScreen.cursor = 0;
     this._showSubPanel();
     this._transitionTo(type);

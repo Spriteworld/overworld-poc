@@ -4,11 +4,13 @@ jest.mock('../../store/index.js', () => ({
 }));
 jest.mock('../../data/gameDef.js', () => ({
   playerGender: jest.fn(sprite => (sprite === 'leaf' ? 'female' : 'male')),
+  questsEnabled: jest.fn(() => true),
 }));
 
 import { EventEmitter } from 'node:events';
 import store from '../../store/index.js';
-import flags, { readFlag } from './flags.js';
+import flags from './flags.js';
+import { readFlag } from '../../utilities/derivedFlags.js';
 import { ITEM_GET_EVENT } from '../../utilities/itemGet.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

@@ -30,7 +30,8 @@ world editor (`worldeditor/worlds/`) each check them out as git submodules at th
   repo beside the file, as `worlds/<id>/<name>.test.js`. They are not runnable on their own: character's Jest has
   `worlds/` as a root, so `npm test` runs the tests of every world that is checked out. Character's own tests use
   no world's content: they register `src/testing/itemDefsFixture.js` (every data item plus a test key item) instead
-  of a world's items, and a stand-in game definition where they need one.
+  of a world's items, and a stand-in game definition where they need one. The world editor's vitest leaves
+  `worlds/**` out (its `vite.config.js`), so world tests run only in character's Jest.
 
 ## Setting it up (one time)
 

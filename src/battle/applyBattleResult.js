@@ -13,6 +13,7 @@ import { ownedBadges } from './toBattleConfig.js';
  * - `result.catches` → the party, or the box when it's full, with the ball and the level met; the Pokédex's
  *   caught flag; the nuzlocke zone flag.
  * - `result.money` → `game/ADD_MONEY` (prize money and Pay Day, Amulet Coin included).
+ * - a win → `quests/BATTLE_WON` (repeatable quests' `cooldown.battles`).
  * - lose / draw → the blackout: data's `blackoutMoneyLoss` (the `blackoutMoney` battle feature) and
  *   `party/RESTORE_ALL`; the caller warps to the heal location. With `meta.canLose` (start_battle `can_lose`,
  *   pokefirered's first rival battle) the party is healed and that's all: no money lost, no white-out.
@@ -44,6 +45,7 @@ export function applyBattleResult(result, meta = {}, s = store) {
   }
 
   if (result.money > 0) s.commit('game/ADD_MONEY', result.money);
+  if (result.outcome === 'win') s.commit('quests/BATTLE_WON');
 
   let moneyLost = 0;
   const lost = result.outcome === 'lose' || result.outcome === 'draw';

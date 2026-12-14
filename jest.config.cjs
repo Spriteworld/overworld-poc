@@ -1,3 +1,13 @@
+const fs = require('fs');
+const path = require('path');
+
+// Each checked-out world's real folder. worlds/<id> is a symlink to ../worlds/<repo>, and Jest's crawler doesn't
+// follow a symlinked folder, so `roots: ['<rootDir>/worlds']` found no world tests: list the real folders instead.
+const worldRoots = fs.readdirSync(path.join(__dirname, 'worlds'))
+  .map(name => path.join(__dirname, 'worlds', name))
+  .filter(p => fs.statSync(p).isDirectory())
+  .map(p => fs.realpathSync(p));
+
 module.exports = {
   testEnvironment: 'node',
   transform: {
@@ -30,5 +40,5 @@ module.exports = {
   // Transform all files including ESM node_modules (@spriteworld/data etc.)
   transformIgnorePatterns: [],
   // worlds/: each world repo keeps tests of its own content (items.test.js, gameDef.test.js) beside it.
-  roots: ['<rootDir>/src', '<rootDir>/worlds'],
+  roots: ['<rootDir>/src', ...worldRoots],
 };

@@ -1,10 +1,27 @@
 # Quests — Design Proposal
 
-Status: **proposal**, not yet implemented.
+Status: **partly implemented**. How it works now: [../Quests.md](../Quests.md).
 
-> **Status (2026-12-13):** nothing exists yet. File and line references are to the current code. There is no
-> `src/quests/` or `src/store/plugins/` folder yet. The achievements idea ([achievements.md](achievements.md)) plans
-> the same store-plugin pattern, and the two can share it.
+> **Status (2026-12-14):** phases 1, 3, 4 and most of 2 and 5 are in:
+> - the registry, store module (`sw_quests`), derived `quest:` flags and `checkOnlyIf` through them;
+> - the quest commands, `give_money` / `take_money` / `if_money`, `trade_item`, `if_party_has`, `take_pokemon`, and
+>   `if_has_item qty`;
+> - objectives, the mon filter and the progress plugin;
+> - the pause-screen tracker, QUEST LOG, detail Town Map and banner;
+> - `rearm_trainer`, `rematch-teams` and `text-rematch-intro`;
+> - the gameDef `quests` switch (off: only story quests run, silently);
+> - the world editor's command metadata;
+> - Oak's Parcel, converted to a quest.
+>
+> **Still to do:**
+> - `choose_party_mon`, `trade_pokemon` and the trade animation;
+> - the bag's key-item hint and the item `quest` field;
+> - the VS Seeker;
+> - the rest of Kanto's key-item quests (§9);
+> - ◄► between Town Maps of different regions on the detail page;
+> - the world editor's QuestsEditor and quest-state preview (§11).
+>
+> File and line references below are to the code as it was when this was written.
 
 This doc describes a quest system built from parts the game already has. The new pieces are:
 
@@ -370,8 +387,9 @@ when a sub-screen opens and comes back on return to the main menu.
 - **Unseen species** show the unknown icon, `pokemonIcon(0)`: the same "?" the Pokédex list uses
   (`src/objects/menus/PokedexScreen.js:266`). **Seen species** show their icon. **Caught species** add the small
   caught ball, as in the Pokédex list.
-- Under each cell, the method letters from `METHOD_CODES` (`src/objects/menus/pokedexArea.js:15`): L land, S surf,
-  F fishing, R rock smash, H headbutt.
+- The cells grouped under how they are met: GRASS, CAVE, WATER, FISHING, ROCK SMASH, HEADBUTT
+  (`ENCOUNTER_METHODS`, `src/utilities/encounterMethods.js`, shared with the Pokédex's AREA page). *(Built this way;
+  the first draft had method letters under each cell.)*
 - The header is the place name. On a map with no wild Pokémon it reads "No wild POKéMON here".
 - **Which tables:** `mapEncounterTables(MAP_REGISTRY[sceneKey])` (`src/utilities/encounterTables.js:57`), narrowed
   to the table that applies where the player stands: the `location` object they are inside, else the map's own.
@@ -379,7 +397,7 @@ when a sub-screen opens and comes back on return to the main menu.
 - **Seen and caught** come from `pokedex.state.entries`, not the debug-filled getter, so a "?" is always true.
   Without `has_pokedex`, which also hides the POKéDEX menu entry, every cell is "?".
 - **Pure helper:** `routeEncounters(mapJson, location, entries)` returns
-  `[{ species, seen, caught, methods }]`. It lives in `src/objects/menus/routeEncounters.js` and is tested without
+  the groups, `[{ key, label, cells: [{ species, id, seen, caught }] }]`. It lives in `src/objects/menus/routeEncounters.js` and is tested without
   Phaser. This half of the tracker needs no quests and can ship first.
 
 ### 10.2 QUEST LOG

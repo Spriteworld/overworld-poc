@@ -31,7 +31,7 @@ describe('applyBattleResult', () => {
     expect(s.commits).toEqual([]);
   });
 
-  test('a win: the party is synced, the money paid, the evolutions listed by pid', () => {
+  test('a win: the party is synced, the money paid, the win counted, the evolutions listed by pid', () => {
     const s = fakeStore({ list: [member(11), member(12)] });
     const result = {
       outcome: 'win', money: 240,
@@ -43,6 +43,7 @@ describe('applyBattleResult', () => {
     expect(s.state.party.list[0]).toMatchObject({ level: 11, exp: 1200, hp: 5 });
     expect(s.state.party.list[1].hp).toBeUndefined();
     expect(s.state.game.money).toBe(3240);
+    expect(s.commits.filter(([t]) => t === 'quests/BATTLE_WON')).toHaveLength(1);
     expect(out).toMatchObject({ whiteOut: false, moneyLost: 0, caught: [] });
     expect(out.evolutions).toEqual([{ pid: 12, species: 1, into: 2, mon: s.state.party.list[1] }]);
   });

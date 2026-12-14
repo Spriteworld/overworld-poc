@@ -59,6 +59,8 @@ async function setUp(page, { theme, scale }) {
     for (const id of seen) store.commit('pokedex/SEE', id);
     for (const id of seen.slice(0, 6)) store.commit('pokedex/CATCH', id);
     store.commit('bag/REGISTER_ITEM', 'bicycle');
+    // A quest on the go: the pause screen's tracker and the QUEST LOG.
+    store.commit('quests/START', { id: 'oaks_parcel' });
     store.commit('game/SET_WINDOW_THEME', theme);
     game.events.emit('window-theme-change', theme);
     store.commit('game/SET_UI_SCALE', scale);
@@ -244,7 +246,7 @@ async function overworldScreens(page, s) {
   await s.screen('team', async () => {
     await openMenu(page, 'team');
     await s.shot(6, 'team');
-    // battle-pr's shared PartyScreen: Z on a card opens SWITCH / SUMMARY / CANCEL; SUMMARY shows its pages.
+    // battle's shared PartyScreen: Z on a card opens SWITCH / SUMMARY / CANCEL; SUMMARY shows its pages.
     const mode = () => ui(page, 'return ui.pauseMenu.teamScreen.screen?.mode');
     await press(page, 'z');
     await expect.poll(mode).toBe('menu');
@@ -301,6 +303,18 @@ async function overworldScreens(page, s) {
       if (t > 0) await pressUntilChanged(page, 'ArrowRight', tab);
       await s.shot(13, `option-${OPTION_TABS[t]}`);
     }
+  }, back);
+
+  // QUEST LOG opens on ACCEPTED, the cursor on its first quest: Z opens it, X goes back, ► is COMPLETED.
+  await s.screen('quests', async () => {
+    await openMenu(page, 'quests');
+    await s.shot(26, 'quests-accepted');
+    const detail = () => ui(page, 'return ui.pauseMenu.questLogScreen.detail');
+    await pressUntilChanged(page, 'z', detail);
+    await s.shot(26, 'quests-detail');
+    await pressUntilChanged(page, 'x', detail);
+    await pressUntilChanged(page, 'ArrowRight', () => ui(page, 'return ui.pauseMenu.questLogScreen.tabs.tab'));
+    await s.shot(26, 'quests-completed');
   }, back);
 
   for (const [n, key] of [[12, 'user'], [14, 'online'], [15, 'debug']]) {

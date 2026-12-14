@@ -50,6 +50,8 @@ Add a `script` property (type: **string**, JSON array) to any `npc` object. The 
 | `script` | string (JSON) | — | JSON array of commands to run on interaction |
 | `script-repeatable` | bool | `false` | If `false`, runs only once per save. If `true`, runs every interaction |
 
+An NPC with no `script` but a `text` property says that text every time it is talked to.
+
 ### On a `pkmn` object (post-dialogue script)
 
 Add a `script` property (type: **string**, JSON array) to any `pkmn` object on the interactions layer. The script runs automatically after the player dismisses the Pokémon's dialogue textbox. All normal scriptable commands are available.
@@ -82,13 +84,17 @@ This is used for puzzle-driving NPCs like Farfetch'd in the Forest map, where th
 | [`give_item`](#give_item) | Add an item to the player's bag |
 | [`give_pokemon`](#give_pokemon) | Add a Pokémon to the player's party |
 | [`give_starter`](#give_starter) | Give the gameDef's starter by index |
+| [`give_money`](#give_money) | Give the player money |
 | [`heal_party`](#heal_party) | Restore all party Pokémon to full HP/PP |
 | [`hide_placeable`](#hide_placeable) | Hide a named placeable object |
 | [`if_facing`](#if_facing) | Branch on a character's facing direction |
 | [`if_flag`](#if_flag) | Branch on the value of a game flag |
 | [`if_has_item`](#if_has_item) | Branch on whether the player owns an item |
+| [`if_money`](#if_money) | Branch on the player's money |
 | [`if_npc_at`](#if_npc_at) | Branch on whether an NPC is at a tile position |
+| [`if_party_has`](#if_party_has) | Branch on whether a party Pokémon matches a filter |
 | [`if_party_count`](#if_party_count) | Branch on the number of Pokémon in the party |
+| [`if_quest`](#if_quest) | Branch on a quest's status, stage or readiness |
 | [`if_var`](#if_var) | Branch on a map variable |
 | [`if_variant`](#if_variant) | Branch on the current map variant |
 | [`knockback`](#knockback) | Teleport a character N tiles in a direction |
@@ -101,7 +107,12 @@ This is used for puzzle-driving NPCs like Farfetch'd in the Forest map, where th
 | [`open_shop`](#open_shop) | Open the mart's BUY / SELL / CANCEL prompt |
 | [`parallel`](#parallel) | Run multiple sub-scripts concurrently |
 | [`play_sound`](#play_sound) | Play a sound effect or music track |
+| [`quest_advance`](#quest_advance) | Move a quest to its next (or a given) stage |
+| [`quest_complete`](#quest_complete) | Complete a quest and give its rewards |
+| [`quest_fail`](#quest_fail) | Mark a quest failed |
+| [`quest_start`](#quest_start) | Start a quest |
 | [`random_var`](#random_var) | Set a map variable to a random value from a list |
+| [`rearm_trainer`](#rearm_trainer) | Arm a beaten trainer for a rematch |
 | [`remove_item`](#remove_item) | Remove an item from the player's bag |
 | [`remove_light`](#remove_light) | Destroy a named pointlight |
 | [`remove_npc`](#remove_npc) | Remove a named NPC from the scene |
@@ -114,9 +125,12 @@ This is used for puzzle-driving NPCs like Farfetch'd in the Forest map, where th
 | [`spawn_pkmn`](#spawn_pkmn) | Add an overworld Pokémon to the scene at runtime |
 | [`start_battle`](#start_battle) | Start a wild or trainer battle with a chosen team and AI |
 | [`stop_sound`](#stop_sound) | Stop a playing sound or all sounds |
+| [`take_money`](#take_money) | Take money from the player |
+| [`take_pokemon`](#take_pokemon) | Take a Pokémon from the party |
 | [`teach_move`](#teach_move) | Trigger the interactive move-learning flow |
 | [`teleport_to_pokecenter`](#teleport_to_pokecenter) | Warp the player to their last heal location |
 | [`text`](#text) | Show a textbox; pauses until dismissed |
+| [`trade_item`](#trade_item) | Swap items with an NPC |
 | [`wait`](#wait) | Pause for a fixed number of milliseconds |
 | [`wait_input`](#wait_input) | Pause until the player presses confirm |
 | [`walk_to_char`](#walk_to_char) | Move a character to stand adjacent to another |
@@ -264,11 +278,14 @@ Branch on the current value of a game flag.
 }
 ```
 
-**Derived flags** — some keys aren't stored in `gameFlags` but are computed from game state when checked (see `DERIVED_FLAGS` in `src/scriptrunner/commands/flags.js`). `set_flag` can't change them.
+**Derived flags** — some keys aren't stored in `gameFlags` but are computed from game state when checked (`src/utilities/derivedFlags.js`). `set_flag` can't change them. `only_if` reads them too.
 
 | Key | Values | Source |
 |-----|--------|--------|
 | `player_gender` | `"male"` / `"female"` | The chosen player sprite's `gender` in the active gameDef's `playerSprites` |
+| `quests_enabled` | `true` / `false` | The gameDef's `quests` switch ([gameDef.md](gameDef.md)) |
+| `quest:<id>` | `"none"` / `"available"` / `"active"` / `"done"` / `"failed"` | The quest's status ([Quests.md](Quests.md)) |
+| `quest:<id>:stage` | number | The stage it is on from 0; -1 before it starts; the stage count once done |
 
 Put the male text in `else` so unknown sprites fall back to it:
 
@@ -832,6 +849,7 @@ Branch on whether the player currently owns a named item. Checks all four bag se
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `item` | string | ✅ | Item name to check |
+| `qty` | number | — | How many the bag must hold (default 1) |
 | `then` | command[] | — | Commands to run if the item is in the bag |
 | `else` | command[] | — | Commands to run if it is not |
 
@@ -1686,6 +1704,141 @@ Branches (`yes_no`, `if_flag`, `if_var`, `if_variant`) inject their chosen comma
 ```
 
 The final `text` runs regardless of which branch was chosen.
+
+---
+
+## Quests
+
+Commands that move a quest on ([Quests.md](Quests.md)), and the ones its objectives need. With the gameDef's
+`quests: false`, the quest commands do nothing for a quest that isn't `story` (`if_quest` sees it as `none`).
+
+### `quest_start`
+
+Start a quest. It is left alone when it is already active, or done or failed and not yet `available` again (a
+repeatable quest off cooldown starts again). Its first stage's `onEnter` commands run next.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `quest` | string | ✅ | Quest id |
+
+### `quest_advance`
+
+Move an active quest to its next stage, or to `stage`. Past the last stage it completes (as `quest_complete`). The
+new stage's `onEnter` commands run next. A quest that isn't active is left alone.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `quest` | string | ✅ | Quest id |
+| `stage` | number | — | The stage to go to, from 0 |
+
+### `quest_complete`
+
+Complete a quest: give its `rewards` (money, items with the fanfare, flags, then Pokémon) and run its `onComplete`
+commands. A quest that wasn't started is started and completed at once, so a story beat completes it even if the
+player skipped the start. One already done or failed is left alone.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `quest` | string | ✅ | Quest id |
+
+### `quest_fail`
+
+Mark a quest failed. It is listed, dimmed, under the QUEST LOG's COMPLETED tab.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `quest` | string | ✅ | Quest id |
+
+### `if_quest`
+
+Branch on a quest. Every field given must hold; with none of `status`, `stage` and `ready` it tests "active".
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `quest` | string | ✅ | Quest id |
+| `status` | string or string[] | — | `none`, `available`, `active`, `done`, `failed` (one, a list, or comma-separated) |
+| `stage` | number | — | Compared with the stage it is on (-1 before it starts) |
+| `comparison` | string | — | For `stage`: `eq` (default), `neq`, `lt`, `lte`, `gte`, `gt` |
+| `ready` | boolean | — | `true`: active and the current stage's objectives are all met; `false`: not all met |
+| `then` / `else` | command[] | — | Commands to run when it passes / doesn't |
+
+```json
+{
+  "cmd": "if_quest", "quest": "oaks_parcel", "ready": true,
+  "then": [
+    { "cmd": "remove_item", "item": "oaks_parcel" },
+    { "cmd": "quest_complete", "quest": "oaks_parcel" }
+  ],
+  "else": [{ "cmd": "text", "text": "Have you got my parcel?" }]
+}
+```
+
+### `rearm_trainer`
+
+Arm a beaten map trainer for a rematch: it battles again as if undefeated, with its `rematch-teams` team for the
+rematches won so far ([map_building.md](map_building.md) trainer properties). Its `trainer_defeated_<name>` flag stays
+set.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `trainer` | string | ✅ | The trainer object's name |
+
+### `give_money`
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `amount` | number | ✅ | Money to add (capped at the gameDef's `maxMoney`) |
+
+### `take_money`
+
+Takes money, down to 0. Check with `if_money` first when the player must be able to pay.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `amount` | number | ✅ | Money to take |
+
+### `if_money`
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `amount` | number | ✅ | Compared with the player's money |
+| `comparison` | string | — | `gte` (default), `gt`, `lt`, `lte`, `eq`, `neq` |
+| `then` / `else` | command[] | — | Commands to run when it passes / doesn't |
+
+### `trade_item`
+
+Swap items with an NPC. With enough of `give` in the bag it takes them, gives `get` with the item fanfare and runs
+`yes`. Otherwise it runs `no` and changes nothing.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `give` | string | ✅ | Item to hand over |
+| `give_qty` | number | — | How many (default 1) |
+| `get` | string | ✅ | Item received |
+| `get_qty` | number | — | How many (default 1) |
+| `yes` / `no` | command[] | — | Commands to run after the trade / when the player is short |
+
+### `if_party_has`
+
+`then` when a party Pokémon matches `filter` ([Quests.md](Quests.md) "Pokémon filter"), else `else`. Use it for
+"show me a Pokémon".
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `filter` | object | — | `species`, `minLevel`, `maxLevel`, `shiny`, `nature`, `gender`, `ability`, `knowsMove`, `heldItem`, `nickname`, `ownOt`, `notFainted`; empty matches any |
+| `var` | string | — | Map variable set to the first matching slot, or -1 (for `take_pokemon`) |
+| `then` / `else` | command[] | — | Commands to run when one matches / none does |
+
+### `take_pokemon`
+
+Take a Pokémon from the party. It is refused, and `else` runs, for an empty slot or when no other party Pokémon could
+battle.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `slot` | number | — | Party slot, from 0 |
+| `slot_var` | string | — | A map variable holding the slot (as `if_party_has var` sets it); used instead of `slot` |
+| `else` | command[] | — | Commands to run when it is refused |
 
 ---
 

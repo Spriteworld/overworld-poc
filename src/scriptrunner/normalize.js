@@ -54,6 +54,9 @@ export const KNOWN_COMMANDS = new Set([
   'show_placeable', 'hide_placeable', 'move_placeable',
   'call_script',
   'open_shop',
+  'quest_start', 'quest_advance', 'quest_complete', 'quest_fail', 'if_quest',
+  'give_money', 'take_money', 'if_money',
+  'rearm_trainer', 'trade_item', 'if_party_has', 'take_pokemon',
 ]);
 
 /**
@@ -103,6 +106,16 @@ export function validate(commands, path = 'root') {
     hide_placeable:      ['name'],
     move_placeable:      ['name'],
     call_script:         ['script'],
+    quest_start:         ['quest'],
+    quest_advance:       ['quest'],
+    quest_complete:      ['quest'],
+    quest_fail:          ['quest'],
+    if_quest:            ['quest'],
+    give_money:          ['amount'],
+    take_money:          ['amount'],
+    if_money:            ['amount'],
+    rearm_trainer:       ['trainer'],
+    trade_item:          ['give', 'get'],
   };
   const warnings = [];
   commands.forEach((cmd, i) => {

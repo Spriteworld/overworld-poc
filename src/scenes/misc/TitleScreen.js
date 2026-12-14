@@ -45,6 +45,7 @@ const WIZARD_FIELDS = [
   { key: 'maxIvs',          label: 'Max IVs',        values: [false, true], format: (v) => v ? 'On' : 'Off' },
   { key: 'infiniteTMs',     label: 'Infinite TMs',   values: [false, true], format: (v) => v ? 'On' : 'Off' },
   { key: 'owEncounters',    label: 'OW encounters',  values: [false, true], format: (v) => v ? 'On' : 'Off' },
+  { key: 'quests',          label: 'Quests',         values: [false, true], format: (v) => v ? 'On' : 'Off' },
   { key: 'battleFeatures.catchExp', label: 'EXP on catch', values: [false, true], format: (v) => v ? 'On' : 'Off' },
 ];
 

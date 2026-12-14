@@ -174,6 +174,12 @@ export default {
       state.box.push(mon);
     },
 
+    /** Take a party Pokémon away by slot (`take_pokemon`, a trade). The caller keeps one able to battle. */
+    REMOVE(state, { slot }) {
+      if (slot < 0 || slot >= state.list.length) return;
+      state.list.splice(slot, 1);
+    },
+
     /**
      * Move a boxed Pokémon to the end of the party by box index (PC WITHDRAW). Does nothing with a full party.
      */

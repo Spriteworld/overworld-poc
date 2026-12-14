@@ -15,6 +15,7 @@ import controlCmds   from './commands/control.js';
 import darknessCmds    from './commands/darkness.js';
 import placeableCmds   from './commands/placeable.js';
 import shopCmds        from './commands/shop.js';
+import questCmds       from './commands/quests.js';
 
 export const HANDLERS = {
   ...dialogueCmds,
@@ -33,6 +34,7 @@ export const HANDLERS = {
   ...darknessCmds,
   ...placeableCmds,
   ...shopCmds,
+  ...questCmds,
 };
 
 /**

@@ -13,7 +13,7 @@ export default class extends Phaser.GameObjects.Container {
 
     this.active = true;
 
-    console.log('Creating flock', this.name, 'with direction', this.direction);
+    if (scene.game?.config?.debug?.console?.character) console.log('Creating flock', this.name, 'with direction', this.direction);
     let pkmnObj = {
       scene: this.scene,
       'facing-direction': this.direction.toLowerCase(),

@@ -12,6 +12,7 @@ import ScriptRunner from '../../utilities/ScriptRunner.js';
 import store from '../../store/index.js';
 import { trainerBattle, trainerSpritePath, legacyOutcome } from '../../battle/toBattleConfig.js';
 import { tiledMonOverrides } from '@Data/tiledMon.js';
+import { defeatedFlag, trainerBeaten, trainerArmed, rematchTeam } from '../../quests/rematch.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -27,6 +28,16 @@ export default class {
     this.trainers = []; // [{ obj, char, defeatedFlag, moveSub }]
   }
 
+  /** Beaten and not armed for a rematch (quests/rematch.js): such a trainer doesn't battle. */
+  _isBeaten(entry) {
+    return trainerBeaten(store.state.game.gameFlags, store.state.quests?.trainers, entry.obj.name);
+  }
+
+  /** Armed for a rematch: battles with its `rematch-teams` team and `text-rematch-intro`. */
+  _isArmed(entry) {
+    return trainerArmed(store.state.quests?.trainers, entry.obj.name);
+  }
+
   init() {
     this.scene.trainers = this.scene.add.group();
     // Updates are driven by GameMap.updateCharacters with camera culling.
@@ -38,11 +49,8 @@ export default class {
     trainerObjs.forEach(obj => {
       if (!checkOnlyIf(getPropertyValue(obj.properties, 'only_if'), store.state.game.gameFlags, this.scene.config.variant ?? null, this.scene.mapVars ?? {})) return;
       assertNotReservedId(obj.name, 'Interactables::trainer');
-      const defeatedFlag = 'trainer_defeated_' + obj.name;
-      const isDefeated   = !!store.state.game.gameFlags[defeatedFlag];
-
-      const entry = { obj, char: null, defeatedFlag, moveSub: null };
-      entry.char  = this._addToScene(obj, entry, isDefeated);
+      const entry = { obj, char: null, defeatedFlag: defeatedFlag(obj.name), moveSub: null };
+      entry.char  = this._addToScene(obj, entry, this._isBeaten(entry));
       this.trainers.push(entry);
     });
 
@@ -174,9 +182,7 @@ export default class {
       const originalDir = entry.char.getFacingDirection();
       entry.char.look(player.getOppositeFacingDirection());
 
-      const isDefeated = !!store.state.game.gameFlags[entry.defeatedFlag];
-
-      if (isDefeated) {
+      if (this._isBeaten(entry)) {
         const text = this.scene.getPropertyFromTile(entry.obj, 'text-post-defeat');
         if (!text) {
           entry.char.look(originalDir);
@@ -201,24 +207,31 @@ export default class {
       new ScriptRunner(this.scene, [...script], { owner: entry.obj?.name ?? null }).run();
     };
     this.scene.game.events.on('post-battle-overworld-ready', this._onOverworldReady);
+
+    // rearm_trainer on this map: the trainer looks out for the player again.
+    this._onRearmed = (name) => {
+      const entry = this.trainers.find(t => t.obj.name === name);
+      if (entry?.char) entry.char._spotted = false;
+    };
+    this.scene.game.events.on('trainer-rearmed', this._onRearmed);
   }
 
   destroy() {
     this.scene.game.events.off('interact-with-obj', this._onInteract);
     this.scene.game.events.off('post-battle-overworld-ready', this._onOverworldReady);
+    this.scene.game.events.off('trainer-rearmed', this._onRearmed);
     this.trainers.forEach(t => t.moveSub?.unsubscribe());
   }
 
   // ── Trainer sequence ───────────────────────────────────────────────────────
 
   _onSpotPlayer(charId) {
-    console.log('Trainer::_onSpotPlayer', charId);
+    if (this.scene.game.config.debug.console.interactableShout) console.log('Trainer::_onSpotPlayer', charId);
     const entry = this.trainers.find(t => t.char?.config.id === charId);
     if (!entry) return;
     if (entry.char._spotted) return; // already handling
 
-    const isDefeated = !!store.state.game.gameFlags[entry.defeatedFlag];
-    if (isDefeated) return;
+    if (this._isBeaten(entry)) return;
 
     // Lock the trainer and disable player input immediately.
     entry.char._spotted = true;
@@ -228,7 +241,8 @@ export default class {
     const exclaim = this._showExclamation(entry.char);
 
     // Show the trainer's dialogue alongside the exclamation; walk when dismissed.
-    const text = this.scene.getPropertyFromTile(entry.obj, 'text-intro');
+    const text = (this._isArmed(entry) && this.scene.getPropertyFromTile(entry.obj, 'text-rematch-intro'))
+      || this.scene.getPropertyFromTile(entry.obj, 'text-intro');
     if (text) {
       this.scene.game.events.emit('textbox-changedata', text);
       this.scene.game.events.once('textbox-disable', () => {
@@ -290,10 +304,12 @@ export default class {
   }
 
   _startBattle(entry) {
-    const battle = this._buildTrainerBattle(entry.obj);
+    const rematch = this._isArmed(entry);
+    const team    = rematch ? rematchTeam(this.scene.getPropertyFromTile(entry.obj, 'rematch-teams'), store.state.quests.trainers[entry.obj.name]?.wins) : null;
+    const battle  = this._buildTrainerBattle(entry.obj, team ?? undefined);
     this.scene.game.events.emit('battle-start', battle);
     this.scene.game.events.once('battle-complete', (result) => {
-      this._onBattleComplete(entry, legacyOutcome(result));
+      this._onBattleComplete(entry, legacyOutcome(result), rematch);
     });
   }
 
@@ -302,9 +318,10 @@ export default class {
    * (docs/map_building.md): `text-battle-start` before the first turn; `text-mid-fight` as they send out their
    * last Pokémon (at low HP when they have only one); `text-first-down`, `text-last-switch-in`, `text-last-low-hp`
    * for those moments; `text-post-defeat` after "Player defeated X!"; `text-won-fight` when the player whites out.
+   * `team` replaces `trainer-pokemon` (a rematch team, quests/rematch.js `rematchTeam`).
    */
-  _buildTrainerBattle(obj) {
-    const party           = this._parseTrainerTeam(obj);
+  _buildTrainerBattle(obj, team) {
+    const party           = this._parseTrainerTeam(obj, team);
     const overworldSprite = getPropertyValue(obj.properties, 'overworld-texture');
     const battleSprite    = getPropertyValue(obj.properties, 'battle-texture') || overworldSprite;
     return trainerBattle(this.scene, {
@@ -342,8 +359,7 @@ export default class {
     return highestLevel * 50 * (getGameDef().prizeMoneyMultiplier ?? 1);
   }
 
-  _parseTrainerTeam(obj) {
-    const raw = this.scene.getPropertyFromTile(obj, 'trainer-pokemon');
+  _parseTrainerTeam(obj, raw = this.scene.getPropertyFromTile(obj, 'trainer-pokemon')) {
     let specs;
 
     if (Array.isArray(raw)) {
@@ -404,11 +420,19 @@ export default class {
     }).filter(Boolean);
   }
 
-  _onBattleComplete(entry, result) {
+  /**
+   * A won battle: the first win sets `trainer_defeated_<name>` and queues `post-defeat-script`; a rematch win counts
+   * in the quests store (`TRAINER_WON` disarms the trainer) and runs no script, so story scripts run once.
+   */
+  _onBattleComplete(entry, result, rematch = false) {
     if (result !== 'won') return;
+    entry.char.setDefeated();
+    if (rematch) {
+      store.commit('quests/TRAINER_WON', entry.obj.name);
+      return;
+    }
 
     store.commit('game/PATCH_FLAGS', { [entry.defeatedFlag]: true });
-    entry.char.setDefeated();
 
     const postScript = this.scene.getPropertyFromTile(entry.obj, 'post-defeat-script');
     if (postScript && Array.isArray(postScript) && postScript.length > 0) {

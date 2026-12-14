@@ -195,9 +195,11 @@ export default class {
 
       const npcName = tile.obj.name;
 
-      const npcScript = this.scene.getPropertyFromTile(tile.obj, 'script');
+      // An NPC with only `text` (most townsfolk; the FRLG import writes them so) says it every time.
+      const text = this.scene.getPropertyFromTile(tile.obj, 'text');
+      const npcScript = this.scene.getPropertyFromTile(tile.obj, 'script') ?? (text ? [{ cmd: 'text', text }] : null);
       if (!npcScript) {
-        console.warn(`[NPC] No script found for NPC "${npcName}"`);
+        console.warn(`[NPC] No script or text for NPC "${npcName}"`);
         return;
       }
 
@@ -208,7 +210,8 @@ export default class {
 
       const scriptDoneFlag = 'npc_interacted_' + npcName;
       const scriptDone = !!store.state.game.gameFlags[scriptDoneFlag];
-      const scriptRepeatable = !!this.scene.getPropertyFromTile(tile.obj, 'script-repeatable');
+      const scriptRepeatable = !!this.scene.getPropertyFromTile(tile.obj, 'script-repeatable')
+        || !this.scene.getPropertyFromTile(tile.obj, 'script');
       if (_dbg) console.log(`[NPC] interact "${npcName}" scriptDone=${scriptDone} repeatable=${scriptRepeatable}`);
 
       if (scriptDone && !scriptRepeatable) { return; }

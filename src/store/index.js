@@ -4,6 +4,8 @@ import party    from './modules/party.js';
 import bag      from './modules/bag.js';
 import pokedex, { isDebugFill } from './modules/pokedex.js';
 import overworld from './modules/overworld.js';
+import quests from './modules/quests.js';
+import questsPlugin from './plugins/quests.js';
 import { isTestMode } from '@Data/testMode.js';
 import { getGameDef, setGameDef } from '@Data/gameDef.js';
 
@@ -15,7 +17,7 @@ export const SLOT_COUNT = 3;
  * shape changes. 2: the stored Pokémon shape (data `StoredMon`, docs/BattleWiring.md).
  */
 export const SAVE_FORMAT = 2;
-const SLOT_KEYS = ['sw_game', 'sw_party', 'sw_box', 'sw_bag', 'sw_pokedex', 'sw_overworld'];
+const SLOT_KEYS = ['sw_game', 'sw_party', 'sw_box', 'sw_bag', 'sw_pokedex', 'sw_overworld', 'sw_quests'];
 const OPTIONS_KEY = 'sw_options';
 const OPTION_FIELDS = ['textSpeed', 'bgmVolume', 'sfxVolume', 'alwaysRun', 'autoSurf', 'nicknameMode', 'battleStyle', 'damageNumbers', 'uiScale', 'fov', 'windowTheme'];
 
@@ -120,7 +122,8 @@ function hydrateOptions(storeInstance) {
 }
 
 const store = createStore({
-  modules: { game, party, bag, pokedex, overworld },
+  modules: { game, party, bag, pokedex, overworld, quests },
+  plugins: [questsPlugin],
 
   actions: {
     saveGame({ state, commit }) {
@@ -162,6 +165,7 @@ const store = createStore({
       localStorage.setItem(keyFor('sw_bag',      slot), JSON.stringify(state.bag));
       localStorage.setItem(keyFor('sw_pokedex',  slot), JSON.stringify(state.pokedex.entries));
       localStorage.setItem(keyFor('sw_overworld',slot), JSON.stringify({ collectedItems: state.overworld.collectedItems }));
+      localStorage.setItem(keyFor('sw_quests',   slot), JSON.stringify(state.quests));
       localStorage.setItem('sw_active_slot', String(slot));
     },
 
@@ -186,6 +190,7 @@ const store = createStore({
       commit('bag/RESET');
       commit('pokedex/RESET');
       commit('overworld/RESET');
+      commit('quests/RESET');
     },
 
     /**
@@ -211,6 +216,7 @@ const store = createStore({
         commit('bag/RESET');
         commit('pokedex/RESET');
         commit('overworld/RESET');
+        commit('quests/RESET');
         commit('game/LOAD', parsedGame);
         const partyRaw     = localStorage.getItem(keyFor('sw_party',     targetSlot));
         const boxRaw       = localStorage.getItem(keyFor('sw_box',       targetSlot));
@@ -222,12 +228,15 @@ const store = createStore({
         if (bagRaw)       commit('bag/LOAD',       { bag:     JSON.parse(bagRaw) });
         if (pokedexRaw)   commit('pokedex/LOAD',   { pokedex: JSON.parse(pokedexRaw) });
         if (overworldRaw) commit('overworld/LOAD', JSON.parse(overworldRaw));
+        // A save from before quests has no sw_quests: it loads with none started.
+        const questsRaw    = localStorage.getItem(keyFor('sw_quests',    targetSlot));
+        if (questsRaw)    commit('quests/LOAD',    JSON.parse(questsRaw));
         // The debug fill used to be written into the dex and saved with it. Such a save's real progress is gone,
         // so it gets back what it can prove: every species in the party and the boxes, caught.
-        if (isDebugFill(state.pokedex.entries)) {
-          const owned = [...state.party.list, ...state.party.box].map(m => Number(m?.species)).filter(n => n > 0);
-          commit('pokedex/REBUILD', [...new Set(owned)]);
-        }
+        const owned = [...new Set([...state.party.list, ...state.party.box].map(m => Number(m?.species)).filter(n => n > 0))];
+        if (isDebugFill(state.pokedex.entries)) commit('pokedex/REBUILD', owned);
+        // Every Pokémon the player owns is caught. Saves from before gifts and starters marked the dex lack theirs.
+        for (const id of owned) if (!state.pokedex.entries[id]?.caught) commit('pokedex/CATCH', id);
         commit('game/SET_ACTIVE_SLOT', targetSlot);
         localStorage.setItem('sw_active_slot', String(targetSlot));
         return true;

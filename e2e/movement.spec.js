@@ -120,14 +120,21 @@ test.describe('Test map tiles', () => {
       const add = s.add.sprite;
       s.add.sprite = function (x, y, key, ...rest) {
         const spr = add.call(this, x, y, key, ...rest);
-        window.__swSprites.push({ key, x: x / 32, y: y / 32, anim: null });
-        spr.once('animationstart', a => { window.__swSprites.at(-1).anim = a.key; });
+        const entry = { key, x: x / 32, y: y / 32, anim: null };
+        window.__swSprites.push(entry);
+        spr.once('animationstart', a => {
+          entry.anim = a.key;
+          // Visible: drawn over every tile layer under the player that has a tile here (the grass).
+          const p = s.characters.get('player');
+          entry.over = Object.values(s.tilemaps).filter(l => l.depth < p.depth && l.getTileAt(entry.x, entry.y))
+            .every(l => spr.depth > l.depth || (spr.depth === l.depth && s.children.getIndex(spr) > s.children.getIndex(l)));
+        });
         return spr;
       };
     });
     await step(page, 'right');
     await expect.poll(() => page.evaluate(() => window.__swSprites), { timeout: 2_000 })
-      .toContainEqual({ key: 'animated_grass', x: start.x, y: start.y, anim: 'grass-rustle' });
+      .toContainEqual({ key: 'animated_grass', x: start.x, y: start.y, anim: 'grass-rustle', over: true });
     expect(await mapKey(page)).toBe('Test');
   });
 

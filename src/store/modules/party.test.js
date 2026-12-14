@@ -113,6 +113,18 @@ describe('party store: PC box', () => {
     expect(state.box).toHaveLength(0);
   });
 
+  test('REMOVE takes a party Pokémon away by slot; a bad slot does nothing', () => {
+    const state = fresh();
+    state.list = [];
+    add(state, { natDexId: 1, level: 5 });
+    add(state, { natDexId: 4, level: 5 });
+    party.mutations.REMOVE(state, { slot: 5 });
+    party.mutations.REMOVE(state, { slot: -1 });
+    party.mutations.REMOVE(state, { slot: 0 });
+    expect(state.list.map(m => m.species)).toEqual([4]);
+    expect(state.box).toHaveLength(0);
+  });
+
   test('WITHDRAW_FROM_BOX does nothing with a full party or a bad index', () => {
     const state = fresh();
     state.list = [];

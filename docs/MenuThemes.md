@@ -77,9 +77,15 @@ scrolled by the screen (it passes the visible slice), so the scroll position sur
     up.
   - **ONLINE** (`OnlineScreen`) has the connection on a card (a light, the room, a private room's code), the
     choices and keys under it and the room's players on the right.
+  - **QUEST LOG** (`QuestLogScreen`) has OPTION's tab strip (ACCEPTED, COMPLETED) over a list of quests, the
+    cursor quest's summary in the message box. A opens a quest: its stage, objectives, giver and receiver on the
+    left and a Town Map with their marks on the right ([Quests.md](Quests.md) "Screens").
   - **DEBUG** (`DebugScreen`) has OPTION's tab strip across the top (WARP, DEBUG, FLAGS) over the bag's columns:
     the cursor entry on the card (where a warp goes, or a setting and ON / OFF; the tab's first entry with the cursor
     on the strip) and the tab's entries in the list. ◄ ► change the tab from the list too.
+- **The pause-screen tracker** (`QuestTracker`) is kit windows beside the main menu, redrawn with it: where the
+  player is (in the toast's window), the place's wild POKéMON and the tracked quests, each of the last two only
+  when there are some.
 - **Windows:** the main menu panel, the sub-screen panel, the textbox (the theme's `message` window: the Emerald
   frame for `light`, a drawn frame for `dark`), the YES/NO prompt, the item-get box (`itemGet.js`) and the toast
   (`toast.js`: a location's name, "Progress saved!", a pad connected; one line in a `window` window in the top-left

@@ -128,9 +128,9 @@ All characters use `StateMachine` (`src/objects/StateMachine.js`) for state tran
 **Player states:** IDLE, MOVE, BIKE, SURF, SPIN, SLIDE, JUMP_LEDGE (`Character` also defines JUMP). Surfing draws the mount with `SurfMount.js`.
 
 ### Depths are owned by grid-engine
-Grid-engine's `setLayerDepths()` runs during `gridEngine.create()` and reassigns every tilemap-layer depth in JSON order (`floor`=0, `ground`=1, `top`=2, …; layers tagged `ge_alwaysTop` get bumped higher). `updateDepth()` then sets every character sprite's depth each frame based on its `ge_charLayer`. **Calling `setDepth()` on tilemap layers or Character sprites is silently overridden** — to slot a sprite between grid-engine's bands, read the layer's `.depth` after scene init and use a fractional offset (see `Reflection._initRendering` for the pattern).
+Grid-engine's `setLayerDepths()` runs during `gridEngine.create()` and reassigns every tilemap-layer depth in JSON order (Kanto's overworld: `floor`=0, `water`=1, `subground`=2, `ground`=3, `middle`=4, `top`=5; layers tagged `ge_alwaysTop` get bumped higher). `updateDepth()` then sets every character sprite's depth each frame based on its `ge_charLayer`. **Calling `setDepth()` on tilemap layers or Character sprites is silently overridden** — to slot a sprite between grid-engine's bands, read the layer's `.depth` after scene init and use a fractional offset (see `Reflection._initRendering` for the pattern).
 
-Non-character sprites (items at depth `1`, grass rustle at `2`) keep explicit depths because grid-engine only owns character depths.
+Item sprites are grid-engine characters too, so their depth follows their layer like any character's. Other sprites set their own depth, and must read it from the layers rather than hard-code it: adding a layer under the walking one renumbers every layer above it. The grass rustle takes the depth of the layer the player walks on (`charLayerDepth` in `grass.js`), so it draws over that layer's grass and under the player.
 
 ### Reflection helper
 `src/objects/characters/Reflection.js` is an opt-in per-character helper. Pass `reflect: true` in the Character config and the constructor spawns a flipped, tinted mirror sprite that tracks pose each frame. Clipping is done by a scene-scoped `GeometryMask` built from every `sw_water`-tagged tile on the `floor` layer, so the reflection tracks smoothly and the shoreline hides the portion that isn't over water. Currently wired for `player` and `playerMon` in `src/objects/interactables/player.js`.
@@ -394,10 +394,12 @@ nature for the generation). Gen 1/2 leave out nature, ability and (Gen 1) item.
   - MOVES: the level-up learnset (type icon, `Lv.N`, name), a row of the same height each.
   - AREA: where the species is wild. The part of the Town Map its zones and landmarks cover, with the places it is
     found marked in a dark red, slowly flashing between 75% and 30% (a route along its drawn line, a town on its
-    block, a landmark on its square and a little round it), and beside it a row for each place by name with how it's found: (L) land (grass and caves), (S) surfing,
-    (F) fishing with any rod, (R) Rock Smash, (H) Headbutt, e.g. `ROUTE 21 (S/F)`. A place with wild
-    Pokémon on more than one floor gets a row per floor, each with its own methods (`CERULEAN CAVE 1F (S)`,
-    `CERULEAN CAVE B1F (F)`); one with a single wild floor doesn't name it (`DIGLETT'S CAVE (L)`). AREA UNKNOWN when it's never
+    block, a landmark on its square and a little round it), and beside it each place by name over how it's found
+    there, named as the pause screen's WILD POKéMON window names them (`ENCOUNTER_METHODS`,
+    `src/utilities/encounterMethods.js`): GRASS, CAVE, WATER (surfing), FISHING (any rod), ROCK SMASH, HEADBUTT, e.g.
+    `ROUTE 21` over `WATER, FISHING`. A place with wild Pokémon on more than one floor gets a row per floor, each with
+    its own methods (`CERULEAN CAVE 1F` WATER, `CERULEAN CAVE B1F` FISHING); one with a single wild floor doesn't
+    name it (`DIGLETT'S CAVE` CAVE). AREA UNKNOWN when it's never
     wild; WILD POKéMON ARE RANDOM under a `random` encounter-table gameDef.
   - EVOLUTIONS.
 
@@ -423,6 +425,10 @@ landmark's squares (all of them: Diglett's Cave has two); a map the Town Map doe
 (Pokémon Tower) is listed by its table's name only (`POKEMON_TOWER_3F` → POKéMON TOWER 3F). A map's floor comes
 from its scene key (`KantoMtMoonBF2` → B2F), else its table's name. `areaMarks` turns the marked places into
 rectangles that never overlap, so the see-through fill is one even shade where a route meets a town or landmark.
+The map under them is `drawTownMap` (`src/objects/menus/townMapImage.js`, the quest log's too): a texture frame of
+just the bounds, at a whole-pixel corner. The game runs with `roundPixels`, and Phaser floors an image's position
+before its container's scale, so an image placed at a fraction (a crop of the whole map) draws up to a scaled pixel
+off the marks, which are Graphics and aren't floored.
 
 ## Pokédex Tracking
 
@@ -431,11 +437,14 @@ progress, which is what gets saved. Read the dex through the `pokedex/entries` g
 save's `debug_fill_pokedex` flag is on (DEBUG → FLAGS; off in a new game, `gameFlags.js`) it shows all
 386 species caught, without writing them into `entries`, so switching the flag off shows the real dex again at once.
 A save from before the fill was a view holds every species caught; `loadGame` rebuilds its dex from the party and
-boxes (`isDebugFill`, `pokedex/REBUILD`).
+boxes (`isDebugFill`, `pokedex/REBUILD`). Every load also marks each species in the party and boxes caught, so a
+save whose starter or gift was received before those marked the dex gets them back.
 
 - `SEE(natDexId)` — committed by `seenDriver.js` for each Pokémon the other side sends out in a battle, wild or a
   trainer's (not in the Old Man tutorial or a stand-in player's battle)
-- `CATCH(natDexId)` — committed by `applyBattleResult` for each Pokémon in `result.catches`
+- `CATCH(natDexId)` — committed by `applyBattleResult` for each Pokémon in `result.catches`, by the `give_starter` /
+  `give_pokemon` script commands for the Pokémon they give, by `commitEvolution` for the evolved species, and by
+  `loadGame` for each owned species the saved dex lacks
 
 The Pokédex screen builds its list from the world's dex (`getDex()` in `src/data/dex.js`, from the gameDef's `dex`; see `dex` in [gameDef.md](gameDef.md)). It shows the regional Pokédex (`dex.regionalIds()`) numbered in its own order. Once the `national_dex` flag is set, it shows every species the world has, by national id.
 
@@ -472,7 +481,7 @@ zone gets `options.canCatch: false`, and a fresh zone's flag goes in `meta.nuzlo
 | File | Purpose |
 |------|---------|
 | `src/data/config.js` | Phaser game config — renderer (1920×1024, `Scale.RESIZE`, pixel art, 30 fps), plugins (gridEngine, animatedTiles, rexAnchor), scenes |
-| `src/data/debug.js` | Debug flags — console logging, visual overlays, StateMachine logging |
+| `src/data/debug.js` | Debug flags — console logging (`console.*`, one per system: `preload`, `gameMap`, `character` (also flocks), `interactableShout` (map plugins, trainer spotting, random wild spawns), `scriptRunner`, `mapDebug`, `warp`, `battle` (the battle wipe and the `_base` gradient shader, blackout money)), visual overlays, StateMachine logging (`stateMachine`). Routine logs go behind a flag; problems use `console.warn` / `console.error` and always show. Saved debug settings (localStorage `spriteworld_debug`) pick up new flags at their defaults |
 | `src/data/gameFlags.js` | Base game-flag defaults (has_pokemon, has_bike, HM abilities); `defaultGameFlags()` adds each world's `flags.js` |
 | `src/data/gameDef.js` | Active game definition — species pool, exp rate, game mode, learnsets |
 | `src/data/gameDefs/` | `index.js` (registers the defs in `WORLD_GAME_DEFS`), `nuzlocke.js`, `randomizer.js`; the world defs are `worlds/<world>/gameDef.js` |

@@ -4,7 +4,7 @@ jest.mock('phaser', () => {
   return { __esModule: true, ...P, default: { ...P, Animations: { ...(P.Animations || {}), Events: { ANIMATION_COMPLETE: 'animationcomplete' } } } };
 });
 
-import Grass from './grass.js';
+import Grass, { charLayerDepth } from './grass.js';
 import store from '../../store/index.js';
 
 const T = 32;
@@ -13,6 +13,13 @@ const zone = (x, y, w, h, section) => ({
   properties: section ? [{ name: 'section', value: section }] : [],
 });
 
+// Kanto's outdoor layers: two layers under the walking one.
+const charLayer = (v) => [{ name: 'ge_charLayer', value: v }];
+const LAYERS = [
+  { name: 'floor' }, { name: 'water' }, { name: 'subground' },
+  { name: 'ground', properties: charLayer('ground') }, { name: 'middle' }, { name: 'top', properties: charLayer('top') },
+];
+
 function makeScene(zones, water = () => false) {
   let onPos;
   const scene = {
@@ -20,8 +27,10 @@ function makeScene(zones, water = () => false) {
     getPropertyFromTile: (o, k) => o.properties.find(p => p.name === k)?.value ?? null,
     isWaterTile: water,
     anims: { exists: () => true },
-    add: { sprite: jest.fn(() => ({ setOrigin() { return this; }, setDepth() { return this; }, play: jest.fn(), once: jest.fn() })) },
-    gridEngine: { positionChangeStarted: () => ({ subscribe: (fn) => { onPos = fn; return { unsubscribe() {} }; } }) },
+    add: { sprite: jest.fn(() => ({ setOrigin() { return this; }, setDepth(d) { this.depth = d; return this; }, play: jest.fn(), once: jest.fn() })) },
+    config: { tilemap: { layers: LAYERS } },
+    tilemaps: Object.fromEntries(LAYERS.map((l, i) => [l.name, { depth: i }])),
+    gridEngine: { getCharLayer: () => 'ground', positionChangeStarted: () => ({ subscribe: (fn) => { onPos = fn; return { unsubscribe() {} }; } }) },
   };
   const g = new Grass(scene);
   g.init();
@@ -56,5 +65,25 @@ describe('grass rustle', () => {
     store.commit('game/SET_ON_SURF', false);
     step(0, 0);
     expect(scene.add.sprite).toHaveBeenCalledTimes(1);
+  });
+
+  test('the rustle draws at the depth of the layer the player walks on, over its grass', () => {
+    const { scene, step } = makeScene([zone(0, 0, 1, 1)]);
+    step(0, 0);
+    expect(scene.add.sprite.mock.results[0].value.depth).toBe(3);
+  });
+});
+
+describe('charLayerDepth', () => {
+  const scene = (layers) => ({ config: { tilemap: { layers } }, tilemaps: Object.fromEntries(layers.map((l, i) => [l.name, { depth: i }])) });
+
+  test('the depth of the layer GridEngine names the char layer after', () => {
+    expect(charLayerDepth(scene(LAYERS), 'ground')).toBe(3);
+    expect(charLayerDepth(scene(LAYERS), 'top')).toBe(5);
+  });
+
+  test('an unknown char layer falls back to the lowest one, a map without any to 0', () => {
+    expect(charLayerDepth(scene(LAYERS), 'bridge')).toBe(3);
+    expect(charLayerDepth(scene([{ name: 'floor' }]), 'ground')).toBe(0);
   });
 });

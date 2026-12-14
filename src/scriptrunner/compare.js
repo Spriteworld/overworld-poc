@@ -32,3 +32,24 @@ export function numericCompare(a, op, b) {
     default:    return false;
   }
 }
+
+const coerce = (v) => (v === 'true' ? true : v === 'false' ? false : v);
+
+/**
+ * The `if_flag` comparison: does a flag's value pass `comparison` against `value` (one value or a list)? Equality
+ * is loose, so `'2'` matches 2 and `'true'` matches true; a missing value means true. Also used by `only_if` for
+ * derived flags, whose values aren't booleans (`quest:<id>` is a status, `player_gender` a word).
+ * @param {*} flagVal
+ * @param {string} [comparison='eq'] - eq | neq | in | nin | lt | lte | gte | gt
+ * @param {*} value
+ * @returns {boolean}
+ */
+export function flagMatches(flagVal, comparison = 'eq', value) {
+  const targets = Array.isArray(value) ? value : (value != null ? [value] : []);
+  if (NUMERIC_OPS.has(comparison)) return numericCompare(flagVal, comparison, coerce(targets[0]));
+  if (comparison === 'in')  return targets.some(t  => flagVal == coerce(t));  // eslint-disable-line eqeqeq
+  if (comparison === 'nin') return targets.every(t => flagVal != coerce(t));  // eslint-disable-line eqeqeq
+  const target = coerce(targets[0] ?? true);
+  // eslint-disable-next-line eqeqeq
+  return comparison === 'neq' ? flagVal != target : flagVal == target;
+}

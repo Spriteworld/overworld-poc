@@ -18,6 +18,7 @@ worlds/
     gameDef.js                # Game definition (rules, start location, species pool)
     flags.js                  # Story/progression flags (has_pokemon, visited_pewter, etc.)
     items.js                  # Items this world registers + default mart stock
+    quests.js                 # Quests: givers, stages, objectives, rewards (docs/Quests.md)
     items/                    # World/story-specific item classes (Oak's Parcel, S.S. Ticket, …)
     pokedex.js                # World-specific pokédex data
     maps/                     # Derived per-zone map JSONs (generated, do not hand-edit)
@@ -53,6 +54,7 @@ registerWorld({
   scenes:             { KantoPalletTown, KantoRoute1, ... },
   gameDef:            gameDef,
   flags:              flags,     // ./flags.js
+  quests:             quests,    // ./quests.js (docs/Quests.md)
 });
 ```
 
@@ -179,7 +181,8 @@ All world data flows through `src/worlds/registry.js`. The registries are global
 | `SOUND_REGISTRY` | `{ bgm, se }`: the base sounds plus each world's `sounds` |
 
 `registerWorld()` also merges a world's `sprites` / `trainerSprites` into `Tileset.sprites` / `Tileset.trainer`,
-registers its `items`, and adds its `flags` to the new-game flag defaults (`registerWorldFlags`, `src/data/gameFlags.js`).
+registers its `items`, adds its `flags` to the new-game flag defaults (`registerWorldFlags`, `src/data/gameFlags.js`)
+and registers its `quests` (`registerQuests`, `src/quests/registry.js`).
 
 ### Shared Tilesets
 

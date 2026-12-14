@@ -4,6 +4,7 @@ import { SpriteworldMap } from '@Maps';
 import baseSounds from '@Worlds/_base/sounds.json';
 import { registerItemDefs } from '@Data/itemDefs.js';
 import { registerWorldFlags } from '@Data/gameFlags.js';
+import { registerQuests } from '@/quests/registry.js';
 
 export const MAP_REGISTRY = {
   'Spriteworld': SpriteworldMap,
@@ -62,6 +63,7 @@ export function registerWorld(config) {
 
   if (config.items) registerItemDefs(config.items);
   if (config.flags) registerWorldFlags(config.flags);
+  if (config.quests) registerQuests(config.quests);
 }
 
 const SHARED = {

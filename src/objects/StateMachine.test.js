@@ -17,8 +17,12 @@ function makeMachine(names = ['IDLE', 'MOVE', 'JUMP'], owner = {}) {
 }
 
 let logSpy;
-beforeEach(() => { logSpy = jest.spyOn(console, 'log').mockImplementation(() => {}); });
-afterEach(() => { logSpy.mockRestore(); });
+let warnSpy;
+beforeEach(() => {
+  logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+  warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => { logSpy.mockRestore(); warnSpy.mockRestore(); });
 
 // ─── Construction and registration ────────────────────────────────────────────
 
@@ -207,8 +211,21 @@ describe('debug logging', () => {
     expect(logSpy).toHaveBeenCalledWith('[StateMachine (test)] change from A to B');
   });
 
-  test('warns about unknown states', () => {
+  test('warns about unknown states, with or without the flag', () => {
     makeMachine().sm.setState('NOPE');
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('unknown state: NOPE'));
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('unknown state: NOPE'));
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  test('a repeat of the current state is logged only with debug.stateMachine on', () => {
+    const quiet = makeMachine(['A'], { scene: { game: { config: { debug: { stateMachine: false } } } } }).sm;
+    quiet.setState('A');
+    quiet.setState('A');
+    expect(logSpy).not.toHaveBeenCalled();
+
+    const loud = makeMachine(['A'], { scene: { game: { config: { debug: { stateMachine: true } } } } }).sm;
+    loud.setState('A');
+    loud.setState('A');
+    expect(logSpy).toHaveBeenCalledWith('[StateMachine (test)] Tried to set state to the current state');
   });
 });

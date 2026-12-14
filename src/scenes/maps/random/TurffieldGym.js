@@ -154,7 +154,7 @@ export default class extends GameMap {
 
   spawnBarrier(activeBarrier) {
     if (activeBarrier === null) {
-      console.log('No active barrier to spawn');
+      if (this.game.config.debug.console.gameMap) console.log('No active barrier to spawn');
       activeBarrier = this.getActiveBarrier();
     }
     // console.log('Spawning barrier:', activeBarrier);

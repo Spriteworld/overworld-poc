@@ -21,6 +21,18 @@ function pointInPolygon(px, py, polygon) {
   return inside;
 }
 
+/**
+ * The depth of the tile layer a character walks on: the map layer GridEngine takes the char layer from
+ * (`ge_charLayer`). Characters there draw at this depth plus a fraction, so a sprite at it covers the layer's grass
+ * and stays under them. Falls back to the lowest char layer, then 0.
+ */
+export function charLayerDepth(scene, charLayer) {
+  const layers = scene.config?.tilemap?.layers ?? [];
+  const named = (l) => (l.properties ?? []).find(p => p.name === 'ge_charLayer')?.value;
+  const layer = layers.find(l => named(l) === charLayer) ?? layers.find(l => named(l) != null);
+  return (layer && scene.tilemaps?.[layer.name]?.depth) ?? 0;
+}
+
 export default class {
   constructor(scene) {
     this.scene      = scene;
@@ -100,7 +112,9 @@ export default class {
         TEXTURE_KEY,
         0,
       );
-      sprite.setOrigin(0).setDepth(2);
+      // Over the grass the player walks through, under the player (the map's layers set the depth: it moves when a
+      // layer is added under the walking one).
+      sprite.setOrigin(0).setDepth(charLayerDepth(this.scene, this.scene.gridEngine.getCharLayer?.('player')));
       sprite.play(ANIM_KEY);
       sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => sprite.destroy());
     });

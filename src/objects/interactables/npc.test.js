@@ -303,13 +303,25 @@ describe('NPC interact', () => {
     expect(ScriptRunner).toHaveBeenCalledTimes(1);
   });
 
-  test('an NPC without a script warns and does nothing', () => {
+  test('an NPC with only text says it, every time', () => {
+    const { scene, list } = setup({ objs: [npcObj('boy', 3, 4)] });
+    const tile = tileFor(list[0]);
+    tile.obj.properties = [...tile.obj.properties.filter(p => p.name !== 'script'), { name: 'text', value: 'See those ledges?' }];
+
+    scene.game.events.emit('interact-with-obj', tile);
+    scene.game.events.emit('interact-with-obj', tile);
+    expect(ScriptRunner).toHaveBeenCalledWith(scene, [{ cmd: 'text', text: 'See those ledges?' }], { owner: 'boy' });
+    expect(ScriptRunner._run).toHaveBeenCalledTimes(2);
+    expect(list[0].look).toHaveBeenCalledWith('up');
+  });
+
+  test('an NPC with neither a script nor text warns and does nothing', () => {
     const { scene, list } = setup({ objs: [npcObj('oak', 3, 4, { script: undefined })] });
     const tile = tileFor(list[0]);
     tile.obj.properties = tile.obj.properties.filter(p => p.name !== 'script');
 
     scene.game.events.emit('interact-with-obj', tile);
-    expect(console.warn).toHaveBeenCalledWith('[NPC] No script found for NPC "oak"');
+    expect(console.warn).toHaveBeenCalledWith('[NPC] No script or text for NPC "oak"');
     expect(ScriptRunner).not.toHaveBeenCalled();
   });
 

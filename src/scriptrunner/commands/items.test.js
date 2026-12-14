@@ -152,7 +152,47 @@ describe('if_has_item', () => {
   test('logs the decision in debug mode', () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {});
     items.if_has_item(makeRunner({ debug: true }), { cmd: 'if_has_item', item: 'potion' });
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('if_has_item — item: "potion" (id=potion) → fail'));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('if_has_item — item: "potion" (id=potion) 0/1 → fail'));
     log.mockRestore();
+  });
+
+  test('qty: "then" only with at least that many', () => {
+    store.state.bag.medicine = [{ id: 'potion', quantity: 3 }];
+    const runner = makeRunner();
+    items.if_has_item(runner, { cmd: 'if_has_item', item: 'potion', qty: 3, then: THEN, else: ELSE });
+    items.if_has_item(runner, { cmd: 'if_has_item', item: 'potion', qty: 4, then: THEN, else: ELSE });
+    expect(runner._branch.mock.calls).toEqual([[THEN], [ELSE]]);
+  });
+});
+
+// ─── trade_item ───────────────────────────────────────────────────────────────
+
+describe('trade_item', () => {
+  const YES = [{ cmd: 'text', text: 'Thanks!' }];
+  const NO  = [{ cmd: 'text', text: 'You need more.' }];
+
+  test('with enough to give: takes them, gives the other item with the fanfare, then runs yes', () => {
+    store.state.bag.items = [{ id: 'nugget', quantity: 2 }];
+    const runner = makeRunner();
+    runner._scene.game = { events: new EventEmitter() };
+    const shown = [];
+    runner._scene.game.events.on(ITEM_GET_EVENT, payload => shown.push(payload));
+    items.trade_item(runner, { cmd: 'trade_item', give: 'Nugget', give_qty: 2, get: 'potion', get_qty: 5, yes: YES, no: NO });
+
+    expect(store.commit.mock.calls).toEqual([
+      ['bag/REMOVE_ITEM', { id: 'nugget', qty: 2 }],
+      ['bag/PICKUP', { name: 'potion', qty: 5 }],
+    ]);
+    expect(runner._branch).not.toHaveBeenCalled();
+    shown[0].done();
+    expect(runner._branch).toHaveBeenCalledWith(YES);
+  });
+
+  test('without enough: runs no and changes nothing', () => {
+    store.state.bag.items = [{ id: 'nugget', quantity: 1 }];
+    const runner = makeRunner();
+    items.trade_item(runner, { cmd: 'trade_item', give: 'nugget', give_qty: 2, get: 'potion', yes: YES, no: NO });
+    expect(store.commit).not.toHaveBeenCalled();
+    expect(runner._branch).toHaveBeenCalledWith(NO);
   });
 });

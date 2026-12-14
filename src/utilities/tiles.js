@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { flagMatches } from '../scriptrunner/compare.js';
+import { isDerivedFlag, readDerivedFlag } from './derivedFlags.js';
 
 function getPropertyValue(props, id, defValue) {
   if (typeof props === 'undefined' || Object.values(props).length === 0) {
@@ -84,7 +86,8 @@ function _compareOp(a, op, b) {
  *
  * only_if shape: { type, comparison, value: string[] }
  *
- * type='flag' (or omitted) — boolean game-flag checks against gameFlags
+ * type='flag' (or omitted) — boolean game-flag checks against gameFlags; a derived flag (`quest:<id>`,
+ *   `player_gender`; utilities/derivedFlags.js) is compared by value, as `if_flag` compares it
  *   value: one or more flag names
  *   eq  → every flag in value is truthy
  *   neq → every flag in value is falsy
@@ -119,6 +122,8 @@ function checkOnlyIf(onlyIf, gameFlags = {}, variant = null, mapVars = {}) {
 
   if (onlyIf.type === 'flag' || !onlyIf.type) {
     if (key) {
+      // A derived flag (quest:<id>, player_gender…) isn't a boolean: compare its value as if_flag does.
+      if (!(key in mapVars) && isDerivedFlag(key)) return flagMatches(readDerivedFlag(key), op, value);
       // key-based: check mapVars first (set_var values), then gameFlags.
       const raw    = key in mapVars ? mapVars[key] : !!gameFlags[key];
       const actual = raw === true || raw === 'true' || (typeof raw === 'number' && raw !== 0);

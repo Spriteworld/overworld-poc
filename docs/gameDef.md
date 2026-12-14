@@ -197,7 +197,7 @@ When `true`, teaching a TM does not consume it from the bag (Gen 5+ behaviour). 
 ---
 
 ### `battleFeatures` · `object`
-Battle rules changed without changing the generation (battle-pr `docs/BattleFeatures.md`); each world lists every key with a comment. A key left out follows the generation. `setGameDef` merges it key by key.
+Battle rules changed without changing the generation (battle `docs/BattleFeatures.md`); each world lists every key with a comment. A key left out follows the generation. `setGameDef` merges it key by key.
 
 `battleFeatures.catchExp` (default `false`): when `true`, catching a wild Pokémon awards experience as if it had been defeated (Gen 6+ behaviour). It replaces the old top-level `catchingGivesExp`; a save that still has `catchingGivesExp` is moved into `battleFeatures.catchExp` when loaded.
 
@@ -220,7 +220,7 @@ For one-off escalation, individual trainers can also be flagged `impassible: tru
 ---
 
 ### `badgeFlags` · `string[]`
-The world's badge flags in badge order (kanto: `has_boulderbadge` … `has_earthbadge`). `ownedBadges()` in `src/battle/toBattleConfig.js` sends the set ones to battle-pr as badge numbers 1–8 (badge stat boosts, obedience; see [BattleWiring.md](BattleWiring.md)).
+The world's badge flags in badge order (kanto: `has_boulderbadge` … `has_earthbadge`). `ownedBadges()` in `src/battle/toBattleConfig.js` sends the set ones to battle as badge numbers 1–8 (badge stat boosts, obedience; see [BattleWiring.md](BattleWiring.md)).
 
 ---
 
@@ -231,6 +231,15 @@ Money cap; `game/ADD_MONEY` clamps to it.
 
 ### `maxLevel` · `number` (default `100`)
 Level cap for Rare Candy, EXP and the summary's EXP display.
+
+---
+
+### `quests` · `boolean` (default `true`)
+The quest system ([Quests.md](Quests.md)). When `false`, only `story` quests run, and silently: the story's scripts
+still move them on, but there is no banner, no QUEST LOG and no quest rows on the pause screen. Every other quest
+stays unstarted (its commands do nothing; `if_quest` and `quest:<id>` see `none`). The pause screen still shows the
+route's POKéMON. The new-game wizard's **Quests** row sets it; `questsEnabled(def?)` reads it, and scripts can read
+the derived flag `quests_enabled`.
 
 ---
 

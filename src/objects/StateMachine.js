@@ -63,12 +63,14 @@ export default class StateMachine {
    */
   setState(name) {
     if (!this.states.has(name)) {
-      console.log(`[StateMachine (${this.id})] Tried to change to unknown state: ${name}`);
+      console.warn(`[StateMachine (${this.id})] Tried to change to unknown state: ${name}`);
       return;
     }
 
     if (this.isCurrentState(name)) {
-      console.log(`[StateMachine (${this.id})] Tried to set state to the current state`);
+      if (this.context.scene?.game?.config?.debug?.stateMachine) {
+        console.log(`[StateMachine (${this.id})] Tried to set state to the current state`);
+      }
       return;
     }
 

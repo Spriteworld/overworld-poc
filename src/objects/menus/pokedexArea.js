@@ -5,34 +5,20 @@
  * A place is a Town Map zone (a town or route) when the encounter map is one, else the landmark its scene belongs to
  * (a cave's floors are Mt. Moon's), else only a name (from its table: 'POKEMON_TOWER_3F' is POKéMON TOWER). A place
  * with wild Pokémon on more than one floor is listed a floor at a time (MT. MOON 1F, MT. MOON B2F). Each lists how
- * the species is met there: (L) on land (grass and cave floors), (S) surfing, (F) fishing with any rod,
- * (R) smashing rocks, (H) headbutting trees.
+ * the species is met there, named as the pause screen's WILD POKéMON window names them: GRASS, CAVE, WATER,
+ * FISHING (any rod), ROCK SMASH, HEADBUTT (src/utilities/encounterMethods.js).
  */
 import { mapEncounterTables } from '@Utilities/encounterTables.js';
+import { encounterMethod, byEncounterMethod } from '@Utilities/encounterMethods.js';
 import { townMapFor, landmarkFor } from '@Utilities/townMap.js';
 
-/** The letter each encounter slot shows. A slot not listed shows its first letter. */
-export const METHOD_CODES = Object.freeze({
-  grass: 'L',
-  cave: 'L',
-  surf: 'S',
-  'old-rod': 'F',
-  'good-rod': 'F',
-  'super-rod': 'F',
-  'rock-smash': 'R',
-  headbutt: 'H',
-});
-const METHOD_ORDER = ['L', 'S', 'F', 'R', 'H'];
-
 const KIND_ORDER = ['zone', 'landmark', 'name'];
-
-const methodCode = slot => METHOD_CODES[slot] ?? String(slot).charAt(0).toUpperCase();
 
 /**
  * Which maps each species is met on, and how.
  * @param {Record<string, object>} maps - scene key → Tiled map JSON (MAP_REGISTRY)
- * @returns {Map<string, Map<string, {tables: Set<string>, codes: Set<string>}>>} lowercase species → scene key →
- *   the tables naming it and the method letters
+ * @returns {Map<string, Map<string, {tables: Set<string>, methods: Map<string, {key: string, label: string}>}>>}
+ *   lowercase species → scene key → the tables naming it and how it is met there, by method key
  */
 export function encounterIndex(maps) {
   const index = new Map();
@@ -41,13 +27,13 @@ export function encounterIndex(maps) {
     if (!tables) continue;
     for (const table of Object.values(tables)) {
       for (const [slot, entries] of Object.entries(table.slots)) {
-        const code = methodCode(slot);
+        const method = encounterMethod(slot);
         for (const e of entries) {
           const species = String(e.species).toLowerCase();
           const scenes = index.get(species) ?? index.set(species, new Map()).get(species);
-          const at = scenes.get(scene) ?? scenes.set(scene, { tables: new Set(), codes: new Set() }).get(scene);
+          const at = scenes.get(scene) ?? scenes.set(scene, { tables: new Set(), methods: new Map() }).get(scene);
           at.tables.add(table.name);
-          at.codes.add(code);
+          at.methods.set(method.key, method);
         }
       }
     }
@@ -104,6 +90,20 @@ function placeOf(scene, tables, townMaps) {
   return { key: `name:${placeLabel(label)}`, label, kind: 'name', squares: [], line: [], townMap: null };
 }
 
+/**
+ * Where a scene is on the Town Map, for what isn't a species' area (the quest log's giver and receiver): its zone,
+ * else its landmark, else only its name, made from the scene key ('KantoSafariWarden' → 'KANTO SAFARI WARDEN').
+ * @param {string} scene
+ * @param {{data: object}[]} townMaps - registered Town Maps (TOWN_MAPS)
+ * @returns {{key: string, label: string, kind: 'zone'|'landmark'|'name', squares: number[][], line: number[][],
+ *   townMap: object|null}} label as the Pokédex prints it
+ */
+export function placeOfScene(scene, townMaps) {
+  const words = String(scene ?? '').replace(/([a-z])([A-Z0-9])/g, '$1 $2');
+  const { label, ...place } = placeOf(scene, [words], townMaps);
+  return { ...place, label: placeLabel(label) };
+}
+
 /** Per index: the places with wild Pokémon on more than one floor (keys as placeOf gives them). */
 const _manyFloors = new WeakMap();
 
@@ -127,46 +127,38 @@ function placesWithFloors(index, townMaps) {
   return many;
 }
 
-/** The letters in their order, joined: 'S/F'. */
-function joinCodes(codes) {
-  const known = METHOD_ORDER.filter(c => codes.has(c));
-  const other = [...codes].filter(c => !METHOD_ORDER.includes(c)).sort();
-  return [...known, ...other].join('/');
-}
-
 /**
  * Where a species is met in the wild, one row per place (per floor, where the place has wild Pokémon on more than
  * one).
  * @param {Map} index - `encounterIndex(maps)`
  * @param {string} species - species key ('pidgey'; case is ignored)
  * @param {{data: object}[]} townMaps - registered Town Maps (TOWN_MAPS)
- * @returns {{label: string, floor: string|null, methods: string, text: string, kind: string, squares: number[][],
+ * @returns {{label: string, floor: string|null, name: string, methods: string[], kind: string, squares: number[][],
  *   line: number[][], townMap: object|null}[]} towns and routes (kind 'zone'), then landmarks ('landmark'), then places the Town Map
- *   doesn't draw ('name'), each by name (ROUTE 2 before ROUTE 10) then floor (1F, 2F, B1F); `text` is
- *   'ROUTE 21 (S/F)' or 'MT. MOON B2F (L)', `squares` are [x, y] on `townMap` (a floor's are its place's) and `line` a route's
- *   drawn line, segments [x0, y0, x1, y1] between square centres
+ *   doesn't draw ('name'), each by name (ROUTE 2 before ROUTE 10) then floor (1F, 2F, B1F); `name` is 'ROUTE 21' or
+ *   'MT. MOON B2F', `methods` how the species is met there (['WATER', 'FISHING']), `squares` are [x, y] on `townMap`
+ *   (a floor's are its place's) and `line` a route's drawn line, segments [x0, y0, x1, y1] between square centres
  */
 export function speciesAreas(index, species, townMaps) {
   const scenes = index?.get(String(species ?? '').toLowerCase());
   if (!scenes) return [];
   const many = placesWithFloors(index, townMaps);
   const places = new Map();
-  for (const [scene, { tables, codes }] of scenes) {
+  for (const [scene, { tables, methods }] of scenes) {
     const { key, ...place } = placeOf(scene, tables, townMaps);
     const floor = many.has(key) ? floorOf(scene, tables) : null;
     const at = floor ? `${key}:${floor}` : key;
     const have = places.get(at);
-    if (have) codes.forEach(c => have.codes.add(c));
-    else places.set(at, { ...place, floor, codes: new Set(codes) });
+    if (have) methods.forEach((m, k) => have.methods.set(k, m));
+    else places.set(at, { ...place, floor, methods: new Map(methods) });
   }
   return [...places.values()]
     .map(p => ({ ...p, label: placeLabel(p.label), name: placeLabel(p.label) + (p.floor ? ` ${p.floor}` : '') }))
     .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)
       || a.name.localeCompare(b.name, 'en', { numeric: true }))
-    .map(({ label, floor, name, codes, kind, squares, line, townMap }) => {
-      const methods = joinCodes(codes);
-      return { label, floor, methods, text: `${name} (${methods})`, kind, squares, line, townMap };
-    });
+    .map(({ label, floor, name, methods, kind, squares, line, townMap }) => ({
+      label, floor, name, methods: [...methods.values()].sort(byEncounterMethod).map(m => m.label), kind, squares, line, townMap,
+    }));
 }
 
 /**

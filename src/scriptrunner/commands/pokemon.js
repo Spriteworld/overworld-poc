@@ -2,6 +2,8 @@ import store from '../../store/index.js';
 import { getGameDef } from '../../data/gameDef.js';
 import { playerOt, giftOt } from '../../utilities/tid.js';
 import { getDex } from '@Data/dex.js';
+import { matchesMon } from '../../quests/monFilter.js';
+import { filterContext } from '../../store/modules/quests.js';
 
 /** The world's dex entry for a species name or national id (gameDef `dex`), or null if the world lacks it. */
 function findSpecies(input) {
@@ -39,6 +41,39 @@ function offerNickname(runner, cmd, mon) {
   }
   events.once('overworld-nickname-complete', () => runner._step());
   events.emit('overworld-nickname', { pid: mon.pid });
+}
+
+/**
+ * A script's Pokémon filter (a Tiled `mon-filter`) as monFilter.js takes it: blank members dropped, `species` as
+ * national dex ids (a name, a number, or a comma list of either; an unknown one matches nothing).
+ */
+export function scriptFilter(raw) {
+  const out = {};
+  for (const [k, v] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+    if (v === '' || v == null) continue;
+    out[k] = v;
+  }
+  if (out.species != null) {
+    out.species = String(out.species).split(',').map(s => s.trim()).filter(Boolean)
+      .map(s => findSpecies(s)?.nat_dex_id ?? -1);
+  }
+  return out;
+}
+
+/** The first party slot whose Pokémon matches a script filter, or -1. */
+export function partySlotMatching(rawFilter) {
+  const filter = scriptFilter(rawFilter);
+  const ctx    = filterContext(store.state);
+  return store.state.party.list.findIndex(m => matchesMon(m, filter, ctx));
+}
+
+/** Whether a stored Pokémon can battle (a missing `hp` is full HP). */
+const ableToBattle = (m) => !!m && (m.hp == null || m.hp > 0);
+
+/** Set a map variable as `set_var` does. */
+function setMapVar(runner, key, value) {
+  runner._scene.mapVars[key] = value;
+  store.commit('game/SET_MAP_VAR', { map: runner._scene.sys.settings.key, key, value });
 }
 
 export default {
@@ -112,6 +147,32 @@ export default {
     const pass = Object.hasOwn(ops, comparison) ? ops[comparison] : false;
     if (runner._debug()) console.log(`[ScriptRunner] if_party_count — count: ${len}, comparison: "${comparison}", target: ${n} → ${pass ? 'pass' : 'fail'}`);
     runner._branch(pass ? (cmd.then ?? []) : (cmd.else ?? []));
+  },
+
+  /**
+   * `then` when a party Pokémon matches `filter` (Quests "show me a Pokémon"), else `else`. With `var`, that map
+   * variable is set to the first matching slot, or -1, for `take_pokemon`.
+   */
+  if_party_has(runner, cmd) {
+    const slot = partySlotMatching(cmd.filter);
+    if (cmd.var) setMapVar(runner, cmd.var, slot);
+    if (runner._debug()) console.log(`[ScriptRunner] if_party_has — ${JSON.stringify(cmd.filter ?? {})} → slot ${slot}`);
+    runner._branch(slot >= 0 ? (cmd.then ?? []) : (cmd.else ?? []));
+  },
+
+  /**
+   * Take away the party Pokémon in `slot`, or in the slot the map variable `slot_var` holds. Refused (and `else`
+   * run) for an empty slot or when no other party Pokémon could battle.
+   */
+  take_pokemon(runner, cmd) {
+    const list = store.state.party.list;
+    const raw  = cmd.slot_var ? runner._scene.mapVars?.[cmd.slot_var] : cmd.slot;
+    const slot = Number.isInteger(Number(raw)) && raw !== '' && raw != null ? Number(raw) : -1;
+    const ok   = slot >= 0 && slot < list.length && list.some((m, i) => i !== slot && ableToBattle(m));
+    if (runner._debug()) console.log(`[ScriptRunner] take_pokemon — slot ${slot} → ${ok ? 'taken' : 'refused'}`);
+    if (!ok) { runner._branch(cmd.else ?? []); return; }
+    store.commit('party/REMOVE', { slot });
+    runner._step();
   },
 
   teach_move(runner, cmd) {

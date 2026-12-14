@@ -174,6 +174,7 @@ export default class extends Phaser.Scene {
       store.commit('bag/RESET');
       store.commit('pokedex/RESET');
       store.commit('overworld/RESET');
+      store.commit('quests/RESET');
     } else {
       loadGame();
     }
@@ -348,7 +349,7 @@ export default class extends Phaser.Scene {
     }
     Object.keys(Tileset.sprites)
       .forEach((name) => {
-        console.log(name.toLowerCase(), Tileset.sprites[name]);
+        if (this.game.config.debug.console.preload) console.log(name.toLowerCase(), Tileset.sprites[name]);
         this.load.spritesheet(name.toLowerCase(), Tileset.sprites[name], {
           frameWidth: Tile.WIDTH,
           frameHeight: 48

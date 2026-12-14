@@ -176,7 +176,7 @@ A non-battling NPC character. Uses a sprite from `worlds/_base/characters/sprite
 | `mirror-target` | enum | `player` | Which character to mirror. Any overworld sprite key (see above) plus `player` |
 | `script` | string (JSON) | — | JSON array of ScriptRunner commands to run when the player talks to this NPC. See [Scriptables](./scriptables.md) |
 | `script-repeatable` | bool | `false` | If `false` (default), the script runs only once per save. If `true`, it runs every interaction |
-| `text` | string | — | Simple dialogue line shown when the player talks to this NPC (no script required) |
+| `text` | string | — | Simple dialogue shown every time the player talks to this NPC (no script required; ignored when it has a `script`). To give an item or change a flag, write a `script` instead |
 | `only_if` | only-if | — | (optional) NPC only spawns if the condition passes. See [only_if](#only_if) |
 
 ---
@@ -197,6 +197,8 @@ A trainer NPC. Shows an exclamation mark, walks toward the player, and starts a 
 | `text` | string | No | Dialogue the trainer shouts when they spot the player |
 | `text-intro` | string | No | The trainer's line in the overworld when they spot the player (or are talked to), before the battle |
 | `text-defeated` | string | No | Dialogue shown when the player talks to the trainer after defeating them |
+| `rematch-teams` | `rematch-team` list | No | Teams for rematches, one per rematch won (the last repeats); each is a `pokemon` list of `trainer-pokemon` entries. Without it a rematch uses `trainer-pokemon` again ([Quests.md](Quests.md) "Rematches") |
+| `text-rematch-intro` | string | No | Replaces `text-intro` when the trainer is armed for a rematch |
 | `text-battle-start` | string | No | In battle: said once both leads are out, before the first turn |
 | `text-mid-fight` | string | No | In battle: the "last Pokémon" line, said as the trainer sends out their last Pokémon (with a one-Pokémon team, when it falls to ¼ HP) |
 | `text-first-down` | string | No | In battle: said the first time one of the trainer's Pokémon faints, unless it was their last |
@@ -269,6 +271,8 @@ The `trainer-pokemon` property is a JSON array of Pokémon spec objects. Each en
 3. Trainer walks adjacent to the player → battle starts.
 4. On player victory, `trainer_defeated_<objectName>` is set in game flags. The trainer is permanently marked defeated (persists across sessions).
 5. Talking to a defeated trainer shows `text-defeated`.
+6. A script (`rearm_trainer`) or a rematch quest can arm a beaten trainer: it battles again as if undefeated, with
+   its `rematch-teams` team. `trainer_defeated_<objectName>` stays set ([Quests.md](Quests.md) "Rematches").
 
 ---
 

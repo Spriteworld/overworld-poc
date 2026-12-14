@@ -21,8 +21,8 @@ async function openPokedex(page) {
 
 test('Z on an entry gives its pages focus: ◄► change the page, ▲▼ scroll a long one; X back to the list, then out', async ({ page, errors }) => {
   await launch(page, 'scene:KantoViridianCity', { flags: { has_pokemon: true, has_pokedex: true } });
-  // Chansey (113) has more level-up moves than the MOVES page holds.
-  await page.evaluate(() => window.__sw.store.commit('pokedex/SEE', 113));
+  // Chansey (113) has more level-up moves than the MOVES page holds. Caught: MOVES shows only for a caught species.
+  await page.evaluate(() => window.__sw.store.commit('pokedex/CATCH', 113));
   await openPokedex(page);
   await page.evaluate(() => {
     const s = window.__sw.game.scene.getScene('OverworldUI').pauseMenu.pokedexScreen;

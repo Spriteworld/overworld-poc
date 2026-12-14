@@ -164,6 +164,7 @@ function listen(scene, event) {
 
 beforeEach(() => {
   store.state.game.gameFlags = {};
+  store.state.quests = { trainers: {} };
   store.commit.mockClear();
   Trainer.mockClear();
   ScriptRunner.mockClear();
@@ -478,6 +479,70 @@ describe('Trainer battle result', () => {
     scene.game.events.emit('battle-complete', { outcome: 'win' });
     scene.game.events.emit('post-battle-overworld-ready');
     expect(ScriptRunner).not.toHaveBeenCalled();
+  });
+});
+
+// ─── rematches (quests/rematch.js) ─────────────────────────────────────────────
+
+describe('Trainer rematch', () => {
+  const team = (species, level) => ({ propertytype: 'rematch-team', type: 'class', value: { pokemon: [{ value: { species, level } }] } });
+  const props = {
+    'trainer-pokemon': [{ value: { species: 'Rattata', level: 5 } }],
+    'rematch-teams':   [team('Pidgey', 20), team('Onix', 30)],
+    'text-intro':         'First time!',
+    'text-rematch-intro': 'Again!',
+    'post-defeat-script': [{ cmd: 'text', text: 'Story.' }],
+  };
+
+  function armed(wins = 0) {
+    store.state.game.gameFlags = { trainer_defeated_joey: true };
+    store.state.quests = { trainers: { joey: { armed: true, wins } } };
+    const ctx = setup({ objs: [trainerObj('joey', 5, 5, props)] });
+    const entry = ctx.trainers.trainers[0];
+    entry.char._pos = { x: 5, y: 8 };
+    return { ...ctx, entry };
+  }
+
+  test('a beaten trainer that is not armed stays beaten', () => {
+    store.state.game.gameFlags = { trainer_defeated_joey: true };
+    const { trainers, entry } = setup({ objs: [trainerObj('joey', 5, 5, props)] });
+    expect(trainers._isBeaten(trainers.trainers[0])).toBe(true);
+    expect(entry).toBeUndefined();
+  });
+
+  test('an armed trainer battles again with its rematch intro and the team for its wins', () => {
+    const { scene, trainers, entry } = armed(1);
+    const starts = listen(scene, 'battle-start');
+    const texts  = listen(scene, 'textbox-changedata');
+    expect(trainers._isBeaten(entry)).toBe(false);
+
+    trainers._onSpotPlayer('trainer_joey');
+    expect(texts).toHaveBeenCalledWith('Again!');
+    scene.game.events.emit('textbox-disable');
+    scene._moveFinished.next({ charId: 'trainer_joey' });
+
+    expect(starts.mock.calls[0][0].party.map(p => [p.speciesId, p.level])).toEqual([[95, 30]]);
+  });
+
+  test('a rematch win counts in the quests store and runs no post-defeat script', () => {
+    const { scene, trainers, entry } = armed();
+    trainers._onSpotPlayer('trainer_joey');
+    scene.game.events.emit('textbox-disable');
+    scene._moveFinished.next({ charId: 'trainer_joey' });
+    scene.game.events.emit('battle-complete', { outcome: 'win' });
+    scene.game.events.emit('post-battle-overworld-ready');
+
+    expect(store.commit).toHaveBeenCalledWith('quests/TRAINER_WON', 'joey');
+    expect(store.commit).not.toHaveBeenCalledWith('game/PATCH_FLAGS', expect.anything());
+    expect(entry.char.setDefeated).toHaveBeenCalled();
+    expect(ScriptRunner).not.toHaveBeenCalled();
+  });
+
+  test('trainer-rearmed lets a trainer on this map spot the player again', () => {
+    const { scene, entry } = armed();
+    entry.char._spotted = true;
+    scene.game.events.emit('trainer-rearmed', 'joey');
+    expect(entry.char._spotted).toBe(false);
   });
 });
 

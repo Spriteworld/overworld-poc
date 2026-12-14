@@ -190,7 +190,7 @@ Last full audit: 2026-12-04, covering §1–13 and §15 re-verified against the 
 | Seen / caught tracking | ✅ | `pokedex/SEE` as each wild or trainer Pokémon is sent out in battle (`src/battle/seenDriver.js`); `pokedex/CATCH` on capture |
 | Pokédex screen in pause menu | ✅ | List view |
 | Species detail page | ✅ | `src/objects/menus/PokedexScreen.js`: STATS / INFO / MOVES / AREA / EVOLUTIONS pages (Architecture.md "Pokédex screen") |
-| Pokédex area data | ✅ | AREA page: Town Map with the species' places marked, and each place with (L)/(S)/(F)/(R)/(H) |
+| Pokédex area data | ✅ | AREA page: Town Map with the species' places marked, and each place with how it's met (GRASS, WATER, FISHING …) |
 | Pokédex flavour text | ❌ | No per-species description view |
 | Size comparison / cry playback | ❌ | Depends on cries (§10) |
 | National Pokédex (386 entries) | ✅ | `PokedexScreen.js` lists all 386 once `national_dex` is set |

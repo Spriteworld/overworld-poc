@@ -54,10 +54,10 @@ import { GAMES } from '@spriteworld/data';
  *   When true, teaching a TM does not consume it from the bag (Gen 5+ behavior).
  *   When false, TMs are single-use (Gen 1–4 behavior).
  * @property {Object.<string, boolean|number|string>} [battleFeatures]
- *   battle-pr battle features: single battle rules changed without changing the
+ *   battle features: single battle rules changed without changing the
  *   generation, e.g. `{ physicalSpecialSplit: true, typeChart: 'modern',
  *   useModernCritMultiplier: true }`. Unset ones follow the generation. Passed as the
- *   battle config's `features` (battle-pr docs/BattleFeatures.md).
+ *   battle config's `features` (battle docs/BattleFeatures.md).
  *   `catchExp` (catching awards the active battler EXP, Gen 6+) also drives the
  *   current battle engine; it replaces the old `catchingGivesExp` field.
  * @property {boolean}               maxIvs
@@ -75,6 +75,11 @@ import { GAMES } from '@spriteworld/data';
  * @property {number}                maxLevel
  *   Maximum Pokémon level. Rare Candy use, EXP gains, and level-up checks
  *   all stop at this cap. Default: 100.
+ * @property {boolean}               [quests]
+ *   The quest system (docs/Quests.md). true (default): the QUEST LOG, the pause-screen quest tracker, the quest
+ *   banner, and every quest. false: none of that UI, and only `story` quests run, silently, because the story's
+ *   own scripts drive them; side, rematch and trade quests never start. Scripts and `only_if` can test the derived
+ *   `quests_enabled` flag (e.g. to hide a side-quest NPC).
  * @property {Object.<string, {label: string, gender: string}>} [playerSprites]
  *   Player characters selectable in Options → Character, keyed by sprite
  *   texture key, in cycle order. `label` is shown in the menu; `gender`
@@ -113,7 +118,7 @@ export function setGameDef(def = {}) {
 }
 
 /**
- * The battle features for a battle-pr battle config (`features`): the def's
+ * The battle features for a battle config (`features`): the def's
  * `battleFeatures`.
  * @param {object} [def] - Defaults to the active definition.
  * @returns {Object.<string, boolean|number|string>}
@@ -144,6 +149,15 @@ export function startPcItems(def = getGameDef()) {
   return (def.startPcItems ?? [])
     .filter(e => e?.id)
     .map(({ id, qty }) => ({ id, qty: Math.max(1, Math.floor(qty ?? 1)) }));
+}
+
+/**
+ * Whether the definition has the quest system on (`quests`, default true).
+ * @param {object} [def] - Defaults to the active definition.
+ * @returns {boolean}
+ */
+export function questsEnabled(def = getGameDef()) {
+  return def?.quests !== false;
 }
 
 /**

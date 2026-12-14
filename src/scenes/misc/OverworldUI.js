@@ -20,7 +20,8 @@ import { withPokedexSeen } from '../../battle/seenDriver.js';
 import { evolutionPayload, commitEvolution } from '../../battle/toBattleConfig.js';
 import { moveName } from '@Utilities/monInfo.js';
 import { getDex } from '@Data/dex.js';
-import { defaultHealLocation } from '@Data/gameDef.js';
+import { defaultHealLocation, questsEnabled } from '@Data/gameDef.js';
+import { questBanner } from '@/quests/banner.js';
 
 export default class extends Phaser.Scene {
   constructor() {
@@ -86,9 +87,12 @@ export default class extends Phaser.Scene {
     // Live-apply user UI-scale changes from Options without needing a reload.
     this.game.events.on('ui-scale-change', this._onUiScaleChange, this);
     this.game.events.on('window-theme-change', this._onWindowThemeChange, this);
+    // A quest started, moved on or finished (store/plugins/quests.js): a banner, in a game with quests.
+    EventBus.on('quest-updated', this._onQuestUpdated, this);
     this.events.once('shutdown', () => {
       this.game.events.off('ui-scale-change', this._onUiScaleChange, this);
       this.game.events.off('window-theme-change', this._onWindowThemeChange, this);
+      EventBus.off('quest-updated', this._onQuestUpdated, this);
       // Remove every listener registered via _onGameEvent so a re-created
       // OverworldUI (e.g. F1 → title → New Game) doesn't have stale closures
       // calling setText on a destroyed Toast/Text.
@@ -174,6 +178,12 @@ export default class extends Phaser.Scene {
   destroy() {
     this.textbox.destroy();
     this.pauseMenu.destroy();
+  }
+
+  /** The quest banner (quests/banner.js): the toast window, saying what changed. */
+  _onQuestUpdated(change) {
+    const text = questBanner(change, questsEnabled());
+    if (text) this.toast?.showMessage(text);
   }
 
   /**
@@ -307,8 +317,9 @@ export default class extends Phaser.Scene {
 
       // Drive a shader-based transition on the map's camera. Wild battles get
       // a fade-to-black; trainer battles get the Gen 3 closing-bars wipe.
-      // The post pipeline is detached before onMidpoint fires so the map can
-      // sleep cleanly without leaving FX on the camera for the next wake.
+      // The wipe is detached before onMidpoint fires so the map can sleep
+      // without it on the camera for the next wake; the map's own post-FX
+      // (time-of-day tint, weather) stay on.
       playBattleStartTransition(mapScene, {
         isTrainer: meta.isTrainer === true,
         onMidpoint: () => {
@@ -548,7 +559,7 @@ export default class extends Phaser.Scene {
       console.error('[OverworldUI] applying the battle result failed', err, result);
     }
     if (outcome.moneyLost > 0) {
-      console.log(`[OverworldUI] blackout: lost ¥${outcome.moneyLost}`);
+      if (this.game.config.debug?.console?.battle) console.log(`[OverworldUI] blackout: lost ¥${outcome.moneyLost}`);
     }
 
     const runEvolutions = (queue, onDone) => {
@@ -616,6 +627,7 @@ export default class extends Phaser.Scene {
     }
     switch (option) {
       case 'pokedex':
+      case 'quests':
       case 'option':
       case 'online':
       case 'debug':

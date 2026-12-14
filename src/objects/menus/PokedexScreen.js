@@ -14,7 +14,8 @@ import { KIT_SCALE } from './kit.js';
 import {
   dexEntries, dexNumber, dexName, baseStatRows, entryInfoRows, evolutionRows, learnsetRows,
 } from './pokedexData.js';
-import { areaMarks, encounterIndex, speciesAreas, townMapBounds } from './pokedexArea.js';
+import { areaMarks, encounterIndex, speciesAreas } from './pokedexArea.js';
+import { drawTownMap } from './townMapImage.js';
 
 /** The detail pages, in order (◄ / ► change them). */
 export const DEX_PAGES = Object.freeze(['stats', 'info', 'moves', 'area', 'evolutions']);
@@ -51,8 +52,8 @@ function areaIndex() {
 const STAT_BAR_MAX = 180;
 /** A MOVES row's height (logical px). */
 const MOVE_ROW = 14;
-/** An AREA place row's height (logical px). */
-const AREA_ROW = 10;
+/** An AREA place's height: its name over how the species is met there (logical px). */
+const AREA_ROW = 19;
 /** The keys, by what has focus. */
 const HINTS = { list: 'Z VIEW   ▲▼ POKéMON   X BACK', entry: '◄► PAGE   ▲▼ SCROLL   X BACK' };
 
@@ -416,7 +417,7 @@ export default class PokedexScreen {
 
   /**
    * AREA: the Town Map with every place the species is met in the wild marked, beside the places by
-   * name with how it is met there ('ROUTE 21 (S/F)').
+   * name, each over how it is met there ('WATER, FISHING').
    */
   _area(entry, page) {
     if (getGameDef().encounterTables === 'random') {
@@ -431,32 +432,9 @@ export default class PokedexScreen {
     // The map, cropped to the part with places on it, as tall as the page and at most about half its width.
     let listX = page.x;
     if (tm?.data) {
-      const data = tm.data;
-      const b = townMapBounds(data);
-      const s = Math.min(page.height / b.height, (page.width * 0.55) / b.width);
-      const mapW = b.width * s;
-      const mapH = b.height * s;
-      const mx = page.x;
-      const my = page.y + Math.round((page.height - mapH) / 2);
-      const frame = this._add(new Phaser.GameObjects.Graphics(scene));
-      frame.fillStyle(theme.colors.hpBack, 1).fillRect(mx - 1, my - 1, mapW + 2, mapH + 2);
-      const key = `townmap-${(data.region ?? 'region').toLowerCase()}`;
-      const sq = data.squareSize ?? 16;
-      const img = this._add(new Phaser.GameObjects.Image(scene, mx, my, '__DEFAULT').setOrigin(0).setVisible(false));
       const root = this._root;
-      const show = () => {
-        if (!img.scene || this._root !== root || !scene.textures.exists(key)) return;
-        const scale = s / sq;
-        img.setTexture(key).setScale(scale).setCrop(b.x * sq, b.y * sq, b.width * sq, b.height * sq)
-          .setPosition(mx - b.x * sq * scale, my - b.y * sq * scale).setVisible(true);
-      };
-      // The image's URL is the world's own import (as the Town Map scene loads it), so it goes to the loader as is.
-      if (scene.textures.exists(key)) show();
-      else if (tm.image && scene.load) {
-        scene.load.once(`filecomplete-image-${key}`, show);
-        scene.load.image(key, tm.image);
-        if (!scene.load.isLoading?.()) scene.load.start();
-      }
+      const { b, s, x: mx, y: my, width: mapW } = drawTownMap(scene, o => this._add(o), () => this._root === root, tm,
+        { x: page.x, y: page.y, width: page.width * 0.55, height: page.height }, { frameColor: theme.colors.hpBack });
 
       // Each route's line, town's block and landmark, slowly flashing. The shapes never overlap, so the
       // whole fades as one shade.
@@ -483,9 +461,12 @@ export default class PokedexScreen {
     const textW = listW - 8;
     const height = Math.min(page.height, areas.length * AREA_ROW);
     const list = { x: listX, y: page.y + Math.floor((page.height - height) / 2), width: listW, height };
-    this._scrolled(list, areas.length, AREA_ROW, (i, cy) => {
-      const t = this._textOn(listX, cy, areas[i].text, 'window', { size: 8 });
+    const squeeze = (t) => {
       if (t.displayWidth > textW) t.setScale((t.scaleX * textW) / t.displayWidth, t.scaleY);
+    };
+    this._scrolled(list, areas.length, AREA_ROW, (i, cy) => {
+      squeeze(this._textOn(listX, cy - 4, areas[i].name, 'window', { size: 8 }));
+      squeeze(this._textOn(listX + 4, cy + 5, areas[i].methods.join(', '), 'windowDim', { size: 7 }));
     });
   }
 

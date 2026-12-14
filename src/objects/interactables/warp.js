@@ -11,6 +11,11 @@ function hashStr(s) {
 }
 
 export default class {
+  /** Routine warp logging, only with `debug.console.warp` on (src/data/debug.js). Problems still `console.warn`. */
+  _log(...args) {
+    if (this.scene?.game?.config?.debug?.console?.warp) console.log(...args);
+  }
+
   /**
    * @param {GameMap} scene - The map scene that owns this plugin.
    */
@@ -32,7 +37,7 @@ export default class {
 
     let warps = this.scene.findInteractions('warp');
     if (warps.length === 0) { return; }
-    console.log(`[Warp] found ${warps.length} warp objects on this map`, warps);
+    this._log(`[Warp] found ${warps.length} warp objects on this map`, warps);
 
     // empty the warps, and reset them to the current maps warps
     this.scene.registry.set('warps', []);
@@ -136,7 +141,7 @@ export default class {
    */
   resolveWarpLocation(name) {
     const locations = this.scene.findInteractions('warpLocation');
-    console.log('[Warp] resolveWarpLocation', JSON.stringify(name), '— available:', locations.map(l => l.name));
+    this._log('[Warp] resolveWarpLocation', JSON.stringify(name), '— available:', locations.map(l => l.name));
     const obj = locations.find(l => l.name === name);
     if (!obj) {
       console.warn(`[Warp] warpLocation "${name}" not found on this map`);
@@ -158,7 +163,7 @@ export default class {
    * @param {{x:number,y:number}} enterTile - The tile the character entered.
    */
   handleWarps(char, exitTile, enterTile) {
-    if (char.config?.type === 'player') console.log('[Warp] positionChange', char.name, 'exit', exitTile, 'enter', enterTile);
+    if (char.config?.type === 'player') this._log('[Warp] positionChange', char.name, 'exit', exitTile, 'enter', enterTile);
     if (this.warps.length === 0) { return; }
 
     const tileWarps = this.warps.filter(p => p.x === enterTile.x && p.y === enterTile.y);
@@ -183,7 +188,7 @@ export default class {
           const key = onlyIf.key ?? onlyIf.value?.[0];
           actual = mapVars[key];
         }
-        console.log(`[Warp] only_if check — "${w.obj.name}" actual=${JSON.stringify(actual)} → ${pass ? 'pass' : 'fail'}`, onlyIf);
+        this._log(`[Warp] only_if check — "${w.obj.name}" actual=${JSON.stringify(actual)} → ${pass ? 'pass' : 'fail'}`, onlyIf);
       }
       return pass;
     });
@@ -193,7 +198,7 @@ export default class {
     let warpTarget       = getPropertyValue(warpProps, 'warp', null);
     let warpLocationName = getPropertyValue(warpProps, 'warp-location', null);
     let warpVariant      = getPropertyValue(warpProps, 'warp-variant', null);
-    console.log('[Warp] matched warp tile → target:', warpTarget, '| location:', warpLocationName, '| variant:', warpVariant, '| props:', warpProps);
+    this._log('[Warp] matched warp tile → target:', warpTarget, '| location:', warpLocationName, '| variant:', warpVariant, '| props:', warpProps);
 
     if (warpTarget === null || warpTarget === '') {
       console.warn('[Warp] warp tile has no target scene (warp property missing or empty)');
@@ -312,13 +317,13 @@ export default class {
       playerLocationOverride = { x: out.x, y: out.y, charLayer: out.charLayer };
     }
 
-    console.log('[Warp] warpPlayerToMap — from:', this.scene.config.mapName, '→', warpTarget, '| location:', warpLocationName);
+    this._log('[Warp] warpPlayerToMap — from:', this.scene.config.mapName, '→', warpTarget, '| location:', warpLocationName);
 
     // Same map — resolve the warpLocation on this scene and teleport in place
     if (this.scene.config.mapName === warpTarget || warpTarget === '_this_') {
-      console.log('[Warp] same-map teleport');
+      this._log('[Warp] same-map teleport');
       const loc = this.resolveWarpLocation(warpLocationName);
-      console.log('[Warp] resolved location:', loc);
+      this._log('[Warp] resolved location:', loc);
       if (!loc) { return; }
       char.disableMovement();
       this.scene.cameras.main.fadeOut(500, 0, 0, 0);
@@ -332,7 +337,7 @@ export default class {
 
     // Cross-map — pass the warpLocation name so the destination scene can resolve it
     const destScene = this.scene.scene.get(warpTarget);
-    console.log('[Warp] cross-map — destScene:', destScene?.constructor?.name ?? warpTarget, '| inside:', destScene?.config?.inside ?? 'unknown');
+    this._log('[Warp] cross-map — destScene:', destScene?.constructor?.name ?? warpTarget, '| inside:', destScene?.config?.inside ?? 'unknown');
     if (destScene?.config?.inside) {
       this._dismountBike(char);
     }
@@ -430,7 +435,7 @@ export default class {
       }
     });
 
-    console.log(`[Warp] Entrance randomizer: shuffled ${groupKeys.length} warp groups on ${mapName}`);
+    this._log(`[Warp] Entrance randomizer: shuffled ${groupKeys.length} warp groups on ${mapName}`);
   }
 
   /**

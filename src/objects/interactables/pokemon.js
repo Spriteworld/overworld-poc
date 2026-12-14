@@ -77,7 +77,7 @@ export default class {
     }
     monId = monId.padStart(3, '0');
 
-    if (isRng) {
+    if (isRng && this.scene.game.config.debug.console.interactableShout) {
       console.info('mon got RNGd', monId, config.id, config);
     }
 

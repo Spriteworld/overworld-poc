@@ -596,6 +596,11 @@
                     "value": ""
                 },
                 {
+                    "name": "qty",
+                    "type": "int",
+                    "value": 1
+                },
+                {
                     "name": "then",
                     "type": "list",
                     "value": [
@@ -1826,6 +1831,7 @@
                 "fade_out",
                 "flock",
                 "give_item",
+                "give_money",
                 "give_pokemon",
                 "give_starter",
                 "heal_party",
@@ -1833,8 +1839,11 @@
                 "if_facing",
                 "if_flag",
                 "if_has_item",
+                "if_money",
                 "if_npc_at",
                 "if_party_count",
+                "if_party_has",
+                "if_quest",
                 "if_var",
                 "if_variant",
                 "knockback",
@@ -1847,7 +1856,12 @@
                 "open_shop",
                 "parallel",
                 "play_sound",
+                "quest_advance",
+                "quest_complete",
+                "quest_fail",
+                "quest_start",
                 "random_var",
+                "rearm_trainer",
                 "remove_item",
                 "remove_light",
                 "remove_npc",
@@ -1860,9 +1874,12 @@
                 "spawn_pkmn",
                 "start_battle",
                 "stop_sound",
+                "take_money",
+                "take_pokemon",
                 "teach_move",
                 "teleport_to_pokecenter",
                 "text",
+                "trade_item",
                 "wait",
                 "wait_input",
                 "walk_to_char",
@@ -2754,6 +2771,23 @@
                     ]
                 },
                 {
+                    "name": "rematch-teams",
+                    "type": "list",
+                    "value": [
+                        {
+                            "propertyType": "rematch-team",
+                            "type": "class",
+                            "value": {
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "text-rematch-intro",
+                    "type": "string",
+                    "value": ""
+                },
+                {
                     "name": "use-ai",
                     "propertyType": "ai-list",
                     "type": "string",
@@ -3460,6 +3494,491 @@
                 }
             ],
             "name": "cmd-open_shop",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ff40a040",
+            "drawFill": true,
+            "id": 106,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "quest_start"
+                },
+                {
+                    "name": "quest",
+                    "type": "string",
+                    "value": ""
+                }
+            ],
+            "name": "cmd-quest_start",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ff40a040",
+            "drawFill": true,
+            "id": 107,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "quest_advance"
+                },
+                {
+                    "name": "quest",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "stage",
+                    "type": "string",
+                    "value": ""
+                }
+            ],
+            "name": "cmd-quest_advance",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ff40a040",
+            "drawFill": true,
+            "id": 108,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "quest_complete"
+                },
+                {
+                    "name": "quest",
+                    "type": "string",
+                    "value": ""
+                }
+            ],
+            "name": "cmd-quest_complete",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ff40a040",
+            "drawFill": true,
+            "id": 109,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "quest_fail"
+                },
+                {
+                    "name": "quest",
+                    "type": "string",
+                    "value": ""
+                }
+            ],
+            "name": "cmd-quest_fail",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ff40a040",
+            "drawFill": true,
+            "id": 110,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "if_quest"
+                },
+                {
+                    "name": "comparison",
+                    "propertyType": "compare-op",
+                    "type": "string",
+                    "value": "eq"
+                },
+                {
+                    "name": "else",
+                    "type": "list",
+                    "value": [
+                    ]
+                },
+                {
+                    "name": "quest",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "ready",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "stage",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "status",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "then",
+                    "type": "list",
+                    "value": [
+                    ]
+                }
+            ],
+            "name": "cmd-if_quest",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ffa0a0a4",
+            "drawFill": true,
+            "id": 111,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "give_money"
+                },
+                {
+                    "name": "amount",
+                    "type": "int",
+                    "value": 0
+                }
+            ],
+            "name": "cmd-give_money",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ffa0a0a4",
+            "drawFill": true,
+            "id": 112,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "take_money"
+                },
+                {
+                    "name": "amount",
+                    "type": "int",
+                    "value": 0
+                }
+            ],
+            "name": "cmd-take_money",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ffa0a0a4",
+            "drawFill": true,
+            "id": 113,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "if_money"
+                },
+                {
+                    "name": "amount",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "comparison",
+                    "propertyType": "compare-op",
+                    "type": "string",
+                    "value": "gte"
+                },
+                {
+                    "name": "else",
+                    "type": "list",
+                    "value": [
+                    ]
+                },
+                {
+                    "name": "then",
+                    "type": "list",
+                    "value": [
+                    ]
+                }
+            ],
+            "name": "cmd-if_money",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ffa0a0a4",
+            "drawFill": true,
+            "id": 114,
+            "members": [
+                {
+                    "name": "pokemon",
+                    "type": "list",
+                    "value": [
+                        {
+                            "propertyType": "trainer-pokemon",
+                            "type": "class",
+                            "value": {
+                            }
+                        }
+                    ]
+                }
+            ],
+            "name": "rematch-team",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ffa0a0a4",
+            "drawFill": true,
+            "id": 115,
+            "members": [
+                {
+                    "name": "ability",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "gender",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "heldItem",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "knowsMove",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "maxLevel",
+                    "type": "int",
+                    "value": 100
+                },
+                {
+                    "name": "minLevel",
+                    "type": "int",
+                    "value": 1
+                },
+                {
+                    "name": "nature",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "nickname",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "notFainted",
+                    "type": "bool",
+                    "value": false
+                },
+                {
+                    "name": "ownOt",
+                    "type": "bool",
+                    "value": false
+                },
+                {
+                    "name": "shiny",
+                    "type": "bool",
+                    "value": false
+                },
+                {
+                    "name": "species",
+                    "type": "string",
+                    "value": ""
+                }
+            ],
+            "name": "mon-filter",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ff40a040",
+            "drawFill": true,
+            "id": 116,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "rearm_trainer"
+                },
+                {
+                    "name": "trainer",
+                    "type": "string",
+                    "value": ""
+                }
+            ],
+            "name": "cmd-rearm_trainer",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ffa0a0a4",
+            "drawFill": true,
+            "id": 117,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "trade_item"
+                },
+                {
+                    "name": "get",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "get_qty",
+                    "type": "int",
+                    "value": 1
+                },
+                {
+                    "name": "give",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "give_qty",
+                    "type": "int",
+                    "value": 1
+                },
+                {
+                    "name": "no",
+                    "type": "list",
+                    "value": [
+                    ]
+                },
+                {
+                    "name": "yes",
+                    "type": "list",
+                    "value": [
+                    ]
+                }
+            ],
+            "name": "cmd-trade_item",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ffa0a0a4",
+            "drawFill": true,
+            "id": 118,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "if_party_has"
+                },
+                {
+                    "name": "else",
+                    "type": "list",
+                    "value": [
+                    ]
+                },
+                {
+                    "name": "filter",
+                    "propertyType": "mon-filter",
+                    "type": "class",
+                    "value": {
+                    }
+                },
+                {
+                    "name": "then",
+                    "type": "list",
+                    "value": [
+                    ]
+                },
+                {
+                    "name": "var",
+                    "type": "string",
+                    "value": ""
+                }
+            ],
+            "name": "cmd-if_party_has",
+            "type": "class",
+            "useAs": [
+                "property"
+            ]
+        },
+        {
+            "color": "#ffa0a0a4",
+            "drawFill": true,
+            "id": 119,
+            "members": [
+                {
+                    "name": "cmd",
+                    "propertyType": "command-list",
+                    "type": "string",
+                    "value": "take_pokemon"
+                },
+                {
+                    "name": "else",
+                    "type": "list",
+                    "value": [
+                    ]
+                },
+                {
+                    "name": "slot",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "slot_var",
+                    "type": "string",
+                    "value": ""
+                }
+            ],
+            "name": "cmd-take_pokemon",
             "type": "class",
             "useAs": [
                 "property"

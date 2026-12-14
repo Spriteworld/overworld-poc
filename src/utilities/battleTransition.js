@@ -1,4 +1,4 @@
-import { SHADER_KEYS } from '@Worlds/_base/shaders';
+import { SHADER_KEYS } from '@Worlds/_base/shaders/keys.js';
 import { SHADER_ASSET_KEYS } from '@/asset-key.js';
 
 /**
@@ -13,9 +13,9 @@ const TRANSITION_DURATION_MS = 600;
  * the map scene's main camera, swapping the gradient texture for this battle
  * (wild → `WIPE`, trainer → `CLOSE_BARS`), tweening `progress` (the shader's
  * `uCutoff`) 0 → 1, then invoking `onMidpoint` when the screen is fully
- * obscured. The pipeline is detached before `onMidpoint` runs so callers can
- * safely `scene.sleep(map)` and launch the battle scene without the pipeline
- * lingering on the wake-up render.
+ * obscured. The wipe (only it: the map's own post-FX stay) is detached before
+ * `onMidpoint` runs so callers can safely `scene.sleep(map)` and launch the
+ * battle scene without the wipe lingering on the wake-up render.
  *
  * Adding a new effect = drop a PNG into `src/assets/shader/`, register it in
  * `src/asset-key.js` + `src/scenes/misc/Preload.js`, switch the `gradientKey`
@@ -33,7 +33,7 @@ export function playBattleStartTransition(mapScene, opts = {}) {
   if (!camera) { onMidpoint?.(); return; }
 
   const gradientKey = isTrainer ? SHADER_ASSET_KEYS.CLOSE_BARS : SHADER_ASSET_KEYS.WIPE;
-  console.log('[battleTransition] start', { isTrainer, gradientKey });
+  if (mapScene.game?.config?.debug?.console?.battle) console.log('[battleTransition] start', { isTrainer, gradientKey });
 
   // Phaser warns and no-ops if the pipeline class wasn't registered. Bail
   // gracefully so a missing-pipeline misconfig doesn't break battles.
@@ -61,9 +61,11 @@ export function playBattleStartTransition(mapScene, opts = {}) {
     onUpdate: (tween) => { pipeline.progress = tween.getValue(); },
     onComplete: () => {
       pipeline.progress = 1;
-      // Detach before the map sleeps — otherwise the post-FX would re-apply
-      // to whatever is on the camera when the map wakes up after the battle.
-      try { camera.resetPostPipeline(); } catch (_) {}
+      // Detach the wipe before the map sleeps, so it isn't still covering the
+      // map when it wakes after the battle. Only the wipe: the camera's other
+      // post-FX (the time-of-day tint, weather, darkness) belong to the map
+      // and must still be there when it wakes.
+      try { camera.removePostPipeline(pipeline); } catch (_) {}
       onMidpoint?.();
     },
   });

@@ -30,5 +30,7 @@ export default {
     interactableShout: false,
     scriptRunner: false,
     mapDebug: false,
+    warp: false,
+    battle: false,
   },
 };

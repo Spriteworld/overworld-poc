@@ -27,7 +27,7 @@ jest.mock('@Data/dex.js', () => {
 });
 
 import Phaser from 'phaser';
-import pokemonCmds from './pokemon.js';
+import pokemonCmds, { scriptFilter } from './pokemon.js';
 import store from '../../store/index.js';
 import { __def as gameDef } from '@Data/gameDef.js';
 import { giftOt } from '../../utilities/tid.js';
@@ -472,5 +472,71 @@ describe('teach_move', () => {
 
     expect(onTeach).not.toHaveBeenCalled();
     expect(runner._step).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ─── if_party_has / take_pokemon (quests) ─────────────────────────────────────
+
+describe('scriptFilter', () => {
+  test('drops blank members and turns species names, numbers and comma lists into dex ids', () => {
+    expect(scriptFilter({ species: 'Pikachu', nature: '', minLevel: 10, nickname: null })).toEqual({ species: [25], minLevel: 10 });
+    expect(scriptFilter({ species: 'bulbasaur, 25' }).species).toEqual([1, 25]);
+    expect(scriptFilter({ species: 'Mew' }).species).toEqual([-1]);
+    expect(scriptFilter(undefined)).toEqual({});
+  });
+});
+
+describe('if_party_has', () => {
+  const THEN = [{ cmd: 'text', text: 'What a PIKACHU!' }];
+  const ELSE = [{ cmd: 'text', text: 'Come back with one.' }];
+  const sceneWithVars = () => ({ ...makeScene(), mapVars: {} });
+
+  beforeEach(() => {
+    store.state.party.list = [{ pid: 1, species: 1, level: 5 }, { pid: 2, species: 25, level: 12 }];
+  });
+
+  test('a match runs then and stores the first matching slot in var', () => {
+    const runner = makeRunner({ scene: sceneWithVars() });
+    pokemonCmds.if_party_has(runner, { cmd: 'if_party_has', filter: { species: 'pikachu', minLevel: 10 }, var: 'shown', then: THEN, else: ELSE });
+    expect(runner._branch).toHaveBeenCalledWith(THEN);
+    expect(runner._scene.mapVars.shown).toBe(1);
+    expect(store.commit).toHaveBeenCalledWith('game/SET_MAP_VAR', { map: 'Route1', key: 'shown', value: 1 });
+  });
+
+  test('no match runs else and stores -1', () => {
+    const runner = makeRunner({ scene: sceneWithVars() });
+    pokemonCmds.if_party_has(runner, { cmd: 'if_party_has', filter: { species: 'pikachu', minLevel: 20 }, var: 'shown', then: THEN, else: ELSE });
+    expect(runner._branch).toHaveBeenCalledWith(ELSE);
+    expect(runner._scene.mapVars.shown).toBe(-1);
+  });
+
+  test('no filter: any Pokémon', () => {
+    const runner = makeRunner();
+    pokemonCmds.if_party_has(runner, { cmd: 'if_party_has', then: THEN, else: ELSE });
+    expect(runner._branch).toHaveBeenCalledWith(THEN);
+  });
+});
+
+describe('take_pokemon', () => {
+  const ELSE = [{ cmd: 'text', text: 'You need it.' }];
+
+  test('takes the Pokémon in slot, or in the slot a map variable holds', () => {
+    store.state.party.list = [{ pid: 1 }, { pid: 2 }, { pid: 3 }];
+    const runner = makeRunner({ scene: { ...makeScene(), mapVars: { shown: 2 } } });
+    pokemonCmds.take_pokemon(runner, { cmd: 'take_pokemon', slot: 0 });
+    pokemonCmds.take_pokemon(runner, { cmd: 'take_pokemon', slot_var: 'shown', else: ELSE });
+    expect(store.commit.mock.calls).toEqual([['party/REMOVE', { slot: 0 }], ['party/REMOVE', { slot: 2 }]]);
+    expect(runner._step).toHaveBeenCalledTimes(2);
+  });
+
+  test('refuses an empty slot, -1, or the last Pokémon able to battle, and runs else', () => {
+    store.state.party.list = [{ pid: 1 }, { pid: 2, hp: 0 }];
+    const runner = makeRunner({ scene: { ...makeScene(), mapVars: { none: -1 } } });
+    pokemonCmds.take_pokemon(runner, { cmd: 'take_pokemon', slot: 0, else: ELSE });
+    pokemonCmds.take_pokemon(runner, { cmd: 'take_pokemon', slot: 5, else: ELSE });
+    pokemonCmds.take_pokemon(runner, { cmd: 'take_pokemon', slot_var: 'none', else: ELSE });
+    pokemonCmds.take_pokemon(runner, { cmd: 'take_pokemon', slot: 1, else: ELSE });
+    expect(store.commit.mock.calls).toEqual([['party/REMOVE', { slot: 1 }]]);
+    expect(runner._branch.mock.calls).toEqual([[ELSE], [ELSE], [ELSE]]);
   });
 });

@@ -4,12 +4,30 @@ import { currentWindowTheme } from './windowTheme.js';
 import { KIT_SCALE } from '../objects/menus/kit.js';
 
 // Logical px (× KIT_SCALE × the UI scale on screen, as the textbox and the item-get box).
-const BOX_H = 28;
+/** A toast's height (logical px). */
+export const TOAST_H = 28;
 const TEXT = 12;
-const FADE_MS = 450;
+/** How long a toast takes to fade in, and out (ms). */
+export const TOAST_FADE_MS = 450;
 const HOLD_MS = 1500;
 /** Above everything, the textbox (MAX_SAFE_INTEGER - 10) included. */
 const DEPTH = Number.MAX_SAFE_INTEGER;
+
+/**
+ * A toast's window and its one line of `msg` in `theme`, the window sized to the text, with its top-left at (0, 0)
+ * in logical px: for a container to hold. The pause menu's tracker draws the location's name with it.
+ * @returns {Phaser.GameObjects.GameObject[]} the window, then the text
+ */
+export function toastParts(scene, msg, theme) {
+  const label = addText(scene, 0, 0, msg, theme, 'window', { size: TEXT, add: false });
+  const box = new Window(scene, 0, 0, TOAST_H, TOAST_H, { theme, add: false });
+  const padL = box.inner.x;
+  const padR = box.windowWidth - box.inner.x - box.inner.width;
+  box.resize(Math.ceil(padL + label.displayWidth + padR), TOAST_H);
+  label.setOrigin(0, 0).setX(padL);
+  centreTextOn(label, TOAST_H / 2, { scene, theme, style: 'window', size: TEXT });
+  return [box, label];
+}
 
 /**
  * A notification in the top-left corner (a location's name, "Progress saved!", a pad connected): one line in a
@@ -43,30 +61,21 @@ class Toast {
     this.hide();
     const { scene } = this;
 
-    const theme = currentWindowTheme();
-    const label = addText(scene, 0, 0, msg, theme, 'window', { size: TEXT, add: false });
-    const box = new Window(scene, 0, 0, BOX_H, BOX_H, { theme, add: false });
-    const padL = box.inner.x;
-    const padR = box.windowWidth - box.inner.x - box.inner.width;
-    box.resize(Math.ceil(padL + label.displayWidth + padR), BOX_H);
-    label.setOrigin(0, 0).setX(padL);
-    centreTextOn(label, BOX_H / 2, { scene, theme, style: 'window', size: TEXT });
-
     const k = KIT_SCALE * (store.state.game.uiScale ?? 1); // canvas px per logical px
-    this._box = scene.add.container(this.ox, this.oy, [box, label])
+    this._box = scene.add.container(this.ox, this.oy, toastParts(scene, msg, currentWindowTheme()))
       .setScale(k).setDepth(DEPTH).setScrollFactor(0).setAlpha(0);
 
     const shown = this._box;
     this._tween = scene.tweens.add({
       targets:  shown,
       alpha:    1,
-      duration: FADE_MS,
+      duration: TOAST_FADE_MS,
       onComplete: () => {
         this._timer = scene.time.delayedCall(HOLD_MS, () => {
           this._tween = scene.tweens.add({
             targets:  shown,
             alpha:    0,
-            duration: FADE_MS,
+            duration: TOAST_FADE_MS,
             onComplete: () => {
               if (this._box !== shown) return;
               this._tween = null; // done: nothing to stop

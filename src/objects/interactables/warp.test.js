@@ -132,3 +132,26 @@ describe('handleWarps tile-coordinate matching', () => {
     expect(warp.warpPlayerToMap).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('warp logging', () => {
+  const player = { name: 'player', config: { type: 'player', 'ignore-warp': false } };
+  let log;
+  beforeEach(() => { log = jest.spyOn(console, 'log').mockImplementation(() => {}); });
+  afterEach(() => log.mockRestore());
+
+  test('every player step is silent unless debug.console.warp is on', () => {
+    const scene = makeScene([makeWarpObj({ x: 5, y: 3 })]);
+    const warp = new Warp(scene);
+    warp.init();
+    warp.warpPlayerToMap = jest.fn();
+    log.mockClear();
+
+    warp.handleWarps(player, { x: 1, y: 2 }, { x: 1, y: 3 });
+    warp.handleWarps(player, { x: 4, y: 3 }, { x: 5, y: 3 });
+    expect(log).not.toHaveBeenCalled();
+
+    scene.game.config.debug.console.warp = true;
+    warp.handleWarps(player, { x: 1, y: 2 }, { x: 1, y: 3 });
+    expect(log).toHaveBeenCalledWith('[Warp] positionChange', 'player', 'exit', { x: 1, y: 2 }, 'enter', { x: 1, y: 3 });
+  });
+});

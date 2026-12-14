@@ -223,6 +223,8 @@ describe('saveGame', () => {
     store.commit('bag/PICKUP', { name: 'Potion', qty: 3 });
     store.commit('pokedex/CATCH', 25);
     store.commit('overworld/COLLECT_ITEM', 'route1_potion');
+    store.commit('quests/START', { id: 'some_quest' });
+    store.commit('quests/TRACK', 'some_quest');
 
     store.dispatch('saveGame');
 
@@ -234,6 +236,7 @@ describe('saveGame', () => {
     expect(read('sw_bag_slot2').medicine).toEqual([{ id: 'potion', label: 'Potion', quantity: 3 }]);
     expect(read('sw_pokedex_slot2')[25]).toEqual({ seen: true, caught: true });
     expect(read('sw_overworld_slot2')).toEqual({ collectedItems: ['route1_potion'] });
+    expect(read('sw_quests_slot2')).toMatchObject({ byId: { some_quest: { status: 'active', stage: 0 } }, tracked: ['some_quest'] });
     expect(localStorage.getItem('sw_active_slot')).toBe('2');
     expect(localStorage.getItem('sw_game_slot1')).toBeNull();
   });
@@ -286,6 +289,23 @@ describe('loadGame', () => {
     expect(store.getters['pokedex/entries']).toBe(store.state.pokedex.entries);
     store.commit('game/PATCH_FLAGS', { debug_fill_pokedex: true });
     expect(Object.keys(store.getters['pokedex/entries'])).toHaveLength(386);
+  });
+
+  test('every Pokémon the player owns loads as caught: a starter from before gifts marked the dex', async () => {
+    put('sw_game_slot1', gameBlob());
+    put('sw_party_slot1', [{ species: 7 }]);
+    put('sw_box_slot1', [{ species: 25 }]);
+    put('sw_pokedex_slot1', { 16: { seen: true, caught: false }, 25: { seen: true, caught: false }, 19: { seen: true, caught: true } });
+
+    const { store } = loadStore();
+    await expect(store.dispatch('loadGame', 1)).resolves.toBe(true);
+
+    expect(store.state.pokedex.entries).toEqual({
+      7:  { seen: true, caught: true },
+      16: { seen: true, caught: false },
+      19: { seen: true, caught: true },
+      25: { seen: true, caught: true },
+    });
   });
 
   test('a saved slot round-trips into a fresh store', async () => {
@@ -365,6 +385,17 @@ describe('loadGame', () => {
     await expect(store.dispatch('loadGame', 1)).resolves.toBe(true);
     expect(store.state.party.list).toEqual([]);
     expect(store.state.overworld.collectedItems).toEqual([]);
+    // A save from before quests: none started.
+    expect(store.state.quests.byId).toEqual({});
+  });
+
+  test('loads the slot\'s quests', async () => {
+    put('sw_game_slot1', gameBlob());
+    put('sw_quests_slot1', { byId: { q: { status: 'done', stage: 1, times: 2 } }, tracked: [], battlesWon: 7 });
+    const { store } = loadStore();
+    await store.dispatch('loadGame', 1);
+    expect(store.state.quests.byId.q).toEqual({ status: 'done', stage: 1, times: 2 });
+    expect(store.state.quests.battlesWon).toBe(7);
   });
 
   test('switching slots replaces the per-slot state of the previous one', async () => {
@@ -374,6 +405,7 @@ describe('loadGame', () => {
     }));
     put('sw_party_slot1', [{ species: 1, pid: 1 }]);
     put('sw_overworld_slot1', { collectedItems: ['a'] });
+    put('sw_quests_slot1', { byId: { q: { status: 'active', stage: 0 } } });
     put('sw_game_slot2', gameBlob({ playerName: 'Two', clockDay: null, mapVariant: null }));
     put('sw_party_slot2', [{ species: 7, pid: 2 }]);
     put('sw_overworld_slot2', { collectedItems: [] });
@@ -385,6 +417,7 @@ describe('loadGame', () => {
     expect(store.state.game).toMatchObject({ playerName: 'Two', clockDay: null, mapVariant: null, activeSlot: 2 });
     expect(store.state.party.list).toEqual([{ species: 7, pid: 2 }]);
     expect(store.state.overworld.collectedItems).toEqual([]);
+    expect(store.state.quests.byId).toEqual({});
     // Fields slot 2 never set start from defaults, not from slot 1.
     expect(store.state.game.healLocation).toBeNull();
     expect(store.state.game.lastOutdoorLocation).toBeNull();
@@ -405,7 +438,7 @@ describe('loadGame', () => {
 
 describe('clearSave', () => {
   const fillSlot = (slot) => {
-    for (const base of ['sw_game', 'sw_party', 'sw_box', 'sw_bag', 'sw_pokedex', 'sw_overworld']) {
+    for (const base of ['sw_game', 'sw_party', 'sw_box', 'sw_bag', 'sw_pokedex', 'sw_overworld', 'sw_quests']) {
       localStorage.setItem(`${base}_slot${slot}`, '{}');
     }
   };
@@ -419,7 +452,7 @@ describe('clearSave', () => {
     loadStore().store.dispatch('clearSave', 2);
 
     expect(localStorage.keys().filter(k => k.endsWith('_slot2'))).toEqual([]);
-    expect(localStorage.keys().filter(k => k.endsWith('_slot1'))).toHaveLength(6);
+    expect(localStorage.keys().filter(k => k.endsWith('_slot1'))).toHaveLength(7);
     expect(localStorage.getItem('sw_active_slot')).toBe('2');
     expect(read('sw_options')).toEqual({ textSpeed: 'fast' });
   });
@@ -448,6 +481,7 @@ describe('clearSave', () => {
     store.commit('party/LOAD', { party: [{ species: 1 }] });
     store.commit('bag/PICKUP', { name: 'Potion' });
     store.commit('overworld/COLLECT_ITEM', 'x');
+    store.commit('quests/START', { id: 'q' });
     store.state.pokedex.entries = { 999: { seen: true, caught: false } };
 
     store.dispatch('clearSave', 1);
@@ -458,5 +492,6 @@ describe('clearSave', () => {
     expect(store.state.bag.medicine).toEqual([]);
     expect(store.state.overworld.collectedItems).toEqual([]);
     expect(store.state.pokedex.entries[999]).toBeUndefined();
+    expect(store.state.quests.byId).toEqual({});
   });
 });
